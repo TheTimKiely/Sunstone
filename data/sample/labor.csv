@@ -1,0 +1,7 @@
+labor_id,use_case_id,workload_id,task_id,experiment_id,person_key,role_name,activity_type,measurement_context,minutes_spent,loaded_hourly_rate,currency,occurred_at,evidence_class,source_system,source_record_id,notes
+LAB-001,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-001,EXP-001,P-ANON-1,Complaint Analyst,triage,BASELINE,6.5,45.00,USD,2026-11-09T14:01:00Z,OBSERVED,time-study,baseline-001,Control measurement
+LAB-002,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-001,EXP-001,P-ANON-1,Complaint Analyst,triage,AI_ASSISTED,2.5,45.00,USD,2026-11-10T14:01:00Z,OBSERVED,time-study,assisted-001,AI output accepted after review
+LAB-003,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-002,EXP-001,P-ANON-1,Complaint Analyst,triage,BASELINE,7.0,45.00,USD,2026-11-09T14:03:00Z,OBSERVED,time-study,baseline-002,Control measurement
+LAB-004,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-002,EXP-001,P-ANON-1,Complaint Analyst,triage,AI_ASSISTED,3.0,45.00,USD,2026-11-10T14:03:00Z,OBSERVED,time-study,assisted-002,Minor correction required
+LAB-005,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-003,EXP-001,P-ANON-1,Complaint Analyst,triage,BASELINE,6.0,45.00,USD,2026-11-09T14:06:00Z,OBSERVED,time-study,baseline-003,Control measurement
+LAB-006,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-003,EXP-001,P-ANON-1,Complaint Analyst,triage,AI_ASSISTED,5.5,45.00,USD,2026-11-10T14:06:00Z,OBSERVED,time-study,assisted-003,AI timeout; human completed task

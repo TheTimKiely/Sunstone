@@ -1,0 +1,4 @@
+usage_id,use_case_id,workload_id,task_id,experiment_id,occurred_at,provider,model_id,operation_name,input_tokens,output_tokens,latency_ms,successful,error_code,tool_calls,evidence_class,source_system,source_record_id,metadata_json
+USG-001,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-001,EXP-001,2026-11-10T14:01:00Z,aws,anthropic.claude-sonnet,invoke_model,1500,250,1210,true,,0,OBSERVED,bedrock-log,bedrock-001,"{""route"":""billing_dispute""}"
+USG-002,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-002,EXP-001,2026-11-10T14:03:00Z,aws,anthropic.claude-sonnet,invoke_model,1800,300,1490,true,,0,OBSERVED,bedrock-log,bedrock-002,"{""route"":""credit_reporting""}"
+USG-003,UC-COMPLAINT-TRIAGE,WL-COMPLAINT-TRIAGE-01,TASK-003,EXP-001,2026-11-10T14:06:00Z,aws,anthropic.claude-sonnet,invoke_model,1700,0,805,false,timeout,0,OBSERVED,bedrock-log,bedrock-003,"{""route"":null}"

@@ -1,0 +1,272 @@
+# Sunstone Architecture
+
+## 1. Purpose
+
+Sunstone is a pragmatic **AI value decision system** for a small or medium organization that needs to answer a deceptively simple question:
+
+> Where is AI creating defensible value after accounting for total cost, actual performance, operational impact, residual risk, and financial realization—and where should the next dollar go?
+
+Sunstone is deliberately not a FinOps dashboard, an LLM observability platform, or an AI governance system by itself. It connects evidence from those disciplines into one decision model.
+
+The initial implementation assumes a small team, limited budget, and mixed data maturity. Manual CSVs and benchmarks are acceptable at first as long as their provenance is explicit. The architecture must support replacing those manual sources with automated feeds later without changing the core model.
+
+## 2. Decision model
+
+Sunstone tracks nine executive dimensions:
+
+1. **Strategic relevance** — Is the use case important to the company's strategy or competitive position?
+2. **No-action exposure** — What is the cost/risk of moving too slowly or not adopting?
+3. **Total Cost of AI** — What does the capability genuinely cost across technology and labor?
+4. **Performance and quality** — Does the AI perform well enough for the business task?
+5. **Risk and controls** — What downside does AI introduce or eliminate, and are controls effective?
+6. **Operational impact** — Does the end-to-end process improve, rather than only a local task?
+7. **Financial realization** — Does operational benefit actually become P&L, cash, avoided cost, revenue, or enterprise value?
+8. **Technical and organizational durability** — Can the capability be sustained, governed, and scaled?
+9. **Strategic option value** — What future capability or learning does the investment create?
+
+Evidence quality, uncertainty, ownership, and time apply across all nine dimensions.
+
+```mermaid
+flowchart TD
+    S[Strategy and competitive position] --> U[AI use case]
+    N[No-action exposure] --> U
+    U --> C[Total cost of AI]
+    U --> P[Performance and quality]
+    U --> R[Risk and controls]
+    U --> O[Operational impact]
+    C --> V[Value realization]
+    P --> V
+    R --> V
+    O --> V
+    V --> F[Financial realization]
+    D[Durability and option value] --> X[Portfolio decision]
+    F --> X
+    R --> X
+    N --> X
+    X --> Y[Scale / Change / Hold / Kill]
+```
+
+## 3. Evidence classes
+
+Every important measure or claim should identify what kind of evidence supports it.
+
+| Evidence class | Meaning | Example |
+|---|---|---|
+| `OBSERVED` | Directly measured operational evidence | 2.8 minutes of human review time |
+| `FINANCIAL` | Reconciled/booked financial-system evidence | $24,000 contractor expense removed |
+| `BENCHMARK` | External or internal reference value | Loaded labor rate from compensation benchmark |
+| `CALCULATED` | Arithmetic derived from evidence | 420 capacity hours released |
+| `MODELED` | Scenario/assumption-dependent estimate | Two future hires may be avoided |
+
+Sunstone must never present `MODELED` value as `FINANCIAL` realization without a new piece of evidence.
+
+## 4. End-to-end data flow
+
+```mermaid
+flowchart LR
+    A[Cloud / SaaS billing] --> R[Raw landing\nCSV / JSON / Parquet]
+    B[AI telemetry / OTel] --> R
+    C[HR / labor measurements] --> R
+    D[CRM / ERP / workflow] --> R
+    E[Evals / quality] --> R
+    F[Risk / controls] --> R
+    G[GL / FP&A] --> R
+
+    R --> N[Normalize and validate\nPython / FOCUS converter]
+    N --> P[(PostgreSQL\nSunstone core model)]
+    P --> T[SQL / dbt-style transforms]
+    T --> M[Analytical marts / views]
+    M --> BI[Power BI / BI layer]
+    M --> PY[Python analysis\nexperiments / scenarios]
+
+    BI --> Q[Executive decisions]
+    PY --> Q
+```
+
+### Raw landing
+
+Start with local or controlled object/file storage containing CSV, JSON, or Parquet. Do not force every source through an API on day one. A manually exported file with explicit provenance is better than an automated but opaque pipeline.
+
+### System of record
+
+PostgreSQL is the authoritative analytical store because it is inexpensive, mature, multi-user, SQL-native, easy to connect to BI tools, and capable of retaining semi-structured provider metadata in `jsonb` where schemas are still evolving.
+
+### Transformation
+
+Initial transformations can live in SQL and Python. As the model grows, move reusable analytical transformations into dbt Core or an equivalent tested transformation layer. The SQL schema in this repository deliberately separates facts and dimensions so that migration is incremental rather than a rewrite.
+
+### Reporting
+
+Power BI is the expected executive reporting layer in a Microsoft-centric organization. Sunstone does not depend on Power BI; any SQL-capable BI tool can consume the analytical views.
+
+## 5. Input sources and maturation path
+
+| Domain | Initial source | Mature source | Target table |
+|---|---|---|---|
+| Cost | CSV / FOCUS-like sample | Provider-native FOCUS or official FOCUS Converter | `fact_cost` |
+| AI usage | CSV / application logs | OpenTelemetry GenAI telemetry / gateway logs | `fact_ai_usage` |
+| Tasks | Manual experiment/task records | Workflow/CRM/ERP | `fact_task` |
+| Quality | Manual scoring | Evaluation harness / human QA | `fact_evaluation` |
+| Labor | Time study CSV | HRIS + process/task telemetry | `fact_labor` |
+| Outcomes | Manual extract | CRM/ERP/workflow DB | `fact_outcome` |
+| Risk | Risk register | GRC/security/eval/control systems | `fact_risk` |
+| Controls | Manual control testing | Automated control evidence | `fact_control_test` |
+| Value | Analyst calculation | Governed value methodology | `fact_value_claim` |
+| Financial realization | Manual finance confirmation | GL/FP&A/ERP | `fact_financial_realization` |
+| Portfolio decisions | Meeting record | Portfolio governance workflow | `fact_portfolio_decision` |
+
+## 6. Common attribution keys
+
+The critical design problem is not storage volume. It is attribution.
+
+Sunstone preserves these keys wherever they exist:
+
+- `use_case_id` — stable business investment/use-case identity.
+- `workload_id` — deployed AI application/workload.
+- `task_id` — business task or transaction.
+- `experiment_id` — pilot/test/cohort identity.
+- `business_process_id` — end-to-end process/value stream.
+- period/timestamps — necessary for cost, operational, and financial reconciliation.
+
+A mature implementation should propagate these identifiers into OpenTelemetry resource/span attributes, provider tags/labels, cost-allocation metadata, and operational records wherever technically and legally appropriate.
+
+## 7. Storage model
+
+### Dimensions
+
+- `dim_business_process`
+- `dim_use_case`
+- `dim_ai_workload`
+- `ai_value_metric` — registry of what management wants to measure, even before data exists.
+
+### Facts
+
+- `fact_ai_usage`
+- `fact_cost`
+- `fact_task`
+- `fact_evaluation`
+- `fact_labor`
+- `fact_outcome`
+- `fact_risk`
+- `fact_control_test`
+- `fact_value_claim`
+- `fact_financial_realization`
+- `fact_portfolio_decision`
+
+The first version favors readability and explicit provenance over maximum normalization.
+
+## 8. FOCUS integration
+
+FOCUS is the normalization boundary for technology cost and usage data. Sunstone should **consume FOCUS**, not create a competing billing vocabulary.
+
+Current workflow:
+
+1. If a provider already emits FOCUS, ingest it directly.
+2. If it does not, use the FinOps Foundation's official `focus-converter` where the provider is supported.
+3. Run the FinOps Foundation FOCUS Validator in CI/data-quality workflows before production ingestion.
+4. Map FOCUS columns plus Sunstone extension/allocation columns into `fact_cost`.
+
+The starter `focus_cost.csv` is deliberately only a small FOCUS-like subset for local development; it is not advertised as a fully conformant FOCUS dataset.
+
+## 9. OpenTelemetry integration
+
+OpenTelemetry GenAI semantic conventions should become the instrumentation boundary for model calls, agents, tool calls, latency, token usage, and evaluation context. Sunstone stores economic/decision facts; it should not become a raw trace store.
+
+A production implementation should keep high-volume traces in an observability system and load only the fields needed for value attribution and analysis into PostgreSQL.
+
+## 10. Core calculations
+
+The calculation library intentionally keeps formulas simple and inspectable.
+
+### Total cost
+
+`total_cost = sum(effective_cost)`
+
+Use billed/effective cost according to the reporting question; do not silently mix them.
+
+### Cost per successful outcome
+
+`total_cost / successful_outcomes`
+
+Failed attempts remain in the numerator because they consumed resources.
+
+### Capacity released
+
+`(baseline_minutes - assisted_minutes) / 60 * task_volume`
+
+Capacity is not cash savings.
+
+### Capacity value
+
+`capacity_hours * loaded_hourly_rate`
+
+This is normally `CALCULATED` or `BENCHMARK` evidence until a finance mechanism realizes it.
+
+### ROI
+
+`(realized_value - total_cost) / total_cost`
+
+Use realized value for actual ROI. Scenario ROI may use modeled value, but the evidence class must remain `MODELED`.
+
+### Risk-adjusted net value
+
+`realized_value + expected_loss_avoided - total_cost - expected_incremental_loss`
+
+Some risks are constraints rather than monetizable expected-loss terms; risk-appetite gates remain separate from this arithmetic.
+
+## 11. Reporting layers
+
+A mature BI report should eventually include:
+
+1. **Executive Decision** — risk-adjusted value, evidence confidence, next decision gate.
+2. **Portfolio** — allocation, no-action exposure, scale/hold/kill decisions.
+3. **Economics** — TCA, unit economics, forecast, variance, ROI.
+4. **Operations** — throughput, cycle time, bottlenecks, labor absorption.
+5. **AI Performance** — quality, failure, intervention, evaluation trends.
+6. **Risk & Controls** — residual risk, incidents, control effectiveness, authority/blast radius.
+7. **Evidence** — observed vs benchmarked vs calculated vs modeled vs financially realized.
+
+The starter SQL views provide only the first thin slice.
+
+## 12. Incremental implementation roadmap
+
+### Stage 1 — One vertical slice (days)
+
+- Define one use case and its owner.
+- Load one cost source, AI usage source, and labor/time study.
+- Establish `use_case_id` and `workload_id` across sources.
+- Produce total cost, successful-use count, cost per success, and labor capacity.
+- Show evidence classes explicitly.
+
+### Stage 2 — Operational evidence (weeks)
+
+- Add task/outcome data from the operational system.
+- Add quality/evaluation evidence.
+- Replace manual AI usage with OpenTelemetry/gateway telemetry.
+- Automate FOCUS conversion/validation.
+- Add data-quality tests and scheduled loads.
+
+### Stage 3 — Finance and risk (1–3 months)
+
+- Add risk/control evidence and risk appetite gates.
+- Connect labor to actual workforce plans.
+- Connect value claims to GL/FP&A evidence.
+- Track realized versus modeled value separately.
+- Introduce scenario ranges and confidence.
+
+### Stage 4 — Portfolio management (3+ months)
+
+- Add multiple use cases.
+- Track no-action exposure and strategic option value.
+- Add capital/resource constraints and prioritization.
+- Create formal scale/change/hold/kill gates.
+- Automate recurring FinOps/control workflows only after the measurement model is stable.
+
+## 13. What Sunstone deliberately does not do yet
+
+- It is not a raw observability datastore.
+- It is not a replacement for a GRC system.
+- It does not implement a proprietary FOCUS converter or validator.
+- It does not claim that capacity value equals cash savings.
+- It does not attempt causal attribution from simple correlation.
+- It does not yet implement portfolio optimization, Monte Carlo simulation, or causal inference. Those belong in later analytical modules once real evidence exists.
