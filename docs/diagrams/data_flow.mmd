@@ -1,0 +1,32 @@
+
+flowchart TD
+    subgraph Sources["Source systems"]
+        A["Cloud billing / FOCUS"]
+        B["AI telemetry / OpenTelemetry"]
+        C["HR and labor data"]
+        D["CRM / ERP operations"]
+        E["AI evaluations and risk"]
+        F["General ledger / FP&A"]
+    end
+
+    subgraph Sunstone["Sunstone"]
+        G["Raw landing: CSV / JSON / Parquet"]
+        H["Python ingestion and validation"]
+        I[("PostgreSQL")]
+        J["SQL / Python calculations"]
+        K["Analytical marts"]
+    end
+
+    L["Power BI executive dashboards"]
+
+    A --> G
+    B --> G
+    C --> G
+    D --> G
+    E --> G
+    F --> G
+    G --> H
+    H --> I
+    I --> J
+    J --> K
+    K --> L

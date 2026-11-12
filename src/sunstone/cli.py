@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import traceback
 from pathlib import Path
 from typing import Optional
 
@@ -27,6 +28,7 @@ app.add_typer(sample_app, name="sample")
 
 
 def _fail(exc: Exception) -> None:
+    traceback.print_exc()
     typer.secho(f"ERROR: {exc}", fg=typer.colors.RED, err=True)
     raise typer.Exit(code=1)
 
@@ -167,6 +169,441 @@ def sample_load() -> None:
             l = ingest_labor(conn, sample_dir / "labor.csv")
         typer.echo(f"Loaded sample data: usage={u}, cost={c}, labor={l}")
     except Exception as exc:  # pragma: no cover - requires external DB
+        _fail(exc)
+
+
+
+@metrics_app.command("explain")
+def metrics_explain(
+    use_case_id: str = typer.Argument(
+        ...,
+        help="Use-case identifier, e.g. UC-COMPLAINT-TRIAGE",
+    ),
+) -> None:
+    """Explain metric calculations and record-level provenance."""
+
+    from decimal import Decimal
+
+    def dec(value: object) -> Decimal:
+        return Decimal(str(value)) if value is not None else Decimal("0")
+
+    def records(conn, sql: str, params: tuple) -> list[dict]:
+        cursor = conn.execute(sql, params)
+        columns = [column.name for column in cursor.description]
+        return [
+            dict(zip(columns, row))
+            for row in cursor.fetchall()
+        ]
+
+    def provenance(rows: list[dict], id_field: str) -> None:
+        if not rows:
+            typer.echo("  No contributing records.")
+            return
+
+        for row in rows:
+            typer.echo(
+                f"  {row[id_field]} | "
+                f"source={row['source_system']}/"
+                f"{row['source_record_id']} | "
+                f"evidence={row['evidence_class']} | "
+                f"ingested={row['ingested_at']}"
+            )
+
+        if any(
+            str(row["source_system"]).startswith("sample-")
+            for row in rows
+        ):
+            typer.secho(
+                "  WARNING: Synthetic sample records; "
+                "not independently verified observations.",
+                fg=typer.colors.YELLOW,
+            )
+
+    try:
+        with connection() as conn:
+            use_cases = records(
+                conn,
+                """
+                SELECT use_case_id, name
+                FROM sunstone.dim_use_case
+                WHERE use_case_id = %s
+                """,
+                (use_case_id,),
+            )
+
+            if not use_cases:
+                typer.secho(
+                    f"Unknown use case: {use_case_id}",
+                    fg=typer.colors.RED,
+                    err=True,
+                )
+                raise typer.Exit(code=2)
+
+            usage = records(
+                conn,
+                """
+                SELECT usage_id, successful,
+                       input_tokens, output_tokens,
+                       source_system, source_record_id,
+                       evidence_class, ingested_at
+                FROM sunstone.fact_ai_usage
+                WHERE use_case_id = %s
+                ORDER BY occurred_at, usage_id
+                """,
+                (use_case_id,),
+            )
+
+            labor = records(
+                conn,
+                """
+                SELECT labor_id, measurement_context,
+                       minutes_spent, loaded_hourly_rate,
+                       source_system, source_record_id,
+                       evidence_class, ingested_at
+                FROM sunstone.fact_labor
+                WHERE use_case_id = %s
+                ORDER BY occurred_at, labor_id
+                """,
+                (use_case_id,),
+            )
+
+            costs = records(
+                conn,
+                """
+                SELECT cost_id, billing_currency,
+                       effective_cost,
+                       source_system, source_record_id,
+                       evidence_class, ingested_at
+                FROM sunstone.fact_cost
+                WHERE use_case_id = %s
+                ORDER BY charge_period_start, cost_id
+                """,
+                (use_case_id,),
+            )
+
+            realized = records(
+                conn,
+                """
+                SELECT realization_id, currency, amount,
+                       evidence_class, source_system,
+                       source_record_id, ingested_at
+                FROM sunstone.fact_financial_realization
+                WHERE use_case_id = %s
+                ORDER BY realization_id
+                """,
+                (use_case_id,),
+            )
+
+            risks = records(
+                conn,
+                """
+                SELECT risk_id, currency,
+                       residual_likelihood,
+                       residual_impact_amount,
+                       source_system, source_record_id,
+                       evidence_class, ingested_at
+                FROM sunstone.fact_risk
+                WHERE use_case_id = %s
+                ORDER BY risk_id
+                """,
+                (use_case_id,),
+            )
+
+            operational_summary = records(
+                conn,
+                """
+                SELECT *
+                FROM sunstone.v_use_case_operational_summary
+                WHERE use_case_id = %s
+                """,
+                (use_case_id,),
+            )
+
+            financial_summary = records(
+                conn,
+                """
+                SELECT *
+                FROM sunstone.v_use_case_financial_summary
+                WHERE use_case_id = %s
+                ORDER BY currency
+                """,
+                (use_case_id,),
+            )
+
+        typer.echo(
+            f"\nSUNSTONE METRIC PROVENANCE\n"
+            f"Use case: {use_case_id} — {use_cases[0]['name']}"
+        )
+
+        # 1. Usage
+        typer.echo("\n=== AI USAGE ===")
+        typer.echo("Source: sunstone.fact_ai_usage")
+        typer.echo("Formula: COUNT(*), COUNT(successful), SUM(tokens)")
+
+        invocations = len(usage)
+        successful = sum(1 for r in usage if r["successful"])
+        tokens = sum(
+            (r["input_tokens"] or 0)
+            + (r["output_tokens"] or 0)
+            for r in usage
+        )
+
+        typer.echo(
+            f"Invocations={invocations}, "
+            f"successful={successful}, tokens={tokens}"
+        )
+        provenance(usage, "usage_id")
+
+        # 2. Labor capacity
+        typer.echo("\n=== LABOR CAPACITY ===")
+        typer.echo("Source: sunstone.fact_labor")
+        typer.echo(
+            "Formula: (SUM(BASELINE minutes) - "
+            "SUM(AI_ASSISTED minutes)) / 60"
+        )
+
+        baseline = sum(
+            (dec(r["minutes_spent"]) for r in labor
+             if r["measurement_context"] == "BASELINE"),
+            Decimal("0"),
+        )
+        assisted = sum(
+            (dec(r["minutes_spent"]) for r in labor
+             if r["measurement_context"] == "AI_ASSISTED"),
+            Decimal("0"),
+        )
+
+        has_baseline = any(
+            r["measurement_context"] == "BASELINE"
+            for r in labor
+        )
+        has_assisted = any(
+            r["measurement_context"] == "AI_ASSISTED"
+            for r in labor
+        )
+
+        capacity = (
+            (baseline - assisted) / Decimal("60")
+            if has_baseline and has_assisted
+            else None
+        )
+
+        typer.echo(
+            f"Baseline={baseline} min, "
+            f"AI-assisted={assisted} min, "
+            f"capacity_hours={capacity if capacity is not None else 'N/A'}"
+        )
+        provenance(labor, "labor_id")
+
+        if capacity is not None:
+            typer.echo(
+                "  Interpretation: capacity released, "
+                "NOT financially realized savings."
+            )
+
+        # 3. Costs
+        typer.echo("\n=== AI COST ===")
+        typer.echo("Source: sunstone.fact_cost")
+        typer.echo("Formula: SUM(effective_cost), grouped by currency")
+
+        currencies = sorted({
+            r["billing_currency"] for r in costs
+        })
+
+        for currency in currencies:
+            currency_rows = [
+                r for r in costs
+                if r["billing_currency"] == currency
+            ]
+            total = sum(
+                (dec(r["effective_cost"]) for r in currency_rows),
+                Decimal("0"),
+            )
+
+            typer.echo(f"\n{currency} total={total}")
+
+            for row in currency_rows:
+                typer.echo(
+                    f"  {row['cost_id']}: "
+                    f"{row['effective_cost']} {currency}"
+                )
+
+            provenance(currency_rows, "cost_id")
+
+        if not costs:
+            typer.echo("No cost records; cost is unknown.")
+
+        # 4. Financial realization
+        typer.echo("\n=== FINANCIAL REALIZATION ===")
+        typer.echo("Source: sunstone.fact_financial_realization")
+        typer.echo(
+            "Formula: SUM(amount) WHERE evidence_class='FINANCIAL'"
+        )
+
+        verified = [
+            r for r in realized
+            if r["evidence_class"] == "FINANCIAL"
+        ]
+
+        for currency in sorted({r["currency"] for r in verified}):
+            amount = sum(
+                (dec(r["amount"]) for r in verified
+                 if r["currency"] == currency),
+                Decimal("0"),
+            )
+            typer.echo(f"{currency} financially classified={amount}")
+
+        provenance(verified, "realization_id")
+
+        if not verified:
+            typer.secho(
+                "No FINANCIAL realization records. "
+                "The summary reports 0, but this does not "
+                "establish that actual realized value is zero.",
+                fg=typer.colors.YELLOW,
+            )
+
+        # 5. Risk
+        typer.echo("\n=== RESIDUAL EXPECTED LOSS ===")
+        typer.echo("Source: sunstone.fact_risk")
+        typer.echo(
+            "Formula: SUM(residual_likelihood * "
+            "residual_impact_amount), grouped by currency"
+        )
+
+        for currency in sorted({
+            r["currency"] for r in risks
+            if r["currency"] is not None
+        }):
+            currency_rows = [
+                r for r in risks if r["currency"] == currency
+            ]
+            expected_loss = sum(
+                (
+                    dec(r["residual_likelihood"])
+                    * dec(r["residual_impact_amount"])
+                    for r in currency_rows
+                ),
+                Decimal("0"),
+            )
+            typer.echo(f"{currency} expected_loss={expected_loss}")
+            provenance(currency_rows, "risk_id")
+
+        if not risks:
+            typer.secho(
+                "No risk records. Reported expected loss of 0 "
+                "means no recorded estimate, not proof of no risk.",
+                fg=typer.colors.YELLOW,
+            )
+
+        # 6. Reconciliation with the existing views
+        typer.echo("\n=== SUMMARY RECONCILIATION ===")
+
+        if operational_summary:
+            op = operational_summary[0]
+            checks = {
+                "invocations": (
+                    invocations,
+                    op["ai_invocations"],
+                ),
+                "successful": (
+                    successful,
+                    op["successful_invocations"],
+                ),
+                "tokens": (
+                    tokens,
+                    op["input_tokens"] + op["output_tokens"],
+                ),
+            }
+
+            for metric, (detail, summary) in checks.items():
+                status = "OK" if detail == summary else "MISMATCH"
+                typer.echo(
+                    f"  {metric}: detail={detail}, "
+                    f"view={summary} [{status}]"
+                )
+
+            view_capacity = op["observed_capacity_hours_released"]
+            if capacity is None:
+                capacity_matches = view_capacity is None
+            else:
+                capacity_matches = (
+                    view_capacity is not None
+                    and abs(capacity - dec(view_capacity))
+                    < Decimal("0.00000001")
+                )
+
+            typer.echo(
+                "  capacity_hours: "
+                f"[{'OK' if capacity_matches else 'MISMATCH'}]"
+            )
+
+        for fin in financial_summary:
+            currency = fin["currency"]
+
+            detail_cost = sum(
+                (dec(r["effective_cost"]) for r in costs
+                 if r["billing_currency"] == currency),
+                Decimal("0"),
+            )
+            detail_realized = sum(
+                (dec(r["amount"]) for r in verified
+                 if r["currency"] == currency),
+                Decimal("0"),
+            )
+            detail_risk = sum(
+                (
+                    dec(r["residual_likelihood"])
+                    * dec(r["residual_impact_amount"])
+                    for r in risks
+                    if r["currency"] == currency
+                ),
+                Decimal("0"),
+            )
+
+            checks = {
+                "cost": (
+                    detail_cost,
+                    fin["total_effective_cost"],
+                ),
+                "realized": (
+                    detail_realized,
+                    fin["financially_realized_value"],
+                ),
+                "expected_loss": (
+                    detail_risk,
+                    fin["residual_expected_loss"],
+                ),
+                "risk_adjusted_net": (
+                    detail_realized - detail_cost - detail_risk,
+                    fin["risk_adjusted_net_realized_value"],
+                ),
+            }
+
+            typer.echo(f"\n  Currency: {currency}")
+            for metric, (detail, summary) in checks.items():
+                status = (
+                    "OK" if detail == dec(summary) else "MISMATCH"
+                )
+                typer.echo(
+                    f"  {metric}: detail={detail}, "
+                    f"view={summary} [{status}]"
+                )
+
+        typer.echo("\n=== LINEAGE LIMITATIONS ===")
+        typer.echo(
+            "Source system and source record IDs are persisted. "
+            "Original input filenames, file hashes, ingestion batch IDs, "
+            "and transformation versions are not yet persisted."
+        )
+        typer.echo(
+            "Evidence class describes the record classification; "
+            "it does not independently authenticate the source."
+        )
+
+    except typer.Exit:
+        raise
+    except Exception as exc:
         _fail(exc)
 
 
