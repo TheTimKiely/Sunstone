@@ -1,0 +1,3 @@
+gcp_project_id = "YOUR_PROJECT_ID"
+owner          = "tim"
+enable_gcp_vm  = true

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import io
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -100,7 +101,18 @@ def validate_csv(path: Path, domain: str) -> ValidationReport:
         report.errors.append(f"File not found: {path}")
         return report
 
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+    return validate_csv_data(path.read_bytes(), domain, str(path))
+
+
+def validate_csv_data(data: bytes, domain: str, target: str = "<memory>") -> ValidationReport:
+    """Validate a byte snapshot, so ingestion can hash exactly what it imports."""
+    domain = domain.lower()
+    report = ValidationReport(domain=domain, target=target)
+    if domain not in REQUIRED_COLUMNS:
+        report.errors.append(f"Unsupported domain: {domain}")
+        return report
+
+    with io.StringIO(data.decode("utf-8-sig"), newline="") as handle:
         reader = csv.DictReader(handle)
         columns = set(reader.fieldnames or [])
         missing = sorted(REQUIRED_COLUMNS[domain] - columns)

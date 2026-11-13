@@ -208,6 +208,18 @@ def metrics_explain(
                 f"evidence={row['evidence_class']} | "
                 f"ingested={row['ingested_at']}"
             )
+            if "ingestion_batch_id" in row:
+                if row["ingestion_batch_id"] is None:
+                    typer.echo("    Batch provenance unavailable for this record.")
+                else:
+                    typer.echo(
+                        f"    batch={row['ingestion_batch_id']} | "
+                        f"filename={row['source_filename']} | "
+                        f"sha256={row['source_sha256']} | "
+                        f"batch_ingested={row['batch_ingested_at']} | "
+                        f"batch_record_count={row['record_count']} | "
+                        f"transformation_version={row['transformation_version']}"
+                    )
 
         if any(
             str(row["source_system"]).startswith("sample-")
@@ -242,13 +254,18 @@ def metrics_explain(
             usage = records(
                 conn,
                 """
-                SELECT usage_id, successful,
-                       input_tokens, output_tokens,
-                       source_system, source_record_id,
-                       evidence_class, ingested_at
-                FROM sunstone.fact_ai_usage
-                WHERE use_case_id = %s
-                ORDER BY occurred_at, usage_id
+                SELECT f.usage_id, f.successful,
+                       f.input_tokens, f.output_tokens,
+                       f.source_system, f.source_record_id,
+                       f.evidence_class, f.ingested_at,
+                       f.ingestion_batch_id, b.source_filename, b.source_sha256,
+                       b.ingested_at AS batch_ingested_at,
+                       b.record_count, b.transformation_version
+                FROM sunstone.fact_ai_usage f
+                LEFT JOIN sunstone.ingestion_batch b
+                    ON b.ingestion_batch_id = f.ingestion_batch_id
+                WHERE f.use_case_id = %s
+                ORDER BY f.occurred_at, f.usage_id
                 """,
                 (use_case_id,),
             )
@@ -256,13 +273,18 @@ def metrics_explain(
             labor = records(
                 conn,
                 """
-                SELECT labor_id, measurement_context,
-                       minutes_spent, loaded_hourly_rate,
-                       source_system, source_record_id,
-                       evidence_class, ingested_at
-                FROM sunstone.fact_labor
-                WHERE use_case_id = %s
-                ORDER BY occurred_at, labor_id
+                SELECT f.labor_id, f.measurement_context,
+                       f.minutes_spent, f.loaded_hourly_rate,
+                       f.source_system, f.source_record_id,
+                       f.evidence_class, f.ingested_at,
+                       f.ingestion_batch_id, b.source_filename, b.source_sha256,
+                       b.ingested_at AS batch_ingested_at,
+                       b.record_count, b.transformation_version
+                FROM sunstone.fact_labor f
+                LEFT JOIN sunstone.ingestion_batch b
+                    ON b.ingestion_batch_id = f.ingestion_batch_id
+                WHERE f.use_case_id = %s
+                ORDER BY f.occurred_at, f.labor_id
                 """,
                 (use_case_id,),
             )
@@ -270,13 +292,18 @@ def metrics_explain(
             costs = records(
                 conn,
                 """
-                SELECT cost_id, billing_currency,
-                       effective_cost,
-                       source_system, source_record_id,
-                       evidence_class, ingested_at
-                FROM sunstone.fact_cost
-                WHERE use_case_id = %s
-                ORDER BY charge_period_start, cost_id
+                SELECT f.cost_id, f.billing_currency,
+                       f.effective_cost,
+                       f.source_system, f.source_record_id,
+                       f.evidence_class, f.ingested_at,
+                       f.ingestion_batch_id, b.source_filename, b.source_sha256,
+                       b.ingested_at AS batch_ingested_at,
+                       b.record_count, b.transformation_version
+                FROM sunstone.fact_cost f
+                LEFT JOIN sunstone.ingestion_batch b
+                    ON b.ingestion_batch_id = f.ingestion_batch_id
+                WHERE f.use_case_id = %s
+                ORDER BY f.charge_period_start, f.cost_id
                 """,
                 (use_case_id,),
             )
@@ -592,9 +619,13 @@ def metrics_explain(
 
         typer.echo("\n=== LINEAGE LIMITATIONS ===")
         typer.echo(
-            "Source system and source record IDs are persisted. "
-            "Original input filenames, file hashes, ingestion batch IDs, "
-            "and transformation versions are not yet persisted."
+            "Cost, usage, and labor records link to their latest ingestion batch. "
+            "Batch record counts cover the entire imported file, including other use cases. "
+            "Earlier record versions and batch metadata for legacy records are not reconstructed."
+        )
+        typer.echo(
+            "Financial realization and risk records retain source system and record IDs; "
+            "batch provenance is not collected for those domains."
         )
         typer.echo(
             "Evidence class describes the record classification; "

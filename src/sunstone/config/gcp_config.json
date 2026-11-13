@@ -1,0 +1,7 @@
+{
+    "gcp_billing_dataset": "finops_billing_bf733dab",
+    "gcp_bucket": "finops-bf733dab-gcp",
+    "gcp_project": "your-gcp-project-id",
+    "gcp_topic": "finops-bf733dab",
+    "gcp_vm": "finops-bf733dab"
+}

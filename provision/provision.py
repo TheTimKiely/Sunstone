@@ -8,7 +8,11 @@ import subprocess
 import sys
 import time
 
+from dotenv import load_dotenv
+load_dotenv()
+
 ROOT = Path(__file__).resolve().parent
+TERRAFORM_ROOT = Path(os.environ.get("TERRAFORM_ROOT"))
 
 
 def sample_count(value):
@@ -23,7 +27,7 @@ def load_outputs(filename=None):
         with open(filename, encoding="utf-8-sig") as source:
             lab = json.load(source)
     else:
-        local = ROOT / "tools" / ("terraform.exe" if os.name == "nt" else "terraform")
+        local = TERRAFORM_ROOT / "tools" / ("terraform.exe" if os.name == "nt" else "terraform")
         terraform = str(local) if local.is_file() else shutil.which("terraform")
         if not terraform:
             raise RuntimeError("Install Terraform or pass --outputs lab-output.json.")
@@ -127,4 +131,4 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

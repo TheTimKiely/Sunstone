@@ -9,12 +9,12 @@ The first goal is not to build an enterprise platform. It is to make one evidenc
 - PostgreSQL schema for use cases, workloads, AI usage, cost, tasks, evaluations, labor, outcomes, risk, controls, value claims, financial realization, and portfolio decisions.
 - `ai_value_metric` registry for the complete measurement model, including metrics that do not yet have data.
 - Typer CLI for database initialization, ingestion, validation, FOCUS conversion, and summary metrics.
-- CSV ingestion for three starter domains: FOCUS-like cost, AI usage, and labor measurements.
+- CSV ingestion for three starter domains: FOCUS-like cost, AI usage, and labor measurements, with file-level batch provenance.
 - Pure Python calculations for cost, cost per successful outcome, capacity released, capacity value, ROI, and risk-adjusted net value.
 - Three internally consistent sample source files.
 - Tests for calculations and validation.
 
-Read [`ARCHITECTURE.md`](ARCHITECTURE.md) first.
+Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first.
 
 ## Quick start
 
@@ -63,7 +63,7 @@ Copy `.env.example` to `.env` and adjust `DATABASE_URL` if necessary.
 sunstone db init
 ```
 
-The SQL files are idempotent and execute in filename order.
+The SQL files execute in filename order and are recorded in `sunstone.schema_migration`. Run `sunstone db init` again when upgrading an existing database; it applies only migrations that have not already been recorded.
 
 ### 4. Validate the sample files before loading
 
@@ -91,6 +91,20 @@ sunstone metrics summarize
 
 The summary deliberately distinguishes observed cost, usage, labor capacity, realized financial value, and modeled/claimed value.
 
+### 7. Explain metrics and source batches
+
+```bash
+sunstone metrics explain UC-COMPLAINT-TRIAGE
+```
+
+The explanation shows contributing records, their evidence classes, and reconciliation with the summary views. For imported cost, usage, and labor it also shows the batch ID, original source filename, full SHA-256 hash, batch ingestion timestamp, input record count, and CSV transformation version.
+
+Each successful file import creates one `sunstone.ingestion_batch` row. The hash covers the exact input bytes, including any UTF-8 BOM or line endings; validation and parsing use that same snapshot. The record count is the number of data rows processed in the whole file, including rows that update existing records, across all use cases. A valid headers-only file creates a zero-record batch. Failed imports roll back the batch and all associated writes.
+
+Reimporting a file creates a new batch and updates each imported fact to reference that batch, without duplicating facts. Earlier batch metadata remains available, but historical fact versions and original file contents are not retained. Existing records have unknown batch provenance until reimported; financial realization and risk records retain their existing record-level provenance. Transformation versions identify Sunstone's per-domain CSV mapping, independently of the package version or FOCUS version, and should be incremented when that mapping changes.
+
+The [retired complaint CRM example](docs/PROVENANCE_WALKTHROUGH.md) records a file-provenance test. Do not import that fixture: its paired task identifiers and invented timings do not provide a valid operational comparison.
+
 ## FOCUS conversion
 
 The FinOps Foundation maintains the open-source FOCUS Converter. Sunstone does not reimplement it. Install the optional dependency:
@@ -112,14 +126,15 @@ The wrapper calls the official `focus-converter` executable. The official conver
 
 ```text
 Sunstone/
-├── ARCHITECTURE.md
+├── docs/ARCHITECTURE.md
 ├── README.md
 ├── pyproject.toml
 ├── .env.example
 ├── sql/
 │   ├── 001_schema.sql
 │   ├── 002_core_tables.sql
-│   └── 003_views.sql
+│   ├── 003_views.sql
+│   └── 004_ingestion_batch.sql
 ├── src/sunstone/
 │   ├── cli.py
 │   ├── config.py
@@ -134,7 +149,10 @@ Sunstone/
 │   └── labor.csv
 └── tests/
     ├── test_metrics.py
-    └── test_validation.py
+    ├── test_validation.py
+    ├── test_ingestion.py
+    ├── test_cli.py
+    └── test_postgres_provenance.py
 ```
 
 ## Design rules
@@ -151,4 +169,9 @@ Sunstone/
 pytest
 ```
 
-The initial tests do not require a live PostgreSQL instance.
+Unit tests do not require a live PostgreSQL instance. To also run the PostgreSQL migration, ingestion, and CLI integration tests, set `SUNSTONE_TEST_DATABASE_URL` to a test server connection before running `pytest`. That role must have `CREATE DATABASE` privilege. Each integration test creates and drops its own temporary database; it does not modify the database named in the connection URL.
+
+```powershell
+$env:SUNSTONE_TEST_DATABASE_URL = "postgresql://sunstone:sunstone@localhost:5432/postgres"
+pytest
+```

@@ -1,0 +1,86 @@
+RETIRED EXAMPLE: historical provenance output only. Do not import this fixture or use its synthetic timings as operational evidence. See docs/PROVENANCE_WALKTHROUGH.md.
+
+Synthetic complaint CRM activity export: live CLI verification
+Run against a disposable database; the configured Sunstone database was not modified.
+The test database was removed after verification. Batch IDs/timestamps will differ on your import.
+Only the synthetic labor file was loaded; this demonstrates the operational labor branch.
+
+$ sunstone db init
+Applied: 001_schema.sql, 002_core_tables.sql, 003_views.sql, 004_ingestion_batch.sql
+
+$ sunstone validate data/sample/complaints_crm_labor.csv --domain labor
+Checked 12 item(s); status=OK
+
+$ sunstone ingest labor data/sample/complaints_crm_labor.csv
+Ingested 12 labor row(s) from data\sample\complaints_crm_labor.csv
+
+$ sunstone metrics explain UC-COMPLAINT-TRIAGE
+
+SUNSTONE METRIC PROVENANCE
+Use case: UC-COMPLAINT-TRIAGE — UC-COMPLAINT-TRIAGE
+
+=== AI USAGE ===
+Source: sunstone.fact_ai_usage
+Formula: COUNT(*), COUNT(successful), SUM(tokens)
+Invocations=0, successful=0, tokens=0
+  No contributing records.
+
+=== LABOR CAPACITY ===
+Source: sunstone.fact_labor
+Formula: (SUM(BASELINE minutes) - SUM(AI_ASSISTED minutes)) / 60
+Baseline=90.0000 min, AI-assisted=45.0000 min, capacity_hours=0.7500
+  LAB-CRM-SYNTH-1001-B | source=sample-complaints-crm/CRM-SYNTH-TIME-1001-B | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1002-B | source=sample-complaints-crm/CRM-SYNTH-TIME-1002-B | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1003-B | source=sample-complaints-crm/CRM-SYNTH-TIME-1003-B | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1004-B | source=sample-complaints-crm/CRM-SYNTH-TIME-1004-B | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1005-B | source=sample-complaints-crm/CRM-SYNTH-TIME-1005-B | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1006-B | source=sample-complaints-crm/CRM-SYNTH-TIME-1006-B | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1001-A | source=sample-complaints-crm/CRM-SYNTH-TIME-1001-A | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1002-A | source=sample-complaints-crm/CRM-SYNTH-TIME-1002-A | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1003-A | source=sample-complaints-crm/CRM-SYNTH-TIME-1003-A | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1004-A | source=sample-complaints-crm/CRM-SYNTH-TIME-1004-A | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1005-A | source=sample-complaints-crm/CRM-SYNTH-TIME-1005-A | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  LAB-CRM-SYNTH-1006-A | source=sample-complaints-crm/CRM-SYNTH-TIME-1006-A | evidence=OBSERVED | ingested=2026-11-12 18:30:55.841331+00:00
+    batch=1941143c-7116-4c16-8b71-2cd1cde3f998 | filename=complaints_crm_labor.csv | sha256=16773f279ee54874cfe136b45dc1f985ad61aabcc80d3a001ff3ea5c09d48c4b | batch_ingested=2026-11-12 18:30:55.841331+00:00 | batch_record_count=12 | transformation_version=labor-csv-v1
+  WARNING: Synthetic sample records; not independently verified observations.
+  Interpretation: capacity released, NOT financially realized savings.
+
+=== AI COST ===
+Source: sunstone.fact_cost
+Formula: SUM(effective_cost), grouped by currency
+No cost records; cost is unknown.
+
+=== FINANCIAL REALIZATION ===
+Source: sunstone.fact_financial_realization
+Formula: SUM(amount) WHERE evidence_class='FINANCIAL'
+  No contributing records.
+No FINANCIAL realization records. The summary reports 0, but this does not establish that actual realized value is zero.
+
+=== RESIDUAL EXPECTED LOSS ===
+Source: sunstone.fact_risk
+Formula: SUM(residual_likelihood * residual_impact_amount), grouped by currency
+No risk records. Reported expected loss of 0 means no recorded estimate, not proof of no risk.
+
+=== SUMMARY RECONCILIATION ===
+  invocations: detail=0, view=0 [OK]
+  successful: detail=0, view=0 [OK]
+  tokens: detail=0, view=0 [OK]
+  capacity_hours: [OK]
+
+=== LINEAGE LIMITATIONS ===
+Cost, usage, and labor records link to their latest ingestion batch. Batch record counts cover the entire imported file, including other use cases. Earlier record versions and batch metadata for legacy records are not reconstructed.
+Financial realization and risk records retain source system and record IDs; batch provenance is not collected for those domains.
+Evidence class describes the record classification; it does not independently authenticate the source.
+
+VERIFIED: file SHA-256 matches batch; all 12 facts reference that batch; 4 reconciliation checks passed.

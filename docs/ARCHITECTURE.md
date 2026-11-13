@@ -155,6 +155,14 @@ A mature implementation should propagate these identifiers into OpenTelemetry re
 
 The first version favors readability and explicit provenance over maximum normalization.
 
+### Ingestion provenance
+
+`ingestion_batch` records the source filename, SHA-256 of the exact file bytes, ingestion timestamp, domain, input record count, and transformation version for each successful CSV import. The cost, AI usage, and labor facts reference their latest batch through `ingestion_batch_id`. The ingester validates and parses the same byte snapshot used for hashing, then commits the batch, dimension registrations, and fact upserts together. A failure rolls back those writes.
+
+An import always receives a new batch ID, including an identical-file reimport. Facts retain their existing primary keys and update to the latest imported values and batch; earlier batch metadata is retained. Counts describe the entire source file rather than the subset for a use case or the number of newly inserted facts. Per-domain transformation versions are maintained in the Python ingestion module and change when a CSV mapping changes.
+
+Migration `004_ingestion_batch.sql` adds nullable foreign keys so existing facts remain valid without inventing unknown file metadata. `sunstone metrics explain` joins batches to the contributing facts and labels missing batch provenance explicitly. Financial realization and risk records continue to use their existing source-system and source-record identifiers. Batch metadata does not archive source bytes, preserve historical fact values, or authenticate the source independently.
+
 ## 8. FOCUS integration
 
 FOCUS is the normalization boundary for technology cost and usage data. Sunstone should **consume FOCUS**, not create a competing billing vocabulary.
