@@ -1,0 +1,14 @@
+aws_account_id        = "123456789012"
+gcp_project_id        = "your-existing-billed-project"
+azure_subscription_id = "00000000-0000-0000-0000-000000000000"
+owner                 = "tim"
+
+# Confirm the shared e2-micro/standard-disk allowance is unused.
+enable_gcp_vm = true
+
+# Set true only if the subscription's single Cosmos free-tier slot is available.
+enable_azure_cosmos = true
+
+# Set true only with active AWS credits AND Azure Blob free-service eligibility
+# or Azure trial credits. S3 is NOT assumed to be perpetually free.
+enable_trial_storage = false

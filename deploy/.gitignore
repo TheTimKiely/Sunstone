@@ -1,0 +1,8 @@
+.terraform/
+tools/
+*.tfstate*
+*.tfplan
+terraform.tfvars
+lab-output.json
+usage-local/
+crash.log

@@ -1,0 +1,15 @@
+Validation performed November 12, 2026
+
+PASS: PowerShell parser reported no syntax errors in generate-usage.ps1.
+REVIEWED: resource sizes, regions, explicit Cosmos free-tier setting, optional
+trial storage, bounded workload loops, private storage, no external VM IP,
+and cleanup/export instructions against the primary sources in README.txt.
+
+NOT RUN: terraform init, fmt, validate, plan or apply. Terraform was not installed
+in the environment. Download attempts failed or stalled on network access.
+No claim of provider-schema validation or a successful deployment is made.
+Run init, fmt, validate and plan using the README before applying.
+
+NOT RUN: the workload script against live cloud accounts. Cloud credentials,
+account free-tier eligibility, export availability, actual usage and final
+charges were not inspected. No cloud infrastructure was deployed.
