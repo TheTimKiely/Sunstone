@@ -1,0 +1,1 @@
+curl -X POST https://002fibh7cg.execute-api.us-east-2.amazonaws.com/emails -H "Content-Type: application/json" -d '{ "customer_id": "cust-001", "subject": "I need a refund urgently", "email_content": "Hi, I ordered a laptop 3 days ago and it arrived completely broken. I need a full refund immediately. This is unacceptable and I am very frustrated." }'

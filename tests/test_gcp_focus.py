@@ -1,0 +1,133 @@
+import csv
+import json
+from datetime import datetime, timezone
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+pytest.importorskip("google.cloud.bigquery")
+
+from focus_fixtures import cost_row
+from sunstone.billing.gcp_focus import export_gcp_focus
+from sunstone.focus_dataset import validate_focus_data
+
+TABLE = "project-test.billing.gcp_billing_export_focus_ABCDEF"
+
+
+def query_client(rows):
+    class Results(list):
+        schema = [SimpleNamespace(name=key) for key in rows[0]]
+    job = SimpleNamespace(job_id="job-1", total_bytes_processed=100, total_bytes_billed=1000,
+                          result=lambda: Results(rows))
+    client = Mock()
+    client.query.return_value = job
+    return client
+
+
+def test_export_reads_real_line_items_with_bounded_query_and_preserves_details(tmp_path):
+    row = cost_row("1.2")
+    row["BilledCost"] = Decimal(row["BilledCost"])
+    row["ChargePeriodStart"] = datetime(2026, 11, 12, 12, tzinfo=timezone.utc)
+    row["x_Credits"] = [{"Amount": Decimal("-0.001234567890123"), "Type": "PROMOTION"}]
+    row["x_CostType"] = "regular"
+    client = query_client([row, row])
+    output, metadata = export_gcp_focus(TABLE, "2026-11", tmp_path / "source.csv", client=client,
+                                        sub_account="project-123", maximum_bytes_billed=123456)
+    sql = client.query.call_args.args[0]
+    assert "SELECT *" in sql
+    assert "SUM(" not in sql
+    assert "cost_type =" not in sql
+    assert "SubAccountId = @sub_account" in sql
+    config = client.query.call_args.kwargs["job_config"]
+    assert config.maximum_bytes_billed == 123456
+    assert [parameter.value for parameter in config.query_parameters] == [
+        datetime(2026, 11, 1, tzinfo=timezone.utc), datetime(2026, 12, 1, tzinfo=timezone.utc), "project-123",
+    ]
+    assert validate_focus_data(output.read_bytes(), "1.2").ok
+    with output.open(newline="", encoding="utf-8") as handle:
+        records = list(csv.DictReader(handle))
+    assert len(records) == 2
+    assert records[0]["BilledCost"] == "0.01234567890123456789"
+    assert json.loads(records[0]["x_Credits"])[0]["Amount"] == "-0.001234567890123"
+    assert records[0]["SkuId"] == "sku-test-input"
+    details = json.loads(metadata.read_text())
+    assert details["SourceTable"] == TABLE
+    assert details["RecordCount"] == 2
+    assert details["FocusVersion"] == "1.2"
+    assert details["QueryJobId"] == "job-1"
+
+
+@pytest.mark.parametrize("table,period", [("x`; DROP TABLE costs", "2026-11"), (TABLE,"2026-13"), (TABLE,"bad")])
+def test_bad_query_inputs_never_contact_gcp(table, period, tmp_path):
+    client = Mock()
+    with pytest.raises(ValueError):
+        export_gcp_focus(table, period, tmp_path / "source.csv", client=client)
+    client.query.assert_not_called()
+
+
+def test_prior_evidence_is_not_overwritten(tmp_path):
+    path = tmp_path / "original.csv"
+    path.write_bytes(b"original evidence")
+    client = Mock()
+    with pytest.raises(FileExistsError):
+        export_gcp_focus(TABLE, "2026-11", path, client=client)
+    assert path.read_bytes() == b"original evidence"
+    client.query.assert_not_called()
+
+
+def test_failed_or_nonfocus_export_leaves_no_landing_artifacts(tmp_path):
+    output = tmp_path / "invalid.csv"
+    client = query_client([{"BilledCost": "1.0"}])
+    with pytest.raises(ValueError, match="failed ingestion checks"):
+        export_gcp_focus(TABLE, "2026-11", output, client=client)
+    assert not list(tmp_path.iterdir())
+
+
+def test_december_billing_window_advances_year(tmp_path):
+    client = query_client([cost_row("1.2")])
+    export_gcp_focus(TABLE, "2026-12", tmp_path / "december.csv", client=client)
+    parameters = client.query.call_args.kwargs["job_config"].query_parameters
+    assert parameters[1].value == datetime(2027, 1, 1, tzinfo=timezone.utc)
+
+
+def test_partial_metadata_failure_removes_only_this_exports_artifacts(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("disk full")
+    monkeypatch.setattr("sunstone.billing.gcp_focus.json.dump", fail)
+    with pytest.raises(OSError, match="disk full"):
+        export_gcp_focus(TABLE, "2026-11", tmp_path / "failed.csv", client=query_client([cost_row("1.2")]))
+    assert not list(tmp_path.iterdir())
+
+
+def test_provider_billing_boundaries_are_not_required_to_equal_utc_midnight(tmp_path):
+    row = cost_row("1.2")
+    row.update(BillingPeriodStart="2026-11-01T07:00:00Z", BillingPeriodEnd="2026-12-01T08:00:00Z")
+    client = query_client([row])
+    path, _ = export_gcp_focus(TABLE, "2026-11", tmp_path / "pacific.csv", client=client)
+    sql = client.query.call_args.args[0]
+    assert "BillingPeriodStart >= @start AND BillingPeriodStart < @end" in sql
+    assert "BillingPeriodEnd =" not in sql
+    record = next(csv.DictReader(path.open(encoding="utf-8")))
+    assert record["BillingPeriodStart"] == row["BillingPeriodStart"]
+    assert record["BillingPeriodEnd"] == row["BillingPeriodEnd"]
+
+
+def test_native_google_value_gaps_preserve_raw_values_and_warn(tmp_path):
+    row = cost_row("1.2")
+    row.update(PricingCategory="standard", BillingAccountType="", PublisherName="")
+    path, metadata = export_gcp_focus(TABLE, "2026-11", tmp_path / "google.csv", client=query_client([row]))
+    record = next(csv.DictReader(path.open(encoding="utf-8")))
+    assert record["PricingCategory"] == "standard"
+    assert record["BillingAccountType"] == ""
+    assert record["PublisherName"] == ""
+    assert any("value conformance gaps" in text for text in json.loads(metadata.read_text())["ProviderConformanceWarnings"])
+    assert not validate_focus_data(path.read_bytes(), "1.2").ok
+
+
+def test_native_profile_does_not_accept_arbitrary_pricing_category(tmp_path):
+    row = cost_row("1.2")
+    row["PricingCategory"] = "invented"
+    with pytest.raises(ValueError, match="PricingCategory"):
+        export_gcp_focus(TABLE, "2026-11", tmp_path / "invalid.csv", client=query_client([row]))

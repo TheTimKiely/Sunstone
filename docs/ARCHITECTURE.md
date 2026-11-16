@@ -103,7 +103,7 @@ Power BI is the expected executive reporting layer in a Microsoft-centric organi
 
 | Domain | Initial source | Mature source | Target table |
 |---|---|---|---|
-| Cost | CSV / FOCUS-like sample | Provider-native FOCUS or official FOCUS Converter | `fact_cost` |
+| Cost | Provider FOCUS CSV (1.0–1.4); legacy starter sample | Provider-native FOCUS or official FOCUS Converter | `fact_cost` |
 | AI usage | CSV / application logs | OpenTelemetry GenAI telemetry / gateway logs | `fact_ai_usage` |
 | Tasks | Manual experiment/task records | Workflow/CRM/ERP | `fact_task` |
 | Quality | Manual scoring | Evaluation harness / human QA | `fact_evaluation` |
@@ -163,6 +163,8 @@ An import always receives a new batch ID, including an identical-file reimport. 
 
 Migration `004_ingestion_batch.sql` adds nullable foreign keys so existing facts remain valid without inventing unknown file metadata. `sunstone metrics explain` joins batches to the contributing facts and labels missing batch provenance explicitly. Financial realization and risk records continue to use their existing source-system and source-record identifiers. Batch metadata does not archive source bytes, preserve historical fact values, or authenticate the source independently.
 
+All implemented PostgreSQL CSV ingesters share `bulk.py`: one buffered `COPY FROM STDIN` streams typed mapped rows into a temporary staging table, followed by set-based dimension registration and one fact upsert. Provider FOCUS snapshot refreshes additionally perform the existing scoped deletion. The caller owns the transaction, so batch, staging, dimensions, facts, and snapshot changes commit or roll back together. SQL statement count stays constant as record count grows. Existing field mappings, identifiers, transformation versions, and curated dimension values remain unchanged. No permanent staging schema or additional migration is required for this transport change.
+
 ## 8. FOCUS integration
 
 FOCUS is the normalization boundary for technology cost and usage data. Sunstone should **consume FOCUS**, not create a competing billing vocabulary.
@@ -172,7 +174,17 @@ Current workflow:
 1. If a provider already emits FOCUS, ingest it directly.
 2. If it does not, use the FinOps Foundation's official `focus-converter` where the provider is supported.
 3. Run the FinOps Foundation FOCUS Validator in CI/data-quality workflows before production ingestion.
-4. Map FOCUS columns plus Sunstone extension/allocation columns into `fact_cost`.
+4. Import the complete versioned Cost and Usage schema into `fact_cost`, preserving all provider extensions and source metadata. Store FOCUS supporting datasets separately.
+
+Migration `005_focus_billing.sql` supports every column of the published FOCUS 1.4 Cost and Usage (65), Billing Period (6), Contract Commitment (30), and Invoice Detail (22) datasets, as well as earlier 1.0–1.3 schemas. Ingestion uses a bundled catalog derived from official release definitions, validates field structure/types and available nested JSON schemas, and retains the source version. This is complete schema consumption, not a claim of provider conformance: capability-dependent, accounting, completeness/delivery, and cross-dataset validation remain with the official Validator.
+
+Provider costs retain billed/effective amounts separately, exact decimal precision, account and invoice identifiers, both billing/charge periods, service/SKU/resource/pricing/commitment details, tags, and full raw record/extension values. Metadata sidecars receive their own byte fingerprint and remain attached to the ingestion batch. The existing `provider_name` SQL column stores the source's provider identity across the FOCUS 1.3 rename.
+
+Provider ingestion atomically refreshes a complete named source scope rather than appending repeated snapshots. Deterministic content/occurrence identities preserve legitimate identical charges. Scope refreshes serialize, replace corrections/omissions, and retain earlier batch metadata. Supplementary invoice and commitment amounts do not become additional cost facts. Sources without explicit Sunstone attribution use `UC-UNALLOCATED`; provider tags are preserved for later allocation rather than inferred as task-level attribution.
+
+`sunstone billing export-gcp-focus` reads real Google native FOCUS billing rows into the raw landing area with query metadata and a billed-byte cap. The source currently exposes fields through FOCUS 1.2 and is imported as that version. No workload telemetry is converted into fabricated provider charges. See [Provider billing ingestion](PROVIDER_BILLING.md) for commands, snapshot ownership, conformance boundaries, and verification.
+
+The command boundary separates `sunstone usage sync-gcp` (provider quantities and costs) from `sunstone billing sync-gcp` (provider billing records). Operational telemetry is an explicit `--telemetry` option on the usage command only; default runs do not read application evidence or Cloud Monitoring. The optional path retrieves application request records and raw Cloud Monitoring model-serving metrics, keeping their identities and storage distinct from provider financial evidence. Both command paths refresh the same canonical provider cost snapshot, avoiding duplicate expenses.
 
 The starter `focus_cost.csv` is deliberately only a small FOCUS-like subset for local development; it is not advertised as a fully conformant FOCUS dataset.
 
@@ -235,6 +247,8 @@ A mature BI report should eventually include:
 7. **Evidence** — observed vs benchmarked vs calculated vs modeled vs financially realized.
 
 The starter SQL views provide only the first thin slice.
+
+The Workload Inspector's **Allocation** page compares two calculated allocations of the same reported provider charges: direct provider-label attribution and usage-proportional attribution. The calculation module (`sunstone.allocation`) remains independent of Streamlit, PostgreSQL and cloud clients. It reads source cost and usage evidence without updating `fact_cost`, `fact_ai_usage` or financial totals. Each source amount reconciles to assigned destinations plus an explicit signed unallocated remainder. Department, workload, run and task are alternative reporting levels; pricing estimates are excluded. Request reconciliation separately establishes whether the required input/output charge meters actually link to a request. Missing charges remain pending; request counts never become financial amounts. The dashboard distinguishes source-pull timestamps from provider activity windows and uses the same department evidence rows for its table and charts. An explicit sync action reuses the existing bounded GCP download and bulk-ingestion workflow; page loads remain read-only. See [Allocation experiments](ALLOCATION.md) for matching rules, department instrumentation and the isolated five-department example.
 
 ## 12. Incremental implementation roadmap
 

@@ -3,5 +3,7 @@
     "gcp_bucket": "finops-bf733dab-gcp",
     "gcp_project": "your-gcp-project-id",
     "gcp_topic": "finops-bf733dab",
-    "gcp_vm": "finops-bf733dab"
+    "gcp_vm": "finops-bf733dab",
+    "gcp_vertex_location": "global",
+    "gcp_model": "gemini-3.5-flash-lite"
 }

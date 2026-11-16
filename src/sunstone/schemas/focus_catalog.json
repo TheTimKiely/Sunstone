@@ -1,0 +1,2991 @@
+{
+  "attribution": "Derived from the FinOps Open Cost and Usage Specification, Joint Development Foundation Projects, LLC, CC BY 4.0. Column constraints abridged for ingestion; not a conformance certification.",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "versions": {
+    "1.0": {
+      "source": "https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.0",
+      "datasets": {
+        "cost_and_usage": {
+          "AvailabilityZone": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "BilledCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ChargeCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Adjustment",
+              "Credit",
+              "Purchase",
+              "Tax",
+              "Usage"
+            ]
+          },
+          "ChargeClass": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Correction"
+            ]
+          },
+          "ChargeDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ChargeFrequency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "One-Time",
+              "Recurring",
+              "Usage-Based"
+            ]
+          },
+          "ChargePeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ChargePeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CommitmentDiscountCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Spend",
+              "Usage"
+            ]
+          },
+          "CommitmentDiscountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "CommitmentDiscountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ContractedCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "EffectiveCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Committed",
+              "Dynamic",
+              "Other",
+              "Standard"
+            ]
+          },
+          "PricingQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "PricingUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ProviderName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "PublisherName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "RegionId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "RegionName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ServiceCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "AI and Machine Learning",
+              "Analytics",
+              "Business Applications",
+              "Compute",
+              "Databases",
+              "Developer Tools",
+              "Identity",
+              "Integration",
+              "Internet of Things",
+              "Management and Governance",
+              "Media",
+              "Migration",
+              "Mobile",
+              "Multicloud",
+              "Networking",
+              "Other",
+              "Security",
+              "Storage",
+              "Web"
+            ]
+          },
+          "ServiceName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "SkuId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "Tags": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          }
+        }
+      },
+      "json_schemas": {}
+    },
+    "1.1": {
+      "source": "https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.1",
+      "datasets": {
+        "cost_and_usage": {
+          "AvailabilityZone": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "BilledCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CapacityReservationId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CapacityReservationStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "ChargeCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Adjustment",
+              "Credit",
+              "Purchase",
+              "Tax",
+              "Usage"
+            ]
+          },
+          "ChargeClass": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Correction"
+            ]
+          },
+          "ChargeDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ChargeFrequency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "One-Time",
+              "Recurring",
+              "Usage-Based"
+            ]
+          },
+          "ChargePeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ChargePeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CommitmentDiscountCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Spend",
+              "Usage"
+            ]
+          },
+          "CommitmentDiscountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "CommitmentDiscountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ContractedCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "EffectiveCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Committed",
+              "Dynamic",
+              "Other",
+              "Standard"
+            ]
+          },
+          "PricingQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "PricingUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ProviderName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "PublisherName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "RegionId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "RegionName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ServiceCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "AI and Machine Learning",
+              "Analytics",
+              "Business Applications",
+              "Compute",
+              "Databases",
+              "Developer Tools",
+              "Identity",
+              "Integration",
+              "Internet of Things",
+              "Management and Governance",
+              "Media",
+              "Migration",
+              "Mobile",
+              "Multicloud",
+              "Networking",
+              "Other",
+              "Security",
+              "Storage",
+              "Web"
+            ]
+          },
+          "ServiceName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ServiceSubcategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "AI Platforms",
+              "API Management",
+              "Analytics Platforms",
+              "Application Networking",
+              "Application Platforms",
+              "Architecture",
+              "Backup Storage",
+              "Block Storage",
+              "Bots",
+              "Business Intelligence",
+              "Caching",
+              "Compliance",
+              "Containers",
+              "Content Creation",
+              "Content Delivery",
+              "Continuous Integration and Deployment",
+              "Cost Management",
+              "Data Governance",
+              "Data Migration",
+              "Data Processing",
+              "Data Warehouses",
+              "Developer Platforms",
+              "Development Environments",
+              "Disaster Recovery",
+              "End User Computing",
+              "Endpoint Management",
+              "File Storage",
+              "Gaming",
+              "Generative AI",
+              "Identity and Access Management",
+              "IoT Analytics",
+              "IoT Platforms",
+              "Ledger Databases",
+              "Machine Learning",
+              "Media Streaming",
+              "Messaging",
+              "Mixed Reality",
+              "Multicloud Integration",
+              "Natural Language Processing",
+              "Network Connectivity",
+              "Network Infrastructure",
+              "Network Routing",
+              "Network Security",
+              "NoSQL Databases",
+              "Object Storage",
+              "Observability",
+              "Other (AI and Machine Learning)",
+              "Other (Analytics)",
+              "Other (Business Applications)",
+              "Other (Compute)",
+              "Other (Databases)",
+              "Other (Developer Tools)",
+              "Other (Identity)",
+              "Other (Integration)",
+              "Other (Internet of Things)",
+              "Other (Management and Governance)",
+              "Other (Media)",
+              "Other (Migration)",
+              "Other (Mobile)",
+              "Other (Multicloud)",
+              "Other (Networking)",
+              "Other (Other)",
+              "Other (Security)",
+              "Other (Storage)",
+              "Other (Web)",
+              "Productivity and Collaboration",
+              "Quality Assurance",
+              "Quantum Compute",
+              "Relational Databases",
+              "Resource Migration",
+              "Search",
+              "Secret Management",
+              "Security Posture Management",
+              "Serverless Compute",
+              "Source Code Management",
+              "Storage Platforms",
+              "Streaming Analytics",
+              "Support",
+              "Threat Detection and Response",
+              "Time Series Databases",
+              "Virtual Machines",
+              "Workflow Orchestration"
+            ]
+          },
+          "SkuId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuMeter": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceDetails": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "Tags": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          }
+        }
+      },
+      "json_schemas": {}
+    },
+    "1.2": {
+      "source": "https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.2",
+      "datasets": {
+        "cost_and_usage": {
+          "AvailabilityZone": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "BilledCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountType": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CapacityReservationId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CapacityReservationStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "ChargeCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Adjustment",
+              "Credit",
+              "Purchase",
+              "Tax",
+              "Usage"
+            ]
+          },
+          "ChargeClass": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Correction"
+            ]
+          },
+          "ChargeDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ChargeFrequency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "One-Time",
+              "Recurring",
+              "Usage-Based"
+            ]
+          },
+          "ChargePeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ChargePeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CommitmentDiscountCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Spend",
+              "Usage"
+            ]
+          },
+          "CommitmentDiscountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "CommitmentDiscountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ContractedCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "EffectiveCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Committed",
+              "Dynamic",
+              "Other",
+              "Standard"
+            ]
+          },
+          "PricingCurrency": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyEffectiveCost": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "PricingUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ProviderName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "PublisherName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "RegionId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "RegionName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ServiceCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "AI and Machine Learning",
+              "Analytics",
+              "Business Applications",
+              "Compute",
+              "Databases",
+              "Developer Tools",
+              "Identity",
+              "Integration",
+              "Internet of Things",
+              "Management and Governance",
+              "Media",
+              "Migration",
+              "Mobile",
+              "Multicloud",
+              "Networking",
+              "Other",
+              "Security",
+              "Storage",
+              "Web"
+            ]
+          },
+          "ServiceName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ServiceSubcategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "AI Platforms",
+              "API Management",
+              "Analytics Platforms",
+              "Application Networking",
+              "Application Platforms",
+              "Architecture",
+              "Backup Storage",
+              "Block Storage",
+              "Bots",
+              "Business Intelligence",
+              "Caching",
+              "Compliance",
+              "Containers",
+              "Content Creation",
+              "Content Delivery",
+              "Continuous Integration and Deployment",
+              "Cost Management",
+              "Data Governance",
+              "Data Migration",
+              "Data Processing",
+              "Data Warehouses",
+              "Developer Platforms",
+              "Development Environments",
+              "Disaster Recovery",
+              "End User Computing",
+              "Endpoint Management",
+              "File Storage",
+              "Gaming",
+              "Generative AI",
+              "Identity and Access Management",
+              "IoT Analytics",
+              "IoT Platforms",
+              "Ledger Databases",
+              "Machine Learning",
+              "Media Streaming",
+              "Messaging",
+              "Mixed Reality",
+              "Multicloud Integration",
+              "Natural Language Processing",
+              "Network Connectivity",
+              "Network Infrastructure",
+              "Network Routing",
+              "Network Security",
+              "NoSQL Databases",
+              "Object Storage",
+              "Observability",
+              "Other (AI and Machine Learning)",
+              "Other (Analytics)",
+              "Other (Business Applications)",
+              "Other (Compute)",
+              "Other (Databases)",
+              "Other (Developer Tools)",
+              "Other (Identity)",
+              "Other (Integration)",
+              "Other (Internet of Things)",
+              "Other (Management and Governance)",
+              "Other (Media)",
+              "Other (Migration)",
+              "Other (Mobile)",
+              "Other (Multicloud)",
+              "Other (Networking)",
+              "Other (Other)",
+              "Other (Security)",
+              "Other (Storage)",
+              "Other (Web)",
+              "Productivity and Collaboration",
+              "Quality Assurance",
+              "Quantum Compute",
+              "Relational Databases",
+              "Resource Migration",
+              "Search",
+              "Secret Management",
+              "Security Posture Management",
+              "Serverless Compute",
+              "Source Code Management",
+              "Storage Platforms",
+              "Streaming Analytics",
+              "Support",
+              "Threat Detection and Response",
+              "Time Series Databases",
+              "Virtual Machines",
+              "Workflow Orchestration"
+            ]
+          },
+          "SkuId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuMeter": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceDetails": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "Tags": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          }
+        }
+      },
+      "json_schemas": {}
+    },
+    "1.3": {
+      "source": "https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.3",
+      "datasets": {
+        "contract_commitment": {
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Spend",
+              "Usage"
+            ]
+          },
+          "ContractCommitmentCost": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentType": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          }
+        },
+        "cost_and_usage": {
+          "AllocatedMethodDetails": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "AllocatedMethodId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AllocatedResourceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AllocatedResourceName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AllocatedTags": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AvailabilityZone": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "BilledCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountType": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CapacityReservationId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CapacityReservationStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "ChargeCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Adjustment",
+              "Credit",
+              "Purchase",
+              "Tax",
+              "Usage"
+            ]
+          },
+          "ChargeClass": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Correction"
+            ]
+          },
+          "ChargeDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ChargeFrequency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "One-Time",
+              "Recurring",
+              "Usage-Based"
+            ]
+          },
+          "ChargePeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ChargePeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CommitmentDiscountCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Spend",
+              "Usage"
+            ]
+          },
+          "CommitmentDiscountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "CommitmentDiscountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ContractApplied": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ContractedCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "EffectiveCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "HostProviderName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Committed",
+              "Dynamic",
+              "Other",
+              "Standard"
+            ]
+          },
+          "PricingCurrency": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyEffectiveCost": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "PricingUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "RegionId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "RegionName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ServiceCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "AI and Machine Learning",
+              "Analytics",
+              "Business Applications",
+              "Compute",
+              "Databases",
+              "Developer Tools",
+              "Identity",
+              "Integration",
+              "Internet of Things",
+              "Management and Governance",
+              "Media",
+              "Migration",
+              "Mobile",
+              "Multicloud",
+              "Networking",
+              "Other",
+              "Security",
+              "Storage",
+              "Web"
+            ]
+          },
+          "ServiceName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ServiceProviderName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ServiceSubcategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "AI Platforms",
+              "API Management",
+              "Analytics Platforms",
+              "Application Networking",
+              "Application Platforms",
+              "Architecture",
+              "Backup Storage",
+              "Block Storage",
+              "Bots",
+              "Business Intelligence",
+              "Caching",
+              "Compliance",
+              "Containers",
+              "Content Creation",
+              "Content Delivery",
+              "Continuous Integration and Deployment",
+              "Cost Management",
+              "Data Governance",
+              "Data Migration",
+              "Data Processing",
+              "Data Warehouses",
+              "Developer Platforms",
+              "Development Environments",
+              "Disaster Recovery",
+              "End User Computing",
+              "Endpoint Management",
+              "File Storage",
+              "Gaming",
+              "Generative AI",
+              "Identity and Access Management",
+              "IoT Analytics",
+              "IoT Platforms",
+              "Ledger Databases",
+              "Machine Learning",
+              "Media Streaming",
+              "Messaging",
+              "Mixed Reality",
+              "Multicloud Integration",
+              "Natural Language Processing",
+              "Network Connectivity",
+              "Network Infrastructure",
+              "Network Routing",
+              "Network Security",
+              "NoSQL Databases",
+              "Object Storage",
+              "Observability",
+              "Other (AI and Machine Learning)",
+              "Other (Analytics)",
+              "Other (Business Applications)",
+              "Other (Compute)",
+              "Other (Databases)",
+              "Other (Developer Tools)",
+              "Other (Identity)",
+              "Other (Integration)",
+              "Other (Internet of Things)",
+              "Other (Management and Governance)",
+              "Other (Media)",
+              "Other (Migration)",
+              "Other (Mobile)",
+              "Other (Multicloud)",
+              "Other (Networking)",
+              "Other (Other)",
+              "Other (Security)",
+              "Other (Storage)",
+              "Other (Web)",
+              "Productivity and Collaboration",
+              "Quality Assurance",
+              "Quantum Compute",
+              "Relational Databases",
+              "Resource Migration",
+              "Search",
+              "Secret Management",
+              "Security Posture Management",
+              "Serverless Compute",
+              "Source Code Management",
+              "Storage Platforms",
+              "Streaming Analytics",
+              "Support",
+              "Threat Detection and Response",
+              "Time Series Databases",
+              "Virtual Machines",
+              "Workflow Orchestration"
+            ]
+          },
+          "SkuId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuMeter": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceDetails": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "Tags": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          }
+        }
+      },
+      "json_schemas": {}
+    },
+    "1.4": {
+      "source": "https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.4",
+      "datasets": {
+        "billing_period": {
+          "BillingPeriodCreated": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodLastUpdated": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStatus": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Closed",
+              "Open"
+            ]
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          }
+        },
+        "contract_commitment": {
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentApplicability": {
+            "type": "JSON",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentBenefitCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Availability",
+              "Discount",
+              "Entitlement",
+              "Other"
+            ]
+          },
+          "ContractCommitmentCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Spend",
+              "Usage"
+            ]
+          },
+          "ContractCommitmentCost": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentCreated": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentDiscountPercentage": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentDurationType": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentFulfillmentInterval": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Annual",
+              "Custom",
+              "Daily",
+              "Full Period",
+              "Hourly",
+              "Monthly",
+              "Quarterly",
+              "Semi-Annual",
+              "Transactional",
+              "Weekly"
+            ]
+          },
+          "ContractCommitmentId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentLastUpdated": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentLifecycleStatus": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Active",
+              "Canceled",
+              "Exhausted",
+              "Expired",
+              "Pending",
+              "Proposed",
+              "Superseded"
+            ]
+          },
+          "ContractCommitmentModel": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Continuous",
+              "Discontinuous"
+            ]
+          },
+          "ContractCommitmentOfferCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Negotiated",
+              "Public"
+            ]
+          },
+          "ContractCommitmentPaymentInterval": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Annual",
+              "Custom",
+              "Monthly",
+              "One-Time",
+              "Quarterly",
+              "Semi-Annual"
+            ]
+          },
+          "ContractCommitmentPaymentModel": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "All Upfront",
+              "No Upfront",
+              "Partial Upfront"
+            ]
+          },
+          "ContractCommitmentPaymentUpfrontPercentage": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "ContractCommitmentPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentType": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractCommitmentUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ContractId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "PricingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyContractCommitmentCost": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ServiceProviderName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          }
+        },
+        "cost_and_usage": {
+          "AllocatedMethodDetails": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "AllocatedMethodId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AllocatedResourceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AllocatedResourceName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AllocatedTags": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "AvailabilityZone": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Recommended"
+          },
+          "BilledCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountType": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CapacityReservationId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CapacityReservationStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "ChargeCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Adjustment",
+              "Credit",
+              "Purchase",
+              "Tax",
+              "Usage"
+            ]
+          },
+          "ChargeClass": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Correction"
+            ]
+          },
+          "ChargeDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "ChargeFrequency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "One-Time",
+              "Recurring",
+              "Usage-Based"
+            ]
+          },
+          "ChargePeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ChargePeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "CommitmentDiscountCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Spend",
+              "Usage"
+            ]
+          },
+          "CommitmentDiscountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountStatus": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Unused",
+              "Used"
+            ]
+          },
+          "CommitmentDiscountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentDiscountUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "CommitmentProgramEligibilityDetails": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ConsumedUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ContractApplied": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ContractedCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "EffectiveCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "HostProviderName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceDetailId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "InvoiceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCategory": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional",
+            "allowed_values": [
+              "Committed",
+              "Dynamic",
+              "Other",
+              "Standard"
+            ]
+          },
+          "PricingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyContractedUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyEffectiveCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "PricingCurrencyListUnitPrice": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "PricingQuantity": {
+            "type": "Decimal",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "PricingUnit": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "RegionId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "RegionName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ResourceType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ServiceCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "AI and Machine Learning",
+              "Analytics",
+              "Business Applications",
+              "Compute",
+              "Databases",
+              "Developer Tools",
+              "Identity",
+              "Integration",
+              "Internet of Things",
+              "Management and Governance",
+              "Media",
+              "Migration",
+              "Mobile",
+              "Multicloud",
+              "Networking",
+              "Other",
+              "Security",
+              "Storage",
+              "Web"
+            ]
+          },
+          "ServiceName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ServiceProviderName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ServiceSubcategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Recommended",
+            "allowed_values": [
+              "AI Platforms",
+              "API Management",
+              "Analytics Platforms",
+              "Application Networking",
+              "Application Platforms",
+              "Architecture",
+              "Backup Storage",
+              "Block Storage",
+              "Bots",
+              "Business Intelligence",
+              "Caching",
+              "Compliance",
+              "Containers",
+              "Content Creation",
+              "Content Delivery",
+              "Continuous Integration and Deployment",
+              "Cost Management",
+              "Data Governance",
+              "Data Migration",
+              "Data Processing",
+              "Data Warehouses",
+              "Developer Platforms",
+              "Development Environments",
+              "Disaster Recovery",
+              "End User Computing",
+              "Endpoint Management",
+              "File Storage",
+              "Gaming",
+              "Generative AI",
+              "Identity and Access Management",
+              "IoT Analytics",
+              "IoT Platforms",
+              "Ledger Databases",
+              "Machine Learning",
+              "Media Streaming",
+              "Messaging",
+              "Mixed Reality",
+              "Multicloud Integration",
+              "Natural Language Processing",
+              "Network Connectivity",
+              "Network Infrastructure",
+              "Network Routing",
+              "Network Security",
+              "NoSQL Databases",
+              "Object Storage",
+              "Observability",
+              "Other (AI and Machine Learning)",
+              "Other (Analytics)",
+              "Other (Business Applications)",
+              "Other (Compute)",
+              "Other (Databases)",
+              "Other (Developer Tools)",
+              "Other (Identity)",
+              "Other (Integration)",
+              "Other (Internet of Things)",
+              "Other (Management and Governance)",
+              "Other (Media)",
+              "Other (Migration)",
+              "Other (Mobile)",
+              "Other (Multicloud)",
+              "Other (Networking)",
+              "Other (Other)",
+              "Other (Security)",
+              "Other (Storage)",
+              "Other (Web)",
+              "Productivity and Collaboration",
+              "Quality Assurance",
+              "Quantum Compute",
+              "Relational Databases",
+              "Resource Migration",
+              "Search",
+              "Secret Management",
+              "Security Posture Management",
+              "Serverless Compute",
+              "Source Code Management",
+              "Storage Platforms",
+              "Streaming Analytics",
+              "Support",
+              "Threat Detection and Response",
+              "Time Series Databases",
+              "Virtual Machines",
+              "Workflow Orchestration"
+            ]
+          },
+          "SkuId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuMeter": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceDetails": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SkuPriceId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountId": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountName": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "SubAccountType": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "Tags": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Conditional"
+          }
+        },
+        "invoice_detail": {
+          "BilledCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingAccountId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodEnd": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "BillingPeriodStart": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "ChargeCategory": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Adjustment",
+              "Credit",
+              "Purchase",
+              "Tax",
+              "Usage"
+            ]
+          },
+          "InvoiceDetailCreated": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceDetailDescription": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceDetailGrain": {
+            "type": "JSON",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceDetailId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceDetailLastUpdated": {
+            "type": "Date/Time",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceIssueDate": {
+            "type": "Date/Time",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "InvoiceIssueStatus": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory",
+            "allowed_values": [
+              "Issued",
+              "Open",
+              "Voided"
+            ]
+          },
+          "InvoiceIssuerName": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "PaymentCurrency": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "PaymentCurrencyBilledCost": {
+            "type": "Decimal",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "PaymentCurrencyInvoiceDetailId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Conditional"
+          },
+          "PaymentDueDate": {
+            "type": "Date/Time",
+            "nullable": true,
+            "feature_level": "Mandatory"
+          },
+          "PaymentTerms": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          },
+          "PurchaseOrderNumber": {
+            "type": "String",
+            "nullable": true,
+            "feature_level": "Conditional"
+          },
+          "ReferenceInvoiceId": {
+            "type": "String",
+            "nullable": false,
+            "feature_level": "Mandatory"
+          }
+        }
+      },
+      "json_schemas": {
+        "contractcommitmentapplicabilityobjectschema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "https://focus.finops.org/schemas/contractcommitmentapplicabilityobject.json",
+          "title": "Contract Commitment Applicability Object",
+          "description": "Schema for validating the Contract Commitment Applicability column JSON object structure in FOCUS datasets",
+          "type": "object",
+          "$defs": {
+            "ApplicabilityObject": {
+              "type": "object",
+              "properties": {
+                "Cost": {
+                  "type": "number",
+                  "description": "Percentage applicable to ContractCommitmentCost",
+                  "minimum": 0.0,
+                  "maximum": 1.0,
+                  "default": 1.0
+                },
+                "Usage": {
+                  "type": "number",
+                  "description": "Percentage applicable to ContractCommitmentQuantity",
+                  "minimum": 0.0,
+                  "maximum": 1.0,
+                  "default": 1.0
+                }
+              },
+              "additionalProperties": false
+            },
+            "ApplicabilityRule": {
+              "type": "object",
+              "required": [
+                "Dimension",
+                "Operator",
+                "Values"
+              ],
+              "properties": {
+                "Dimension": {
+                  "type": "string",
+                  "description": "A valid FOCUS Column Name"
+                },
+                "Operator": {
+                  "type": "string",
+                  "description": "The comparison logic to apply",
+                  "enum": [
+                    "In",
+                    "NotIn",
+                    "StartsWith",
+                    "NotStartsWith",
+                    "Contains",
+                    "NotContains",
+                    "EndsWith",
+                    "Exists",
+                    "DoesNotExist"
+                  ]
+                },
+                "Values": {
+                  "type": "array",
+                  "description": "List of strings to compare",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "Applicability": {
+                  "$ref": "#/$defs/ApplicabilityObject",
+                  "description": "Optional rule-level applicability that overrides top-level"
+                }
+              },
+              "allOf": [
+                {
+                  "description": "Wildcard constraint: If '*' is used, it must be the only value and Operator must be compatible.",
+                  "if": {
+                    "properties": {
+                      "Values": {
+                        "contains": {
+                          "const": "*"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "Values": {
+                        "maxItems": 1
+                      },
+                      "Operator": {
+                        "enum": [
+                          "In",
+                          "Contains",
+                          "Exists",
+                          "DoesNotExist"
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "description": "Existence Logic: Exists/DoesNotExist operators require the specific wildcard value.",
+                  "if": {
+                    "properties": {
+                      "Operator": {
+                        "enum": [
+                          "Exists",
+                          "DoesNotExist"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "Values": {
+                        "items": {
+                          "const": "*"
+                        },
+                        "maxItems": 1
+                      }
+                    }
+                  }
+                }
+              ],
+              "additionalProperties": false
+            }
+          },
+          "properties": {
+            "IsGlobalScope": {
+              "type": "boolean",
+              "description": "If true, commitment applies to all entities",
+              "default": false
+            },
+            "IsComplexScope": {
+              "type": "boolean",
+              "description": "If true, applicability logic exceeds schema capabilities",
+              "default": false
+            },
+            "Applicability": {
+              "$ref": "#/$defs/ApplicabilityObject",
+              "description": "Top-level fractional mapping for metrics"
+            },
+            "InclusionOperator": {
+              "type": "string",
+              "description": "Logical operator for Inclusions array",
+              "enum": [
+                "And",
+                "Or"
+              ]
+            },
+            "Inclusions": {
+              "type": "array",
+              "description": "List of rules defining the applicability boundary",
+              "items": {
+                "$ref": "#/$defs/ApplicabilityRule"
+              }
+            },
+            "ExclusionOperator": {
+              "type": "string",
+              "description": "Logical operator for Exclusions array",
+              "enum": [
+                "And",
+                "Or"
+              ]
+            },
+            "Exclusions": {
+              "type": "array",
+              "description": "List of rules defining entities to exclude",
+              "items": {
+                "$ref": "#/$defs/ApplicabilityRule"
+              },
+              "minItems": 1
+            }
+          },
+          "allOf": [
+            {
+              "description": "IsGlobalScope and IsComplexScope cannot both be true simultaneously.",
+              "not": {
+                "required": [
+                  "IsGlobalScope",
+                  "IsComplexScope"
+                ],
+                "properties": {
+                  "IsGlobalScope": {
+                    "const": true
+                  },
+                  "IsComplexScope": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            {
+              "description": "If IsGlobalScope is true, Inclusions must be empty or omitted.",
+              "if": {
+                "properties": {
+                  "IsGlobalScope": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "IsGlobalScope"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "Inclusions": {
+                    "maxItems": 0
+                  },
+                  "InclusionOperator": false
+                }
+              }
+            },
+            {
+              "description": "If IsComplexScope is true, Inclusions must be empty or omitted.",
+              "if": {
+                "properties": {
+                  "IsComplexScope": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "IsComplexScope"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "Inclusions": {
+                    "maxItems": 0
+                  },
+                  "InclusionOperator": false
+                }
+              }
+            },
+            {
+              "description": "If neither Global nor Complex scope is active, Inclusions and InclusionOperator are required.",
+              "if": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "IsGlobalScope": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "IsGlobalScope"
+                      ]
+                    },
+                    {
+                      "properties": {
+                        "IsComplexScope": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "IsComplexScope"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "then": {
+                "required": [
+                  "InclusionOperator",
+                  "Inclusions"
+                ],
+                "properties": {
+                  "Inclusions": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "description": "If Exclusions are present, ExclusionOperator is required.",
+              "if": {
+                "required": [
+                  "Exclusions"
+                ]
+              },
+              "then": {
+                "required": [
+                  "ExclusionOperator"
+                ]
+              }
+            }
+          ],
+          "patternProperties": {
+            "^x_[A-Z][a-zA-Z0-9]*$": {
+              "description": "Custom data generator-defined properties prefixed with x_ in PascalCase format"
+            }
+          },
+          "additionalProperties": false
+        },
+        "allocatedmethoddetailsobjectschema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "https://focus.finops.org/schemas/allocatedmethoddetailsobject.json",
+          "title": "Allocated Method Details Object",
+          "description": "Schema for validating the Allocated Method Details column JSON object structure in FOCUS datasets",
+          "type": "object",
+          "required": [
+            "Elements"
+          ],
+          "properties": {
+            "Elements": {
+              "type": "array",
+              "description": "Array containing one or more objects describing allocation properties",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "AllocatedRatio"
+                ],
+                "properties": {
+                  "AllocatedRatio": {
+                    "type": "number",
+                    "description": "Percentage of overall cost derived from corresponding method and metric",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "UsageUnit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Unit being measured used to calculate allocation"
+                  },
+                  "UsageQuantity": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Volume of UsageUnit consumed or used"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "description": "Scenario 1: UsageQuantity is absent or explicitly null. UsageUnit can be anything (or absent).",
+                    "properties": {
+                      "UsageQuantity": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  {
+                    "description": "Scenario 2: UsageQuantity is provided and is a number. UsageUnit MUST be provided and MUST be a string.",
+                    "required": [
+                      "UsageQuantity",
+                      "UsageUnit"
+                    ],
+                    "properties": {
+                      "UsageQuantity": {
+                        "type": "number"
+                      },
+                      "UsageUnit": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ],
+                "patternProperties": {
+                  "^x_[A-Z][a-zA-Z0-9]*$": {
+                    "description": "Custom data generator-defined properties prefixed with x_ in PascalCase format"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "patternProperties": {
+            "^x_[A-Z][a-zA-Z0-9]*$": {
+              "description": "Custom data generator-defined top-level properties prefixed with x_ in PascalCase format"
+            }
+          },
+          "additionalProperties": false
+        },
+        "commitmentprogrameligibilitydetailsobjectschema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "https://focus.finops.org/schemas/commitmentprogrameligibilitydetailsobject.json",
+          "title": "Commitment Program Eligibility Details Object",
+          "description": "Schema for validating the Commitment Program Eligibility Details column JSON object structure in FOCUS datasets",
+          "type": "object",
+          "required": [
+            "CommitmentPrograms"
+          ],
+          "properties": {
+            "CommitmentPrograms": {
+              "type": "array",
+              "description": "Array of objects identifying commitment programs for which the usage is eligible.",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "ProgramType"
+                ],
+                "properties": {
+                  "ProgramType": {
+                    "type": "string",
+                    "description": "The specific type of commitment program (e.g., discount or capacity reservation) available for this usage."
+                  }
+                },
+                "patternProperties": {
+                  "^x_[A-Z][a-zA-Z0-9]*$": {
+                    "description": "Custom data generator-defined properties prefixed with x_ in PascalCase format"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "patternProperties": {
+            "^x_[A-Z][a-zA-Z0-9]*$": {
+              "description": "Custom data generator-defined top-level properties prefixed with x_ in PascalCase format"
+            }
+          },
+          "additionalProperties": false
+        },
+        "contractappliedobjectschema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "https://focus.finops.org/schemas/contractappliedobject.json",
+          "title": "Contract Applied Object",
+          "description": "Schema for validating the Contract Applied column JSON object structure in FOCUS datasets",
+          "type": "object",
+          "required": [
+            "Elements"
+          ],
+          "properties": {
+            "Elements": {
+              "type": "array",
+              "description": "Array containing one or more objects describing contract commitments applied to the charge",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "ContractId",
+                  "ContractCommitmentId"
+                ],
+                "properties": {
+                  "ContractId": {
+                    "type": "string",
+                    "description": "Unique identifier for the contract"
+                  },
+                  "ContractCommitmentId": {
+                    "type": "string",
+                    "description": "Unique identifier for the contract commitment term"
+                  },
+                  "ContractCommitmentAppliedCost": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Cost value of the charge applied to the contract commitment"
+                  },
+                  "ContractCommitmentAppliedQuantity": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Quantity of usage applied to the contract commitment"
+                  },
+                  "ContractCommitmentAppliedUnit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Unit of measure for the applied quantity"
+                  }
+                },
+                "oneOf": [
+                  {
+                    "description": "Scenario 1: Cost has a value. Quantity and Unit MUST be absent or explicitly null.",
+                    "required": [
+                      "ContractCommitmentAppliedCost"
+                    ],
+                    "properties": {
+                      "ContractCommitmentAppliedCost": {
+                        "type": "number"
+                      },
+                      "ContractCommitmentAppliedQuantity": {
+                        "type": "null"
+                      },
+                      "ContractCommitmentAppliedUnit": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  {
+                    "description": "Scenario 2: Quantity and Unit have values. Cost MUST be absent or explicitly null.",
+                    "required": [
+                      "ContractCommitmentAppliedQuantity",
+                      "ContractCommitmentAppliedUnit"
+                    ],
+                    "properties": {
+                      "ContractCommitmentAppliedCost": {
+                        "type": "null"
+                      },
+                      "ContractCommitmentAppliedQuantity": {
+                        "type": "number"
+                      },
+                      "ContractCommitmentAppliedUnit": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ],
+                "patternProperties": {
+                  "^x_[A-Z][a-zA-Z0-9]*$": {
+                    "description": "Custom data generator-defined properties prefixed with x_ in PascalCase format"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "patternProperties": {
+            "^x_[A-Z][a-zA-Z0-9]*$": {
+              "description": "Custom data generator-defined top-level properties prefixed with x_ in PascalCase format"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

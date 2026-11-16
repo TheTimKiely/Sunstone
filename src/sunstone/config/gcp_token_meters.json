@@ -1,0 +1,10 @@
+{
+  "gemini-3.5-flash-lite": {
+    "service_id": "C7E2-9256-1C43",
+    "input_sku": "255D-4FF7-8DB3",
+    "output_sku": "EF3E-6ED9-3CD1",
+    "location": "global",
+    "operation": "generate_content",
+    "basis": "Standard global text input/output, uncached, on-demand list prices"
+  }
+}

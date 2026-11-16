@@ -1,0 +1,1 @@
+.\.venv\Scripts\python.exe -m workloads.gcp.gcp_ai_workload --execute --documents 1 --department finance

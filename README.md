@@ -9,7 +9,7 @@ The first goal is not to build an enterprise platform. It is to make one evidenc
 - PostgreSQL schema for use cases, workloads, AI usage, cost, tasks, evaluations, labor, outcomes, risk, controls, value claims, financial realization, and portfolio decisions.
 - `ai_value_metric` registry for the complete measurement model, including metrics that do not yet have data.
 - Typer CLI for database initialization, ingestion, validation, FOCUS conversion, and summary metrics.
-- CSV ingestion for three starter domains: FOCUS-like cost, AI usage, and labor measurements, with file-level batch provenance.
+- CSV ingestion for provider FOCUS 1.0–1.4 datasets, AI usage, and labor measurements, with file-level batch provenance. The legacy FOCUS-like starter cost format remains supported.
 - Pure Python calculations for cost, cost per successful outcome, capacity released, capacity value, ROI, and risk-adjusted net value.
 - Three internally consistent sample source files.
 - Tests for calculations and validation.
@@ -105,7 +105,42 @@ Reimporting a file creates a new batch and updates each imported fact to referen
 
 The [retired complaint CRM example](docs/PROVENANCE_WALKTHROUGH.md) records a file-provenance test. Do not import that fixture: its paired task identifiers and invented timings do not provide a valid operational comparison.
 
+## Real GCP workload
+
+The [GCP document-triage workload](docs/GCP_WORKLOAD.md) makes real Vertex AI requests and exercises the existing Cloud Storage, Pub/Sub, and BigQuery resources. It records measured usage and provider response metadata, with a separate path to Google's billing export. Running it without `--execute` only shows a local plan.
+
+Use [Workload Inspector](docs/DASHBOARD.md), the Streamlit dashboard under `src/workloads/dashboard`, to browse runs and inspect document flow, request/response payloads, recorded timings, telemetry, and BigQuery evidence together.
+
+Retrieve dated public GCP prices with `sunstone pricing sync-gcp --period 2026-11`, then open **Cost estimates** for on-demand charts by date and run/model or service. Prices are versioned separately; estimates never enter reported financial totals. See [Pricing and estimates](docs/PRICING.md).
+
+Open **Allocation** to compare provider-label attribution with usage proportions, retain unallocated charges, and experiment with five departments. See [Allocation experiments](docs/ALLOCATION.md) for department labels, policy controls and auditable exports.
+
 ## FOCUS conversion
+
+For complete provider billing imports, schema validation, Google FOCUS exports,
+and refresh semantics, see [Provider billing ingestion](docs/PROVIDER_BILLING.md).
+Migration `005_focus_billing.sql` preserves full billing details in `fact_cost`
+and adds the FOCUS supporting datasets. Unassigned charges remain under
+`UC-UNALLOCATED` until explicit attribution/allocation is available.
+
+Use separate commands for provider cost-and-usage and billing:
+
+```powershell
+sunstone usage sync-gcp --period 2026-11
+sunstone usage sync-gcp --period 2026-11 --telemetry
+sunstone billing sync-gcp --billing-period 2026-11
+```
+
+The usage command retrieves provider quantities and costs by default.
+`--telemetry` explicitly adds application evidence and Cloud Monitoring model
+metrics. The billing command retrieves provider billing data only. Add
+`--ingest` to import downloaded provider costs; application telemetry is imported
+only when `--telemetry` is present on the usage command. Both commands use the
+same cost snapshot identity, so running both does not duplicate charges.
+
+Run `sunstone db init` to apply all pending database migrations; `--ingest`
+also applies them automatically. PostgreSQL imports use buffered `COPY` staging
+and set-based upserts for usage, cost, labor, and all supported FOCUS datasets.
 
 The FinOps Foundation maintains the open-source FOCUS Converter. Sunstone does not reimplement it. Install the optional dependency:
 

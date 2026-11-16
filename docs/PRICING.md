@@ -1,0 +1,28 @@
+# Dated prices and on-demand estimates
+
+```powershell
+cd C:\code\FinOps\Sunstone
+.\.venv\Scripts\sunstone.exe pricing sync-gcp --period 2026-11
+```
+
+The command reads Google's Cloud Billing Catalog API using Application Default Credentials. The Cloud Billing API must be enabled in the configured project. It fetches historical public list prices for the service/SKU IDs in the most recent matching provider CSV, plus configured model token meters. Use `--source path/to/provider-focus.csv` to choose an explicit snapshot, `--currency EUR` for a different price currency, or `--max-pages 50` to bound pagination. No billing export or workload is executed by this command.
+
+Prices are retained in `data/local/pricing/<catalog-id>/prices.json`, with a SHA-256 sidecar, and in PostgreSQL's `price_catalog_batch` and `unit_price_version` tables. Required migrations are applied automatically. Each retrieval is a new immutable catalog; reimporting the same catalog is idempotent. Original SKU metadata, rate tiers, unit conversions, effective windows, retrieval time and provider request parameters remain inspectable. A partial catalog is saved and reported with exit code 2 and explicit missing SKU/window diagnostics.
+
+The provider constrains historical queries to a single America/Los_Angeles calendar month, so Sunstone splits UTC usage months at Pacific boundaries, including daylight-saving changes. Returned prices are valid only inside the retrieved evidence windows. Current-month retrieval stops five minutes before collection to avoid provider clock-skew rejection; later usage requires another retrieval. Current prices are never silently projected backward or forward beyond that evidence.
+
+On Usage, the selected provider meter and AI token charts pair usage bars (left quantity axis) with a dotted purple estimate (right currency axis) over the same UTC times. These axes use different units and scales; series heights are not directly comparable. The selected provider chart keeps one service/SKU/unit/currency together. The AI chart shows input and output tokens (including recorded thinking tokens), rather than mixing token counts with storage or compute quantities. All measured usage remains visible when prices are missing; any time bucket containing an unpriced record has a gap in the estimate line. The separate known subtotal is explicitly partial, not presented as the cost of all measured usage. Expand Usage and estimate calculations for exact bucket values and matching rates; Cost estimates remains the dedicated audit/exploration page.
+
+## Dashboard
+
+Open **Cost estimates** for a focused chart view. Choose **AI model calls** or **Provider usage**; these are alternative scopes and are never added together. Estimates also appear in Usage and Billing, separated from reported costs. The downloaded source uses local verified price evidence; PostgreSQL imports use the stored PostgreSQL catalog. **Refresh data** clears the price cache as well as the usage cache.
+
+Charts show the known estimate over time and by run/model or service. Small amounts use explicitly labeled micro-currency units. Expand **Price catalog and calculation details** to see quantities, rates, pricing units, effective windows, price-version IDs, source records and exclusion reasons. Coverage counts distinguish priced records from unknown costs. Partially priced totals and charts are explicitly marked partial, and an entirely unpriced scope never becomes a zero-cost chart.
+
+The calculation is `base-unit quantity × unit price / base-unit conversion factor`, using decimal arithmetic and rounding each component to 12 currency decimal places. For example, at $0.30 per million input tokens and $2.50 per million output tokens, 164 input tokens and 40 output tokens produce `$0.0000492 + $0.0001000 = $0.0001492`. These example rates must be matched to the relevant catalog SKU and effective date, not assumed for other models.
+
+Only rates with one zero-threshold tier are currently evaluated per usage record. Multiple tiers require full account/service aggregation context, so their rates are stored but estimates remain unavailable. Unit mismatches, overlapping price versions, missing prices, missing token counts and intervals crossing price boundaries also remain unpriced. Free-tier discount SKUs may be absent from the public catalog. CPU utilization, latency distributions and instantaneous storage gauges are not billable meters and are not converted to charges.
+
+AI application estimates use the explicit model/input/output SKU mappings in `src/sunstone/config/gcp_token_meters.json`. The initial mapping is the observed Gemini 3.5 Flash Lite global text on-demand workflow; it contains SKU identities, not hardcoded prices. Both input and output counts/rates are required. Recorded thinking tokens are added to candidate output tokens for pricing. Cached-content, non-text, tool-use and batch/provisioned variants with known metadata are excluded; older telemetry without variant measurements assumes the stated uncached text basis. Add verified mappings for other models/locations and capture their billing-relevant dimensions before estimating them.
+
+Provider SKU estimates and token estimates are public list-price estimates before account-specific discounts and credits; they are not a forecast of the payable invoice or a replacement for FOCUS EffectiveCost. Estimates are calculated on demand and are never inserted into `fact_cost`, financial summary views, or materialized estimate fact tables. No estimate-versus-bill variance is claimed without matching accounting scope. Prices come from [Google's dated Catalog API](https://docs.cloud.google.com/billing/docs/reference/rest/v1/services.skus/list).

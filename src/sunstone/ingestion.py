@@ -6,10 +6,11 @@ import io
 import json
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Generator
 from uuid import UUID, uuid4
 
 from .validation import validate_csv_data
+from .bulk import bulk_upsert
 
 
 # Bump a domain's version when its CSV-to-fact transformation changes.
@@ -39,26 +40,6 @@ def _json(value: str | None) -> dict[str, Any]:
     return parsed
 
 
-def _ensure_dimensions(conn: object, use_case_id: str, workload_id: str | None = None, provider: str | None = None) -> None:
-    conn.execute(
-        """
-        INSERT INTO sunstone.dim_use_case (use_case_id, name, description)
-        VALUES (%s, %s, %s)
-        ON CONFLICT (use_case_id) DO NOTHING
-        """,
-        (use_case_id, use_case_id, "Auto-registered during initial ingestion; curate this record."),
-    )
-    if workload_id:
-        conn.execute(
-            """
-            INSERT INTO sunstone.dim_ai_workload (workload_id, use_case_id, name, provider)
-            VALUES (%s, %s, %s, %s)
-            ON CONFLICT (workload_id) DO NOTHING
-            """,
-            (workload_id, use_case_id, workload_id, provider),
-        )
-
-
 def _rows(data: bytes) -> list[dict[str, str]]:
     with io.StringIO(data.decode("utf-8-sig"), newline="") as handle:
         return list(csv.DictReader(handle))
@@ -66,8 +47,10 @@ def _rows(data: bytes) -> list[dict[str, str]]:
 
 @contextmanager
 def _ingestion_batch(
-    conn: object, path: Path, domain: str,
-) -> Iterator[tuple[UUID, list[dict[str, str]]]]:
+    conn: Any, path: Path, domain: str,
+) -> Generator[tuple[UUID, list[dict[str, str]]], None, None]:
+    if getattr(conn, "autocommit", False) is True:
+        raise ValueError("CSV ingestion requires autocommit=False")
     data = path.read_bytes()
     report = validate_csv_data(data, domain, str(path))
     if not report.ok:
@@ -101,45 +84,11 @@ def _ingestion_batch(
         raise
 
 
-def ingest_usage(conn: object, path: Path) -> int:
+def ingest_usage(conn: Any, path: Path) -> int:
     with _ingestion_batch(conn, path, "usage") as (batch_id, rows):
-        count = 0
-        for row in rows:
-            _ensure_dimensions(conn, row["use_case_id"], row["workload_id"], row.get("provider"))
-            conn.execute(
-                """
-                INSERT INTO sunstone.fact_ai_usage (
-                    usage_id, use_case_id, workload_id, task_id, experiment_id, occurred_at,
-                    provider, model_id, operation_name, input_tokens, output_tokens, latency_ms,
-                    successful, error_code, tool_calls, metadata, evidence_class, source_system, source_record_id, ingestion_batch_id
-                ) VALUES (
-                    %(usage_id)s, %(use_case_id)s, %(workload_id)s, %(task_id)s, %(experiment_id)s, %(occurred_at)s,
-                    %(provider)s, %(model_id)s, %(operation_name)s, %(input_tokens)s, %(output_tokens)s, %(latency_ms)s,
-                    %(successful)s, %(error_code)s, %(tool_calls)s, %(metadata)s, %(evidence_class)s, %(source_system)s, %(source_record_id)s, %(ingestion_batch_id)s
-                )
-                ON CONFLICT (usage_id) DO UPDATE SET
-                    use_case_id = EXCLUDED.use_case_id,
-                    workload_id = EXCLUDED.workload_id,
-                    task_id = EXCLUDED.task_id,
-                    experiment_id = EXCLUDED.experiment_id,
-                    occurred_at = EXCLUDED.occurred_at,
-                    provider = EXCLUDED.provider,
-                    model_id = EXCLUDED.model_id,
-                    operation_name = EXCLUDED.operation_name,
-                    input_tokens = EXCLUDED.input_tokens,
-                    output_tokens = EXCLUDED.output_tokens,
-                    latency_ms = EXCLUDED.latency_ms,
-                    successful = EXCLUDED.successful,
-                    error_code = EXCLUDED.error_code,
-                    tool_calls = EXCLUDED.tool_calls,
-                    metadata = EXCLUDED.metadata,
-                    evidence_class = EXCLUDED.evidence_class,
-                    source_system = EXCLUDED.source_system,
-                    source_record_id = EXCLUDED.source_record_id,
-                    ingestion_batch_id = EXCLUDED.ingestion_batch_id,
-                    ingested_at = now()
-                """,
-                {
+        def records():
+            for row in rows:
+                yield {
                     **row,
                     "ingestion_batch_id": batch_id,
                     "task_id": _none(row.get("task_id")),
@@ -153,55 +102,28 @@ def ingest_usage(conn: object, path: Path) -> int:
                     "tool_calls": _none(row.get("tool_calls")),
                     "metadata": json.dumps(_json(row.get("metadata_json"))),
                     "evidence_class": (_none(row.get("evidence_class")) or "OBSERVED").upper(),
-                },
-            )
-            count += 1
+                }
+        columns = (
+            "usage_id", "use_case_id", "workload_id", "task_id",
+            "experiment_id", "occurred_at", "provider", "model_id",
+            "operation_name", "input_tokens", "output_tokens", "latency_ms",
+            "successful", "error_code", "tool_calls", "metadata",
+            "evidence_class", "source_system", "source_record_id", "ingestion_batch_id",
+        )
+        count = bulk_upsert(
+            conn, "fact_ai_usage", columns, records(), id_column="usage_id",
+            dimensions=True, provider_column='provider',
+        )
     return count
 
 
-def ingest_cost(conn: object, path: Path) -> int:
+def ingest_cost(conn: Any, path: Path) -> int:
     with _ingestion_batch(conn, path, "cost") as (batch_id, rows):
-        count = 0
-        for row in rows:
-            use_case_id = row["x_SunstoneUseCaseId"]
-            workload_id = _none(row.get("x_SunstoneWorkloadId"))
-            _ensure_dimensions(conn, use_case_id, workload_id, row.get("ProviderName"))
-            conn.execute(
-                """
-                INSERT INTO sunstone.fact_cost (
-                    cost_id, use_case_id, workload_id, charge_period_start, charge_period_end,
-                    provider_name, service_name, charge_category, billing_currency, billed_cost,
-                    effective_cost, consumed_quantity, consumed_unit, resource_id, tags, focus_version,
-                    evidence_class, source_system, source_record_id, ingestion_batch_id
-                ) VALUES (
-                    %(cost_id)s, %(use_case_id)s, %(workload_id)s, %(charge_period_start)s, %(charge_period_end)s,
-                    %(provider_name)s, %(service_name)s, %(charge_category)s, %(billing_currency)s, %(billed_cost)s,
-                    %(effective_cost)s, %(consumed_quantity)s, %(consumed_unit)s, %(resource_id)s, %(tags)s, %(focus_version)s,
-                    %(evidence_class)s, %(source_system)s, %(source_record_id)s, %(ingestion_batch_id)s
-                )
-                ON CONFLICT (cost_id) DO UPDATE SET
-                    use_case_id = EXCLUDED.use_case_id,
-                    workload_id = EXCLUDED.workload_id,
-                    charge_period_start = EXCLUDED.charge_period_start,
-                    charge_period_end = EXCLUDED.charge_period_end,
-                    provider_name = EXCLUDED.provider_name,
-                    service_name = EXCLUDED.service_name,
-                    charge_category = EXCLUDED.charge_category,
-                    billing_currency = EXCLUDED.billing_currency,
-                    billed_cost = EXCLUDED.billed_cost,
-                    effective_cost = EXCLUDED.effective_cost,
-                    consumed_quantity = EXCLUDED.consumed_quantity,
-                    consumed_unit = EXCLUDED.consumed_unit,
-                    resource_id = EXCLUDED.resource_id,
-                    tags = EXCLUDED.tags,
-                    focus_version = EXCLUDED.focus_version,
-                    evidence_class = EXCLUDED.evidence_class,
-                    source_system = EXCLUDED.source_system,
-                    source_record_id = EXCLUDED.source_record_id,
-                    ingestion_batch_id = EXCLUDED.ingestion_batch_id,
-                    ingested_at = now()
-                """,
-                {
+        def records():
+            for row in rows:
+                use_case_id = row["x_SunstoneUseCaseId"]
+                workload_id = _none(row.get("x_SunstoneWorkloadId"))
+                yield {
                     "ingestion_batch_id": batch_id,
                     "cost_id": row["x_SunstoneCostId"],
                     "use_case_id": use_case_id,
@@ -222,50 +144,27 @@ def ingest_cost(conn: object, path: Path) -> int:
                     "evidence_class": (_none(row.get("evidence_class")) or "FINANCIAL").upper(),
                     "source_system": row["source_system"],
                     "source_record_id": row["source_record_id"],
-                },
-            )
-            count += 1
+                }
+        columns = (
+            "cost_id", "use_case_id", "workload_id", "charge_period_start",
+            "charge_period_end", "provider_name", "service_name", "charge_category",
+            "billing_currency", "billed_cost", "effective_cost", "consumed_quantity",
+            "consumed_unit", "resource_id", "tags", "focus_version",
+            "evidence_class", "source_system", "source_record_id", "ingestion_batch_id",
+        )
+        count = bulk_upsert(
+            conn, "fact_cost", columns, records(), id_column="cost_id",
+            dimensions=True, provider_column='provider_name',
+        )
     return count
 
 
-def ingest_labor(conn: object, path: Path) -> int:
+def ingest_labor(conn: Any, path: Path) -> int:
     with _ingestion_batch(conn, path, "labor") as (batch_id, rows):
-        count = 0
-        for row in rows:
-            workload_id = _none(row.get("workload_id"))
-            _ensure_dimensions(conn, row["use_case_id"], workload_id)
-            conn.execute(
-                """
-                INSERT INTO sunstone.fact_labor (
-                    labor_id, use_case_id, workload_id, task_id, experiment_id, person_key, role_name,
-                    activity_type, measurement_context, minutes_spent, loaded_hourly_rate, currency,
-                    occurred_at, evidence_class, source_system, source_record_id, notes, ingestion_batch_id
-                ) VALUES (
-                    %(labor_id)s, %(use_case_id)s, %(workload_id)s, %(task_id)s, %(experiment_id)s, %(person_key)s, %(role_name)s,
-                    %(activity_type)s, %(measurement_context)s, %(minutes_spent)s, %(loaded_hourly_rate)s, %(currency)s,
-                    %(occurred_at)s, %(evidence_class)s, %(source_system)s, %(source_record_id)s, %(notes)s, %(ingestion_batch_id)s
-                )
-                ON CONFLICT (labor_id) DO UPDATE SET
-                    use_case_id = EXCLUDED.use_case_id,
-                    workload_id = EXCLUDED.workload_id,
-                    task_id = EXCLUDED.task_id,
-                    experiment_id = EXCLUDED.experiment_id,
-                    person_key = EXCLUDED.person_key,
-                    role_name = EXCLUDED.role_name,
-                    activity_type = EXCLUDED.activity_type,
-                    measurement_context = EXCLUDED.measurement_context,
-                    minutes_spent = EXCLUDED.minutes_spent,
-                    loaded_hourly_rate = EXCLUDED.loaded_hourly_rate,
-                    currency = EXCLUDED.currency,
-                    occurred_at = EXCLUDED.occurred_at,
-                    evidence_class = EXCLUDED.evidence_class,
-                    source_system = EXCLUDED.source_system,
-                    source_record_id = EXCLUDED.source_record_id,
-                    notes = EXCLUDED.notes,
-                    ingestion_batch_id = EXCLUDED.ingestion_batch_id,
-                    ingested_at = now()
-                """,
-                {
+        def records():
+            for row in rows:
+                workload_id = _none(row.get("workload_id"))
+                yield {
                     **row,
                     "ingestion_batch_id": batch_id,
                     "workload_id": workload_id,
@@ -278,7 +177,16 @@ def ingest_labor(conn: object, path: Path) -> int:
                     "currency": _none(row.get("currency")),
                     "evidence_class": (_none(row.get("evidence_class")) or "OBSERVED").upper(),
                     "notes": _none(row.get("notes")),
-                },
-            )
-            count += 1
+                }
+        columns = (
+            "labor_id", "use_case_id", "workload_id", "task_id",
+            "experiment_id", "person_key", "role_name", "activity_type",
+            "measurement_context", "minutes_spent", "loaded_hourly_rate", "currency",
+            "occurred_at", "evidence_class", "source_system", "source_record_id",
+            "notes", "ingestion_batch_id",
+        )
+        count = bulk_upsert(
+            conn, "fact_labor", columns, records(), id_column="labor_id",
+            dimensions=True, provider_column=None,
+        )
     return count

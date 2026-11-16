@@ -1,4 +1,9 @@
 
+"""Legacy aggregated inspection report; its CSV is not an ingestion source.
+
+Use `sunstone billing export-gcp-focus` and `sunstone ingest cost` to retain
+provider line items and billing details in PostgreSQL.
+"""
 from datetime import datetime, timezone
 from pathlib import Path
 import csv

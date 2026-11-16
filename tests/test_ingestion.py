@@ -2,7 +2,7 @@ import csv
 import hashlib
 import io
 from pathlib import Path
-from unittest.mock import Mock
+from bulk_fakes import RecordingConnection as Mock, mapped_inserts
 from uuid import UUID
 
 import pytest
@@ -30,12 +30,7 @@ def domain(request):
 
 
 def inserts(conn, table):
-    return [
-        call.args
-        for call in conn.execute.call_args_list
-        if f"INSERT INTO sunstone.{table} (" in call.args[0]
-    ]
-
+    return mapped_inserts(conn, table)
 
 def test_import_records_batch_metadata_and_links_every_fact(domain):
     name, ingest, filename, table, count = domain
@@ -139,7 +134,7 @@ def test_validation_hash_and_rows_share_one_snapshot(domain, tmp_path):
     path.write_bytes(original)
     conn = Mock()
 
-    def mutate_source_after_batch_insert(sql, parameters):
+    def mutate_source_after_batch_insert(sql, parameters=None):
         if "INSERT INTO sunstone.ingestion_batch" in sql:
             path.write_bytes(b"replaced,after,validation\n")
 
@@ -187,15 +182,10 @@ def test_database_failure_rolls_back_entire_import(domain, failure_stage):
     conn = Mock()
     failure_table = table if failure_stage == "fact" else failure_stage
     failure = RuntimeError("write failed")
-    fact_attempts = 0
 
-    def fail(sql, parameters):
-        nonlocal fact_attempts
+    def fail(sql, parameters=None):
         if f"INSERT INTO sunstone.{failure_table} (" in sql:
-            fact_attempts += 1
-            # Fail after one fact has already been written to exercise partial imports.
-            if failure_stage != "fact" or fact_attempts == 2:
-                raise failure
+            raise failure
 
     conn.execute.side_effect = fail
 
@@ -206,7 +196,9 @@ def test_database_failure_rolls_back_entire_import(domain, failure_stage):
     conn.commit.assert_not_called()
     conn.rollback.assert_called_once_with()
     if failure_stage == "fact":
-        assert len(inserts(conn, table)) == 2
+        assert len(conn.copies) == 1
+        assert len(inserts(conn, table)) > 1  # All rows staged before the one failing merge.
+        assert sum(f"INSERT INTO sunstone.{table} (" in call.args[0] for call in conn.execute.call_args_list) == 1
 
 
 def test_commit_failure_rolls_back_import(domain):
@@ -218,6 +210,39 @@ def test_commit_failure_rolls_back_import(domain):
         ingest(conn, SAMPLE / filename)
 
     conn.rollback.assert_called_once_with()
+
+
+def test_interrupted_copy_rolls_back_batch_before_dimensions_or_facts(domain):
+    _, ingest, filename, table, _ = domain
+    conn = Mock()
+    cursor = conn.cursor.return_value.__enter__.return_value
+    copy_factory = cursor.copy.side_effect
+    def interrupted(sql):
+        manager = copy_factory(sql)
+        write = manager.__enter__.return_value.write_row
+        original = write.side_effect
+        def append(row):
+            if write.call_count == 2:
+                raise OSError("COPY stream interrupted")
+            original(row)
+        write.side_effect = append
+        return manager
+    cursor.copy.side_effect = interrupted
+    with pytest.raises(OSError, match="COPY stream interrupted"):
+        ingest(conn, SAMPLE / filename)
+    conn.rollback.assert_called_once()
+    conn.commit.assert_not_called()
+    assert len(conn.copies[0]["rows"]) == 1
+    assert not any("INSERT INTO sunstone.dim_" in call.args[0] for call in conn.execute.call_args_list)
+    assert inserts(conn, table) == []
+
+
+def test_autocommit_rejected_before_writing_a_csv_batch(domain):
+    _, ingest, filename, _, _ = domain
+    conn = Mock(autocommit=True)
+    with pytest.raises(ValueError, match="autocommit=False"):
+        ingest(conn, SAMPLE / filename)
+    conn.execute.assert_not_called()
 
 
 @pytest.mark.parametrize(
