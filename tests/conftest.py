@@ -1,0 +1,35 @@
+"""Fixtures shared by every test module."""
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from sunstone.logging_setup import remove_logging_handlers
+from sunstone.provenance import ProvenanceRun
+
+
+@pytest.fixture(autouse=True)
+def isolated_log_and_provenance_files(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """Keep test runs out of the real logs/sunstone.log and data/provenance/events.jsonl.
+
+    Every CLI command configures logging, and commands that retrieve data
+    record provenance events, so without this the tests would write to the
+    developer's own files. A separate folder (not tmp_path) keeps these files
+    out of folders that tests inspect. The log file is released after each test.
+    """
+    isolated_dir = tmp_path_factory.mktemp("logs-and-provenance")
+    monkeypatch.setenv("SUNSTONE_LOG_DIR", str(isolated_dir))
+    monkeypatch.setenv("SUNSTONE_PROVENANCE_EVENTS_PATH", str(isolated_dir / "events.jsonl"))
+    yield
+    remove_logging_handlers()
+
+
+@pytest.fixture
+def provenance_run() -> ProvenanceRun:
+    """A provenance run whose events go to the isolated events file set up above."""
+    return ProvenanceRun.start(Path(os.environ["SUNSTONE_PROVENANCE_EVENTS_PATH"]))

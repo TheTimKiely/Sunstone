@@ -15,9 +15,11 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
-from sunstone.focus_dataset import GCP_NATIVE_PROFILE, validate_focus_data
+from sunstone.config import Settings
+from sunstone.focus_dataset import GCP_NATIVE_PROFILE, focus_csv_text, focus_json_value, validate_focus_data
+from sunstone.provenance import ProvenanceRun
 from sunstone.validation import validate_csv_data
-from .gcp_focus import _csv_value, _json_value, export_gcp_focus
+from .gcp_focus import download_gcp_focus_export
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config/gcp_config.json"
 USAGE_COLUMNS = "usage_id use_case_id workload_id task_id experiment_id occurred_at provider model_id operation_name input_tokens output_tokens latency_ms successful error_code tool_calls evidence_class source_system source_record_id metadata_json".split()
@@ -32,7 +34,7 @@ def period_bounds(period: str) -> tuple[datetime, datetime]:
 
 
 def _usage_key(row: dict) -> dict:
-    normalized = {name: _csv_value(row.get(name)) for name in USAGE_COLUMNS}
+    normalized = {name: focus_csv_text(row.get(name)) for name in USAGE_COLUMNS}
     normalized["successful"] = normalized["successful"].lower()
     if normalized["occurred_at"]:
         normalized["occurred_at"] = datetime.fromisoformat(normalized["occurred_at"].replace("Z", "+00:00")).astimezone(timezone.utc).isoformat()
@@ -117,7 +119,7 @@ def local_usage(root: Path, project: str, period: str) -> tuple[dict, list[dict]
 
 
 def _write_json(path: Path, value: dict) -> None:
-    path.write_text(json.dumps(_json_value(value), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(focus_json_value(value), indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def _exact_total(values: list[str]) -> str | None:
@@ -266,6 +268,10 @@ def sync_gcp(
                 client = bigquery.Client(project=project)
                 owned_client = True
             budget = QueryBudget(client, maximum_bytes_billed, report["queries"], emit)
+            # One provenance run per sync. For now only the FOCUS download records
+            # events; the audit queries are covered by the later provenance design.
+            provenance_run = ProvenanceRun.start(Settings.from_env().provenance_events_path)
+            report["provenance_run_id"] = provenance_run.run_id
             params = [bigquery.ScalarQueryParameter("project", "STRING", project),
                       bigquery.ScalarQueryParameter("start", "TIMESTAMP", start),
                       bigquery.ScalarQueryParameter("end", "TIMESTAMP", end)]
@@ -358,8 +364,9 @@ def sync_gcp(
                 report["focus"] = {"status": selected["status"], "table": selected["table"], "location": selected["location"]}
                 if selected["status"] == "FOUND":
                     try:
-                        path, metadata = export_gcp_focus(selected["table"], period, directory / "provider-focus.csv",
-                            sub_account=project, location=selected["location"], maximum_bytes_billed=maximum_bytes_billed, client=budget)
+                        path, metadata = download_gcp_focus_export(selected["table"], period, directory / "provider-focus.csv",
+                            provenance_run=provenance_run, sub_account=project, location=selected["location"],
+                            maximum_bytes_billed=maximum_bytes_billed, client=budget)
                         meta = json.loads(metadata.read_text(encoding="utf-8"))
                         # Export can become empty between audit and download;
                         # never clear existing costs during a usage check.

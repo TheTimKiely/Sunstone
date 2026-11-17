@@ -11,3 +11,15 @@ build/
 htmlcov/
 data/local/
 secrets/
+
+# Billing data names account IDs, buckets and resources, so it stays out of git.
+# data/raw/ holds provider files exactly as downloaded; data/prepared/ holds
+# files derived from them for loading; data/provenance/ holds the event log.
+data/raw/
+data/prepared/
+data/provenance/
+logs/
+
+# Local settings name your AWS bucket and Google Cloud billing table.
+# Only the root file is ignored; config.example.toml is the tracked template.
+/config.toml

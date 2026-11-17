@@ -148,7 +148,10 @@ def test_download_preserves_provider_focus_and_tracks_shared_budget(audit_setup)
         [row] = list(csv.DictReader(handle))
     assert row["BilledCost"] == cost_row("1.2")["BilledCost"]
     assert report["query_bytes_billed"] == 30*1024*1024
-    assert [kwargs["job_config"].maximum_bytes_billed for _, kwargs in client.calls] == [100*1024*1024,90*1024*1024,80*1024*1024]
+    # The FOCUS download's free dry run (third call) estimates without spending the shared budget.
+    assert [kwargs["job_config"].maximum_bytes_billed for _, kwargs in client.calls] == [100*1024*1024,90*1024*1024,80*1024*1024,80*1024*1024]
+    assert [kwargs["job_config"].dry_run is True for _, kwargs in client.calls] == [False, False, True, False]
+    assert report["provenance_run_id"]
     assert report["database"]["status"] == "NOT_REQUESTED"
 
 
@@ -250,18 +253,50 @@ def test_cli_partial_audit_has_nonzero_exit_code(audit_setup, monkeypatch):
     assert "not authorized" in result.output
 
 
-def test_standalone_export_prints_a_complete_import_command_with_the_sidecar(tmp_path, monkeypatch):
+def test_standalone_download_prints_a_complete_import_command_with_the_sidecar(tmp_path, monkeypatch):
     from typer.testing import CliRunner
     from sunstone.cli import app
     output = tmp_path / "my export.csv"
     metadata = tmp_path / "my export.csv.metadata.json"
-    monkeypatch.setattr("sunstone.billing.gcp_focus.export_gcp_focus", lambda *args, **kwargs: (output, metadata))
-    result = CliRunner().invoke(app, ["billing", "export-gcp-focus", "--table", FOCUS,
-        "--billing-period", "2026-11", "--sub-account", PROJECT, "--output", str(output)])
+    monkeypatch.setattr("sunstone.billing.gcp_focus.download_gcp_focus_export", lambda *args, **kwargs: (output, metadata))
+    result = CliRunner().invoke(app, ["billing", "download-gcp-focus", "--table", FOCUS, "--query-project", PROJECT,
+        "--maximum-bytes-billed", "1000000000", "--billing-period", "2026-11", "--sub-account", PROJECT, "--output", str(output)])
     assert result.exit_code == 0, result.output
     assert "sunstone ingest cost" in result.output
     assert f"--metadata '{metadata}'" in result.output
+    assert f"--source-system 'gcp-focus:{FOCUS}:project={PROJECT}'" in result.output
     assert "billing-month:2026-11" in result.output
+
+
+def test_download_takes_missing_options_from_config_toml_and_lands_under_raw_data(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+    from sunstone.cli import app
+    config = tmp_path / "config.toml"
+    config.write_text(f'[gcp]\nquery_project = "{PROJECT}"\ntable = "{FOCUS}"\nmaximum_bytes_billed = 5_000_000\n', encoding="utf-8")
+    monkeypatch.setenv("SUNSTONE_RAW_DATA_DIR", str(tmp_path / "raw"))
+    calls = []
+    def fake_download(table, billing_period, output, **options):
+        calls.append({"table": table, "billing_period": billing_period, "output": output, **options})
+        return output, output.with_suffix(".csv.metadata.json")
+    monkeypatch.setattr("sunstone.billing.gcp_focus.download_gcp_focus_export", fake_download)
+    result = CliRunner().invoke(app, ["billing", "download-gcp-focus", "--billing-period", "2026-11",
+        "--maximum-bytes-billed", "7000000", "--config", str(config)])
+    assert result.exit_code == 0, result.output
+    [call] = calls
+    assert (call["table"], call["query_project"]) == (FOCUS, PROJECT)  # from config.toml
+    assert call["maximum_bytes_billed"] == 7_000_000  # the command-line option wins
+    assert call["output"].parent == tmp_path / "raw" / "gcp" / "2026-11"
+    assert call["output"].name.startswith("gcp-focus_2026-11_")
+    assert call["provenance_run"].run_id
+
+
+def test_download_without_a_table_or_config_file_fails_with_exit_code_1(tmp_path):
+    from typer.testing import CliRunner
+    from sunstone.cli import app
+    result = CliRunner().invoke(app, ["billing", "download-gcp-focus", "--billing-period", "2026-11",
+        "--config", str(tmp_path / "missing.toml")])
+    assert result.exit_code == 1
+    assert "Copy config.example.toml to config.toml" in result.stderr
 
 
 @pytest.mark.parametrize("domain", ["usage", "billing"])

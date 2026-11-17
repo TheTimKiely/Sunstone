@@ -15,6 +15,16 @@ TRANSFORMATION_VERSION = "focus-provider-snapshot-v1"
 UNALLOCATED_USE_CASE = "UC-UNALLOCATED"
 
 
+def billing_month_snapshot_key(billing_period: str) -> str:
+    """The snapshot key for one whole billing month (YYYY-MM).
+
+    Loading a file under this key replaces the earlier rows that the same
+    source system loaded for that month, so loading a month twice never
+    duplicates its charges.
+    """
+    return f"billing-month:{billing_period}"
+
+
 def ingest_focus(
     conn: Any, path: Path, *, version: str, source_system: str, snapshot_key: str,
     dataset: str = "cost_and_usage", use_case_id: str | None = None,

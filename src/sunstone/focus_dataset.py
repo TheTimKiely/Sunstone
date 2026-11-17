@@ -3,6 +3,9 @@
 This validates ingestion structure and scalar/JSON values. Provider accounting,
 capability-dependent and cross-dataset conformance remains the responsibility
 of the official FOCUS Validator and the data generator.
+
+It also holds the rules for writing FOCUS values as CSV text, which both
+provider downloads use and parse_value() reads back.
 """
 from __future__ import annotations
 
@@ -11,7 +14,8 @@ import io
 import json
 import re
 import sys
-from datetime import datetime, timedelta
+from collections.abc import Iterable
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from functools import cache
 from importlib.resources import files
@@ -181,3 +185,66 @@ def validate_focus_data(
     if provider_value_gaps:
         report.warnings.append("Native Google FOCUS value conformance gaps; source values preserved: " + "; ".join(sorted(provider_value_gaps)))
     return report
+
+
+# --- Writing FOCUS values as CSV text -----------------------------------------
+
+def focus_csv_bytes(column_names: list[str], rows: Iterable[Any]) -> bytes:
+    """Rows as UTF-8 CSV with a header line.
+
+    Each value is looked up by column name, so both dicts and BigQuery rows work.
+    """
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer)
+    writer.writerow(column_names)
+    for row in rows:
+        writer.writerow([focus_csv_text(row[name]) for name in column_names])
+    return buffer.getvalue().encode("utf-8")
+
+
+def focus_csv_text(value: Any) -> str:
+    """One value as CSV text; an empty string means no value.
+
+    Decimals and floats are written in plain notation (never 1E-7), timestamps
+    in UTC as ISO 8601 ending in Z, and nested values (records, lists and
+    maps such as Tags) as JSON.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)) or hasattr(value, "items"):
+        return json.dumps(focus_json_value(value), ensure_ascii=False, allow_nan=False)
+    if isinstance(value, float):
+        return plain_decimal_text(value)
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    if isinstance(value, datetime):
+        return utc_text(value)
+    return str(value)
+
+
+def focus_json_value(value: Any) -> Any:
+    """A nested value ready for JSON: decimals and timestamps become text, so no precision is lost."""
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    if isinstance(value, datetime):
+        return utc_text(value)
+    if hasattr(value, "items"):
+        return {str(key): focus_json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [focus_json_value(item) for item in value]
+    return value
+
+
+def plain_decimal_text(value: float) -> str:
+    """A float in plain notation. repr() gives the shortest text that reads back as the same float."""
+    number = Decimal(repr(value))
+    if not number.is_finite():
+        raise ValueError(f"expected a finite number, got {value!r}")
+    return format(number, "f")
+
+
+def utc_text(moment: datetime) -> str:
+    """ISO 8601 in UTC, ending in Z. A time without a zone is taken to be UTC, as FOCUS requires."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")

@@ -87,6 +87,8 @@ flowchart LR
 
 Start with local or controlled object/file storage containing CSV, JSON, or Parquet. Do not force every source through an API on day one. A manually exported file with explicit provenance is better than an automated but opaque pipeline.
 
+Provider billing downloads land under `data/raw/<provider>/<billing period>/`, with the provider, billing period, and UTC download time in each file name, and are never changed afterwards. Files derived from them for loading, such as the CSV prepared from AWS Parquet files, go under `data/prepared/<provider>/`.
+
 ### System of record
 
 PostgreSQL is the authoritative analytical store because it is inexpensive, mature, multi-user, SQL-native, easy to connect to BI tools, and capable of retaining semi-structured provider metadata in `jsonb` where schemas are still evolving.
@@ -163,6 +165,8 @@ An import always receives a new batch ID, including an identical-file reimport. 
 
 Migration `004_ingestion_batch.sql` adds nullable foreign keys so existing facts remain valid without inventing unknown file metadata. `sunstone metrics explain` joins batches to the contributing facts and labels missing batch provenance explicitly. Financial realization and risk records continue to use their existing source-system and source-record identifiers. Batch metadata does not archive source bytes, preserve historical fact values, or authenticate the source independently.
 
+Provenance starts before import. The provider download commands record each retrieval and transformation as an event in an append-only JSON Lines file, `data/provenance/events.jsonl`, written only through `provenance.py`. Events from one command share a run ID and record source, destination, row count, size, SHA-256, FOCUS version, billing period, duration, and status; a transformation event lists the events it used as input (data lineage). The download metadata sidecars carry the run ID into the ingestion batch's `source_metadata`. Loading these events into PostgreSQL, and recording events for the audit queries and the loader itself, is planned.
+
 All implemented PostgreSQL CSV ingesters share `bulk.py`: one buffered `COPY FROM STDIN` streams typed mapped rows into a temporary staging table, followed by set-based dimension registration and one fact upsert. Provider FOCUS snapshot refreshes additionally perform the existing scoped deletion. The caller owns the transaction, so batch, staging, dimensions, facts, and snapshot changes commit or roll back together. SQL statement count stays constant as record count grows. Existing field mappings, identifiers, transformation versions, and curated dimension values remain unchanged. No permanent staging schema or additional migration is required for this transport change.
 
 ## 8. FOCUS integration
@@ -182,7 +186,9 @@ Provider costs retain billed/effective amounts separately, exact decimal precisi
 
 Provider ingestion atomically refreshes a complete named source scope rather than appending repeated snapshots. Deterministic content/occurrence identities preserve legitimate identical charges. Scope refreshes serialize, replace corrections/omissions, and retain earlier batch metadata. Supplementary invoice and commitment amounts do not become additional cost facts. Sources without explicit Sunstone attribution use `UC-UNALLOCATED`; provider tags are preserved for later allocation rather than inferred as task-level attribution.
 
-`sunstone billing export-gcp-focus` reads real Google native FOCUS billing rows into the raw landing area with query metadata and a billed-byte cap. The source currently exposes fields through FOCUS 1.2 and is imported as that version. No workload telemetry is converted into fabricated provider charges. See [Provider billing ingestion](PROVIDER_BILLING.md) for commands, snapshot ownership, conformance boundaries, and verification.
+`sunstone billing download-gcp-focus` reads real Google native FOCUS billing rows into the raw landing area (`data/raw/gcp/`) with query metadata and a billed-byte cap, after a BigQuery dry run that logs the bytes the query would scan. The source currently exposes fields through FOCUS 1.2 and is imported as that version. No workload telemetry is converted into fabricated provider charges. See [Provider billing ingestion](PROVIDER_BILLING.md) for commands, snapshot ownership, conformance boundaries, and verification.
+
+`sunstone billing download-aws-focus` downloads the AWS Data Exports FOCUS 1.2 export, which AWS delivers to S3 as Parquet files. It lands the files unchanged, skips billing periods whose S3 ETags and sizes are unchanged since the last download, and prepares one CSV per billing period for the same FOCUS importer. Preparation checks that the row count and the `BilledCost` and `EffectiveCost` totals per currency are identical before and after, and that the CSV passes the FOCUS 1.2 ingestion check. AWS charges load under the source system `aws-focus:<bucket>/<export_name>` and the snapshot key `billing-month:YYYY-MM`, so a reload replaces the month rather than adding to it.
 
 The command boundary separates `sunstone usage sync-gcp` (provider quantities and costs) from `sunstone billing sync-gcp` (provider billing records). Operational telemetry is an explicit `--telemetry` option on the usage command only; default runs do not read application evidence or Cloud Monitoring. The optional path retrieves application request records and raw Cloud Monitoring model-serving metrics, keeping their identities and storage distinct from provider financial evidence. Both command paths refresh the same canonical provider cost snapshot, avoiding duplicate expenses.
 

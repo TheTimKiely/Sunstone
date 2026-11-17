@@ -1,0 +1,38 @@
+# Sunstone settings for downloading provider billing data.
+#
+# Copy this file to config.toml in the repository root and fill in your own
+# values. config.toml is listed in .gitignore because it names your AWS bucket
+# and Google Cloud billing table.
+#
+# Credentials never go in this file. AWS uses the named profile below, and
+# Google Cloud uses: gcloud auth application-default login
+
+[aws]
+# AWS Data Exports delivers billing files to an S3 bucket on a schedule.
+# These values must match the data export you created in the AWS Billing console.
+
+# Named profile from your AWS credentials file. Leave empty to use the default profile.
+profile = ""
+# The S3 bucket you chose when you created the data export.
+bucket = "my-finops-exports"
+# The "S3 path prefix" you typed when you created the data export.
+prefix = "focus"
+# The "Export name" you typed when you created the data export.
+export_name = "focus-export"
+# FOCUS version of the table you chose when you created the data export.
+# It is recorded with every download, because column names can change
+# between FOCUS versions.
+focus_version = "1.2"
+
+[gcp]
+# Google Cloud billing export to BigQuery, FOCUS view.
+
+# Project that runs, and is billed for, the BigQuery queries.
+query_project = "my-project-id"
+# Full ID of the FOCUS billing table: project.dataset.table, as shown in
+# BigQuery after you enable the FOCUS export.
+table = "my-project-id.my_billing_dataset.gcp_billing_export_focus_XXXXXX_XXXXXX_XXXXXX"
+# BigQuery charges by the bytes a query scans. Refuse any single query that
+# would bill more than this many bytes. For example, 1_000_000_000 bytes is
+# 1 GB, the default of the --maximum-bytes-billed command-line option.
+maximum_bytes_billed = 1_000_000_000

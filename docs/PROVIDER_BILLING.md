@@ -319,25 +319,32 @@ and other validations still apply. This preserves Google's available data; it
 does not make the provider's export fully FOCUS-conformant. Generic FOCUS imports
 remain strict. Keep the sidecar with a native Google CSV for manual imports.
 
-Replace the table placeholder with the actual fully qualified FOCUS table:
+Put the actual fully qualified FOCUS table, the project billed for queries, and
+the byte cap in the `[gcp]` section of `config.toml` (see `config.example.toml`),
+or pass them as `--table`, `--query-project` and `--maximum-bytes-billed`.
 
-Running the export command creates `data/local/billing/gcp-2026-11-001.csv`
-and its metadata sidecar. These are output paths, not files supplied with the
-repository; a live export must run before the import command can use them.
+The download first runs a free BigQuery dry run, logs how many bytes the query
+would scan, and refuses if that is more than the cap. It then creates
+`data/raw/gcp/2026-11/gcp-focus_2026-11_<download time>.csv` and its metadata
+sidecar, and prints the exact `sunstone ingest cost` command for them. Run that
+printed command: its `--source-system` and `--snapshot-key` values must be the
+same every time a month is loaded, so that reloading replaces the month's rows
+instead of adding to them.
 
 ```powershell
-sunstone billing export-gcp-focus --table 'your-billing-project.your_focus_dataset.gcp_billing_export_focus_ACCOUNT' --billing-period 2026-11 --sub-account 'your-gcp-project-id' --output data/local/billing/gcp-2026-11-001.csv --maximum-bytes-billed 1000000000
-sunstone ingest cost data/local/billing/gcp-2026-11-001.csv --focus-version 1.2 --source-system 'gcp-focus:account:your-gcp-project-id' --snapshot-key billing-month-2026-11 --metadata data/local/billing/gcp-2026-11-001.csv.metadata.json
+sunstone billing download-gcp-focus --billing-period 2026-11 --sub-account 'your-gcp-project-id'
+# then run the "sunstone ingest cost ..." command it prints
 sunstone metrics explain UC-UNALLOCATED
 ```
 
 The query selects every field of each provider row for the exact invoice billing
 month, optionally restricted by `SubAccountId`. It does not aggregate by day,
 discard non-regular charges, expand credits into duplicate costs, or calculate
-amortization itself. Query parameters and a default 1 GB maximum billed-byte
-limit bound the read. `--query-project` and `--location` can select the query
-billing project/location. Exports create new files exclusively; choose a new
-filename for each refresh and keep the same source/snapshot identifiers when
+amortization itself. Query parameters and the maximum billed-byte limit
+(`maximum_bytes_billed` in `config.toml`) bound the read. `--query-project` and
+`--location` can select the query billing project/location. Each download
+creates new files; the default name includes the download time, and an existing
+file is never overwritten. Keep the same source/snapshot identifiers when
 importing the same scope.
 
 The export query can incur BigQuery charges. Normal imports and schema
@@ -352,6 +359,127 @@ For native non-FOCUS files, retain the architecture's official FOCUS Converter
 boundary and import its output using the actual emitted version. The older
 `gcp_cost_report.py` produces a daily diagnostic summary and is not an ingestion
 source.
+
+## Read actual AWS charges
+
+AWS Data Exports is the AWS Billing feature that writes billing data as files
+to an S3 bucket on a schedule. Sunstone downloads its **FOCUS 1.2** export in
+**Parquet** format, keeps the files exactly as delivered, and prepares one CSV
+per billing period for the same `sunstone ingest cost` importer.
+
+### One-time setup
+
+1. In the AWS Billing console, create a data export of the FOCUS table. Choose
+   FOCUS version 1.2, file format Parquet, and **Overwrite existing data export
+   file**. With "Create new data export file", AWS keeps every refresh in its own
+   sub-folder; Sunstone skips those files, with a warning, because loading every
+   version would count the same charges more than once.
+2. Fill in the `[aws]` section of `config.toml` (copy `config.example.toml`):
+   the named AWS `profile`, the S3 `bucket`, the export's S3 path `prefix`, its
+   `export_name`, and `focus_version = "1.2"`. Credentials come only from the
+   named profile in your AWS credentials file.
+3. Allow that profile to list the bucket and read the export's files. A minimal
+   IAM policy, with your bucket and prefix in place of the placeholders:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": "s3:ListBucket",
+         "Resource": "arn:aws:s3:::YOUR-BUCKET",
+         "Condition": {"StringLike": {"s3:prefix": "YOUR-PREFIX/*"}}
+       },
+       {
+         "Effect": "Allow",
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::YOUR-BUCKET/YOUR-PREFIX/*"
+       }
+     ]
+   }
+   ```
+
+   Without `s3:ListBucket` the listing fails with `AccessDenied`.
+4. Install AWS support: `pip install -e ".[aws]"` (boto3 for S3, pyarrow for Parquet).
+
+A new export can take up to 24 hours to deliver its first files.
+
+### Download and load
+
+```powershell
+sunstone billing download-aws-focus --dry-run                  # list what would be downloaded
+sunstone billing download-aws-focus                            # every billing period that changed
+sunstone billing download-aws-focus --billing-period 2026-11   # one month; repeat the option for more
+# then run each "sunstone ingest cost ..." command it prints
+```
+
+For each billing period whose files changed since the last download, the
+command:
+
+1. **Lists** the export's Parquet files under
+   `<prefix>/<export_name>/data/BILLING_PERIOD=YYYY-MM/`.
+2. **Lands** them byte-for-byte in a new folder,
+   `data/raw/aws/2026-11/<download time>/`, as
+   `aws-focus_2026-11_<download time>_part-00001.parquet` and so on. Each file's
+   size is checked against S3, and its SHA-256 and row count are recorded. A
+   download record, `aws-focus_2026-11_<download time>_download.json`, is
+   written last; a folder without one is an unfinished download and is ignored.
+3. **Prepares** `data/prepared/aws/2026-11/aws-focus_2026-11_<download time>.csv`
+   and its metadata sidecar. The Parquet parts are joined in part order and must
+   have identical columns. Decimals and floats are written in plain notation,
+   timestamps in UTC ending in `Z` (timestamps without a time zone are read as
+   UTC, as FOCUS requires), and maps such as `Tags` as JSON objects. The row
+   count and the `BilledCost` and `EffectiveCost` totals per `BillingCurrency`
+   must be identical before and after, and the CSV must pass the FOCUS 1.2
+   ingestion check; otherwise nothing is prepared and the raw files are kept.
+   Rows with missing values in key columns are counted in the log.
+
+A billing period counts as changed when its S3 keys, ETags, or sizes differ
+from the latest download record. Unchanged periods are skipped; `--force`
+downloads them again into a new folder. A period whose preparation failed
+also needs `--force` once the cause is fixed, because its download record
+already exists.
+
+Load each prepared file with the printed command. It uses the source system
+`aws-focus:<bucket>/<export_name>` and snapshot key `billing-month:YYYY-MM`; keep
+both stable, so that reloading a month replaces its rows instead of adding to
+them.
+
+Exit codes: 0 success, 1 error, 2 no export files found yet (Click also uses 2
+for a mistyped command line).
+
+S3 charges a small amount per list and get request, and data transfer out of
+AWS can be charged beyond the free allowance. Unchanged billing periods are not
+downloaded again.
+
+The first real AWS export has not yet been downloaded in this project. AWS
+documents conformance gaps in its FOCUS 1.2 table: among others,
+`InvoiceIssuerName` and `PublisherName` might be null for certain charges, which
+FOCUS 1.2 does not allow. Sunstone does not yet have an AWS source profile (like
+Google's `gcp-native-focus-1.2`) that permits such documented gaps with
+warnings, so a file containing them stops at the prepare step with the failed
+checks listed, rather than loading partial data. The raw files are kept; once a
+profile is added, rerun with `--force`.
+
+AWS references: [What is AWS Data Exports?](https://docs.aws.amazon.com/cur/latest/userguide/what-is-data-exports.html),
+[FOCUS 1.2 with AWS columns](https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-focus-1-2-aws.html),
+and [its conformance gaps](https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-focus-1-2-aws-conformance.html).
+
+## Provenance and logs for downloads
+
+Both download commands record what they retrieved and wrote as provenance
+events, one JSON object per line, in `data/provenance/events.jsonl`. Events from
+one command share a run ID, which is also printed in the log, and each records
+its source, destination, row count, size, SHA-256, FOCUS version, billing
+period, duration, and success or failure. A preparation event lists the
+download events it used. The file is append-only. `sunstone billing sync-gcp`
+records events for its FOCUS download; its audit queries do not yet record
+events. Loading events into PostgreSQL is planned.
+
+Progress is logged as plain sentences: `INFO` and above on the console, and
+everything from `DEBUG` up in `logs/sunstone.log`, with times in UTC. Billing
+data, the events file, and the logs are listed in `.gitignore`.
 
 ## Inspect the loaded evidence
 

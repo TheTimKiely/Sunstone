@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("google.cloud.bigquery")
 
 from focus_fixtures import cost_row
-from sunstone.billing.gcp_focus import export_gcp_focus
+from sunstone.billing.gcp_focus import download_gcp_focus_export, ingest_source_system, landing_path
 from sunstone.focus_dataset import validate_focus_data
 
 TABLE = "project-test.billing.gcp_billing_export_focus_ABCDEF"
@@ -26,14 +26,14 @@ def query_client(rows):
     return client
 
 
-def test_export_reads_real_line_items_with_bounded_query_and_preserves_details(tmp_path):
+def test_export_reads_real_line_items_with_bounded_query_and_preserves_details(tmp_path, provenance_run):
     row = cost_row("1.2")
     row["BilledCost"] = Decimal(row["BilledCost"])
     row["ChargePeriodStart"] = datetime(2026, 11, 12, 12, tzinfo=timezone.utc)
     row["x_Credits"] = [{"Amount": Decimal("-0.001234567890123"), "Type": "PROMOTION"}]
     row["x_CostType"] = "regular"
     client = query_client([row, row])
-    output, metadata = export_gcp_focus(TABLE, "2026-11", tmp_path / "source.csv", client=client,
+    output, metadata = download_gcp_focus_export(TABLE, "2026-11", tmp_path / "source.csv", provenance_run=provenance_run, client=client,
                                         sub_account="project-123", maximum_bytes_billed=123456)
     sql = client.query.call_args.args[0]
     assert "SELECT *" in sql
@@ -60,52 +60,52 @@ def test_export_reads_real_line_items_with_bounded_query_and_preserves_details(t
 
 
 @pytest.mark.parametrize("table,period", [("x`; DROP TABLE costs", "2026-11"), (TABLE,"2026-13"), (TABLE,"bad")])
-def test_bad_query_inputs_never_contact_gcp(table, period, tmp_path):
+def test_bad_query_inputs_never_contact_gcp(table, period, tmp_path, provenance_run):
     client = Mock()
     with pytest.raises(ValueError):
-        export_gcp_focus(table, period, tmp_path / "source.csv", client=client)
+        download_gcp_focus_export(table, period, tmp_path / "source.csv", provenance_run=provenance_run, client=client)
     client.query.assert_not_called()
 
 
-def test_prior_evidence_is_not_overwritten(tmp_path):
+def test_prior_evidence_is_not_overwritten(tmp_path, provenance_run):
     path = tmp_path / "original.csv"
     path.write_bytes(b"original evidence")
     client = Mock()
     with pytest.raises(FileExistsError):
-        export_gcp_focus(TABLE, "2026-11", path, client=client)
+        download_gcp_focus_export(TABLE, "2026-11", path, provenance_run=provenance_run, client=client)
     assert path.read_bytes() == b"original evidence"
     client.query.assert_not_called()
 
 
-def test_failed_or_nonfocus_export_leaves_no_landing_artifacts(tmp_path):
+def test_failed_or_nonfocus_export_leaves_no_landing_artifacts(tmp_path, provenance_run):
     output = tmp_path / "invalid.csv"
     client = query_client([{"BilledCost": "1.0"}])
     with pytest.raises(ValueError, match="failed ingestion checks"):
-        export_gcp_focus(TABLE, "2026-11", output, client=client)
+        download_gcp_focus_export(TABLE, "2026-11", output, provenance_run=provenance_run, client=client)
     assert not list(tmp_path.iterdir())
 
 
-def test_december_billing_window_advances_year(tmp_path):
+def test_december_billing_window_advances_year(tmp_path, provenance_run):
     client = query_client([cost_row("1.2")])
-    export_gcp_focus(TABLE, "2026-12", tmp_path / "december.csv", client=client)
+    download_gcp_focus_export(TABLE, "2026-12", tmp_path / "december.csv", provenance_run=provenance_run, client=client)
     parameters = client.query.call_args.kwargs["job_config"].query_parameters
     assert parameters[1].value == datetime(2027, 1, 1, tzinfo=timezone.utc)
 
 
-def test_partial_metadata_failure_removes_only_this_exports_artifacts(tmp_path, monkeypatch):
+def test_partial_metadata_failure_removes_only_this_exports_artifacts(tmp_path, monkeypatch, provenance_run):
     def fail(*args, **kwargs):
         raise OSError("disk full")
     monkeypatch.setattr("sunstone.billing.gcp_focus.json.dump", fail)
     with pytest.raises(OSError, match="disk full"):
-        export_gcp_focus(TABLE, "2026-11", tmp_path / "failed.csv", client=query_client([cost_row("1.2")]))
+        download_gcp_focus_export(TABLE, "2026-11", tmp_path / "failed.csv", provenance_run=provenance_run, client=query_client([cost_row("1.2")]))
     assert not list(tmp_path.iterdir())
 
 
-def test_provider_billing_boundaries_are_not_required_to_equal_utc_midnight(tmp_path):
+def test_provider_billing_boundaries_are_not_required_to_equal_utc_midnight(tmp_path, provenance_run):
     row = cost_row("1.2")
     row.update(BillingPeriodStart="2026-11-01T07:00:00Z", BillingPeriodEnd="2026-12-01T08:00:00Z")
     client = query_client([row])
-    path, _ = export_gcp_focus(TABLE, "2026-11", tmp_path / "pacific.csv", client=client)
+    path, _ = download_gcp_focus_export(TABLE, "2026-11", tmp_path / "pacific.csv", provenance_run=provenance_run, client=client)
     sql = client.query.call_args.args[0]
     assert "BillingPeriodStart >= @start AND BillingPeriodStart < @end" in sql
     assert "BillingPeriodEnd =" not in sql
@@ -114,10 +114,10 @@ def test_provider_billing_boundaries_are_not_required_to_equal_utc_midnight(tmp_
     assert record["BillingPeriodEnd"] == row["BillingPeriodEnd"]
 
 
-def test_native_google_value_gaps_preserve_raw_values_and_warn(tmp_path):
+def test_native_google_value_gaps_preserve_raw_values_and_warn(tmp_path, provenance_run):
     row = cost_row("1.2")
     row.update(PricingCategory="standard", BillingAccountType="", PublisherName="")
-    path, metadata = export_gcp_focus(TABLE, "2026-11", tmp_path / "google.csv", client=query_client([row]))
+    path, metadata = download_gcp_focus_export(TABLE, "2026-11", tmp_path / "google.csv", provenance_run=provenance_run, client=query_client([row]))
     record = next(csv.DictReader(path.open(encoding="utf-8")))
     assert record["PricingCategory"] == "standard"
     assert record["BillingAccountType"] == ""
@@ -126,8 +126,65 @@ def test_native_google_value_gaps_preserve_raw_values_and_warn(tmp_path):
     assert not validate_focus_data(path.read_bytes(), "1.2").ok
 
 
-def test_native_profile_does_not_accept_arbitrary_pricing_category(tmp_path):
+def test_native_profile_does_not_accept_arbitrary_pricing_category(tmp_path, provenance_run):
     row = cost_row("1.2")
     row["PricingCategory"] = "invented"
     with pytest.raises(ValueError, match="PricingCategory"):
-        export_gcp_focus(TABLE, "2026-11", tmp_path / "invalid.csv", client=query_client([row]))
+        download_gcp_focus_export(TABLE, "2026-11", tmp_path / "invalid.csv", provenance_run=provenance_run, client=query_client([row]))
+
+
+def test_a_free_dry_run_comes_first_and_both_steps_are_recorded(tmp_path, provenance_run):
+    from sunstone.provenance import read_provenance_events
+
+    client = query_client([cost_row("1.2")])  # the fake job reports 100 bytes processed
+    _, metadata_path = download_gcp_focus_export(TABLE, "2026-11", tmp_path / "source.csv",
+                                                 provenance_run=provenance_run, client=client)
+
+    dry_run, real_query = client.query.call_args_list
+    assert dry_run.kwargs["job_config"].dry_run is True
+    assert real_query.kwargs["job_config"].dry_run is not True
+    assert dry_run.args[0] == real_query.args[0]  # the dry run estimates exactly the query that then runs
+    metadata = json.loads(metadata_path.read_text())
+    assert metadata["EstimatedBytesProcessed"] == 100
+    assert metadata["ProvenanceRunId"] == provenance_run.run_id
+    events = read_provenance_events(provenance_run.events_path)
+    assert [(event.event_type, event.status) for event in events] == [("api_request", "success"), ("file_download", "success")]
+    assert events[0].source == f"BigQuery dry run on {TABLE}"
+    assert (events[1].row_count, events[1].sha256, events[1].billing_period) == (1, metadata["SourceSha256"], "2026-11")
+
+
+def test_a_query_estimated_over_the_cap_is_refused_before_it_runs(tmp_path, provenance_run):
+    client = query_client([cost_row("1.2")])  # the dry run estimates 100 bytes
+
+    with pytest.raises(ValueError, match="would scan 100 bytes, more than the cap of 99 bytes"):
+        download_gcp_focus_export(TABLE, "2026-11", tmp_path / "source.csv", provenance_run=provenance_run,
+                                  client=client, maximum_bytes_billed=99)
+
+    assert client.query.call_count == 1  # only the dry run
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_failed_download_is_recorded_as_a_failure_event(tmp_path, provenance_run):
+    from sunstone.provenance import read_provenance_events
+
+    with pytest.raises(ValueError, match="failed ingestion checks"):
+        download_gcp_focus_export(TABLE, "2026-11", tmp_path / "invalid.csv", provenance_run=provenance_run,
+                                  client=query_client([{"BilledCost": "1.0"}]))
+
+    download_event = read_provenance_events(provenance_run.events_path)[-1]
+    assert (download_event.event_type, download_event.status) == ("file_download", "failure")
+    assert "failed ingestion checks" in download_event.error_message
+
+
+def test_landing_path_names_the_provider_billing_period_and_download_time(tmp_path, provenance_run):
+    downloaded_at = datetime(2026, 11, 17, 18, 5, 29, tzinfo=timezone.utc)
+
+    assert landing_path(tmp_path, "2026-11", downloaded_at) == (
+        tmp_path / "gcp" / "2026-11" / "gcp-focus_2026-11_20261117T180529Z.csv"
+    )
+
+
+def test_the_ingest_source_system_name_stays_as_earlier_loads_used_it(provenance_run):
+    # Loading replaces rows by source system and month; a new name here would load re-downloaded months twice.
+    assert ingest_source_system(TABLE, "project-123") == f"gcp-focus:{TABLE}:project=project-123"
+    assert ingest_source_system(TABLE, None) == f"gcp-focus:{TABLE}:project=*"

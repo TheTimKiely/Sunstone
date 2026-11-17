@@ -105,6 +105,30 @@ Reimporting a file creates a new batch and updates each imported fact to referen
 
 The [retired complaint CRM example](docs/PROVENANCE_WALKTHROUGH.md) records a file-provenance test. Do not import that fixture: its paired task identifiers and invented timings do not provide a valid operational comparison.
 
+## Download provider billing data
+
+Sunstone downloads each provider's FOCUS billing export, keeps the files exactly
+as they arrived under `data/raw/<provider>/`, and prints the `sunstone ingest cost`
+command that loads them.
+
+1. Copy `config.example.toml` to `config.toml` and fill in the `[aws]` and
+   `[gcp]` sections. `config.toml` is listed in `.gitignore`.
+2. Install the provider support you need: `pip install -e ".[aws]"` and/or
+   `pip install -e ".[gcp]"`.
+3. Download:
+
+```powershell
+sunstone billing download-aws-focus                            # AWS Data Exports (FOCUS 1.2, Parquet) from S3
+sunstone billing download-gcp-focus --billing-period 2026-11   # Google Cloud FOCUS export from BigQuery
+```
+
+Both commands log plain-sentence progress to the console and to
+`logs/sunstone.log`, and record provenance events (what was retrieved, from
+where, to where, how many rows) in `data/provenance/events.jsonl`. See
+[Provider billing ingestion](docs/PROVIDER_BILLING.md) for setup, permissions,
+file layout, and refresh rules, and the [glossary](docs/glossary.md) for the
+FinOps terms used.
+
 ## Real GCP workload
 
 The [GCP document-triage workload](docs/GCP_WORKLOAD.md) makes real Vertex AI requests and exercises the existing Cloud Storage, Pub/Sub, and BigQuery resources. It records measured usage and provider response metadata, with a separate path to Google's billing export. Running it without `--execute` only shows a local plan.
@@ -162,8 +186,10 @@ The wrapper calls the official `focus-converter` executable. The official conver
 ```text
 Sunstone/
 ├── docs/ARCHITECTURE.md
+├── docs/glossary.md
 ├── README.md
 ├── pyproject.toml
+├── config.example.toml
 ├── .env.example
 ├── sql/
 │   ├── 001_schema.sql
@@ -177,7 +203,12 @@ Sunstone/
 │   ├── ingestion.py
 │   ├── validation.py
 │   ├── metrics.py
-│   └── focus.py
+│   ├── focus.py
+│   ├── logging_setup.py
+│   ├── provenance.py
+│   └── billing/
+│       ├── aws_focus.py
+│       └── gcp_focus.py
 ├── data/sample/
 │   ├── ai_usage.csv
 │   ├── focus_cost.csv
