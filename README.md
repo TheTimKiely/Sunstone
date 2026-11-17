@@ -185,40 +185,54 @@ The wrapper calls the official `focus-converter` executable. The official conver
 
 ```text
 Sunstone/
-├── docs/ARCHITECTURE.md
-├── docs/glossary.md
 ├── README.md
 ├── pyproject.toml
-├── config.example.toml
-├── .env.example
-├── sql/
+├── .env.example             # template for .env (DATABASE_URL)
+├── config.example.toml      # template for config.toml (provider billing exports)
+├── docs/                    # ARCHITECTURE.md, PROVIDER_BILLING.md, glossary.md and more
+├── sql/                     # migrations, applied in order by `sunstone db init`
 │   ├── 001_schema.sql
 │   ├── 002_core_tables.sql
 │   ├── 003_views.sql
-│   └── 004_ingestion_batch.sql
+│   ├── 004_ingestion_batch.sql
+│   ├── 005_focus_billing.sql
+│   └── 006_price_catalog.sql
 ├── src/sunstone/
-│   ├── cli.py
-│   ├── config.py
-│   ├── db.py
-│   ├── ingestion.py
-│   ├── validation.py
-│   ├── metrics.py
-│   ├── focus.py
-│   ├── logging_setup.py
-│   ├── provenance.py
-│   └── billing/
-│       ├── aws_focus.py
-│       └── gcp_focus.py
-├── data/sample/
-│   ├── ai_usage.csv
-│   ├── focus_cost.csv
-│   └── labor.csv
-└── tests/
-    ├── test_metrics.py
-    ├── test_validation.py
-    ├── test_ingestion.py
-    ├── test_cli.py
-    └── test_postgres_provenance.py
+│   ├── cli.py               # the `sunstone` command
+│   ├── config.py            # settings from .env and config.toml
+│   ├── logging_setup.py     # console and logs/sunstone.log
+│   ├── provenance.py        # provenance events in data/provenance/events.jsonl
+│   ├── db.py                # PostgreSQL connection and migrations
+│   ├── bulk.py              # bulk COPY and upsert shared by the importers
+│   ├── ingestion.py         # usage, legacy cost and labor CSV importers
+│   ├── provider_billing.py  # provider FOCUS snapshot importer
+│   ├── focus_dataset.py     # versioned FOCUS schemas, checks and CSV text rules
+│   ├── focus.py             # wrapper for the official FOCUS Converter
+│   ├── validation.py        # CSV and database checks
+│   ├── metrics.py           # metric calculations
+│   ├── allocation.py        # allocation of charges to departments, workloads and runs
+│   ├── pricing.py           # dated public price catalogs
+│   ├── estimates.py         # on-demand estimates from those prices
+│   ├── gcp_telemetry.py     # Cloud Monitoring metrics
+│   ├── billing/
+│   │   ├── aws_focus.py     # `billing download-aws-focus`
+│   │   ├── gcp_focus.py     # `billing download-gcp-focus`
+│   │   └── gcp_audit.py     # `usage sync-gcp` and `billing sync-gcp`
+│   ├── config/              # GCP project, department and token meter settings
+│   └── schemas/             # bundled FOCUS column catalog
+├── src/workloads/           # the real GCP workload and the Workload Inspector dashboard
+├── scripts/                 # helper scripts (dashboard, workload, data refresh)
+├── provision/               # Terraform for the lab cloud environments
+├── data/sample/             # small sample files for local development
+├── tests/                   # pytest; PostgreSQL tests need SUNSTONE_TEST_DATABASE_URL
+│
+│   Created when you run Sunstone, and listed in .gitignore:
+├── config.toml, .env
+├── data/raw/                # provider files exactly as downloaded
+├── data/prepared/           # files derived from them for loading
+├── data/provenance/         # events.jsonl
+├── data/local/              # audits, workload runs and price evidence
+└── logs/                    # sunstone.log
 ```
 
 ## Design rules

@@ -146,7 +146,7 @@ GROUP BY service, sku, usage_unit, currency
 ORDER BY service, sku, usage_unit;
 ```
 
-The label-filtered query finds matching labelled services, not the entire pipeline's spend. To inspect Storage and Pub/Sub, remove that label predicate and correlate the project's resource and time-window activity separately. Keep usage grouped by unit and SKU; adding bytes, tokens, and requests into one quantity would not be meaningful. The existing `src/sunstone/billing/gcp_cost_report.py` provides a separate project/service cost snapshot, rather than per-run attribution.
+The label-filtered query finds matching labelled services, not the entire pipeline's spend. To inspect Storage and Pub/Sub, remove that label predicate and correlate the project's resource and time-window activity separately. Keep usage grouped by unit and SKU; adding bytes, tokens, and requests into one quantity would not be meaningful. For the project's provider charges by service, use `sunstone billing download-gcp-focus` and load the result; that gives a project/service view of billed and effective cost, rather than per-run attribution.
 
 ## What this demonstrates
 

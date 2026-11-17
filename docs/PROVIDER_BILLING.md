@@ -356,9 +356,7 @@ application token metrics.
 Google references: [FOCUS export schema and table naming](https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery-tables/focus-export)
 and [Cloud Billing release notes](https://docs.cloud.google.com/billing/docs/release-notes).
 For native non-FOCUS files, retain the architecture's official FOCUS Converter
-boundary and import its output using the actual emitted version. The older
-`gcp_cost_report.py` produces a daily diagnostic summary and is not an ingestion
-source.
+boundary and import its output using the actual emitted version.
 
 ## Read actual AWS charges
 

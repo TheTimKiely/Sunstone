@@ -1,6 +1,8 @@
 .terraform/
 tools/
 *.tfstate*
+# Copies of Terraform state can hold credentials in plain text, whatever their name.
+terraform-state-backup*.json
 *.tfplan
 terraform.tfvars
 lab-output.json

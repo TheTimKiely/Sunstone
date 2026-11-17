@@ -9,7 +9,9 @@ dist/
 build/
 .coverage
 htmlcov/
-data/local/
+# Local evidence and audit output, at any depth: a command run from inside
+# src/ once created data/local/ folders there, and they were committed.
+**/data/local/
 secrets/
 
 # Billing data names account IDs, buckets and resources, so it stays out of git.

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
-from sunstone.config import Settings
+from sunstone.config import REPO_ROOT, Settings
 from sunstone.focus_dataset import GCP_NATIVE_PROFILE, focus_csv_text, focus_json_value, validate_focus_data
 from sunstone.provenance import ProvenanceRun
 from sunstone.validation import validate_csv_data
@@ -213,8 +213,9 @@ def _query(budget: QueryBudget, sql: str, params: list, location: str) -> list[d
 
 def sync_gcp(
     *, config_path: Path = DEFAULT_CONFIG, period: str | None = None,
-    usage_root: Path = Path("data/local/gcp-workloads"),
-    output_root: Path = Path("data/local/billing-audits"),
+    # Anchored to the repository, not the current folder, so audits never land inside src/.
+    usage_root: Path = REPO_ROOT / "data/local/gcp-workloads",
+    output_root: Path = REPO_ROOT / "data/local/billing-audits",
     billing_project: str | None = None, focus_table: str | None = None,
     maximum_bytes_billed: int = 1_000_000_000, local_only: bool = False,
     ingest: bool = False, client: Any = None, connect: Any = None, initialize: Any = None,
