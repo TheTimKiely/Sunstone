@@ -20,6 +20,7 @@ The work happens in three steps, each recorded as provenance events:
 The S3 client is passed in, so the command can use a boto3 client built from
 a named AWS profile and the tests can use a fake one.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -37,7 +38,13 @@ import pyarrow
 import pyarrow.parquet
 
 from sunstone.config import DOWNLOAD_TIME_FORMAT, AwsDataExportSettings
-from sunstone.focus_dataset import focus_csv_bytes, plain_decimal_text, read_focus_csv, utc_text, validate_focus_data
+from sunstone.focus_dataset import (
+    focus_csv_bytes,
+    plain_decimal_text,
+    read_focus_csv,
+    utc_text,
+    validate_focus_data,
+)
 from sunstone.logging_setup import human_size
 from sunstone.provenance import ProvenanceRun
 
@@ -57,8 +64,13 @@ SNAPSHOT_MODE = "complete-replacement"
 COST_COLUMNS = ("BilledCost", "EffectiveCost")
 # Columns whose missing values are counted and logged, as CLAUDE.md asks.
 KEY_COLUMNS = (
-    "BilledCost", "EffectiveCost", "BillingCurrency", "ChargePeriodStart", "ChargePeriodEnd",
-    "ServiceName", "SubAccountId",
+    "BilledCost",
+    "EffectiveCost",
+    "BillingCurrency",
+    "ChargePeriodStart",
+    "ChargePeriodEnd",
+    "ServiceName",
+    "SubAccountId",
 )
 MAXIMUM_VALIDATION_ERRORS_SHOWN = 20
 
@@ -149,11 +161,16 @@ def download_aws_focus_export(
     prepared_files: list[PreparedFile] = []
     for billing_period, export_files in sorted(files_by_billing_period.items()):
         latest_record = find_latest_download_record(raw_data_dir / PROVIDER / billing_period)
-        if latest_record is not None and not force and is_unchanged_since_download(export_files, latest_record):
+        if (
+            latest_record is not None
+            and not force
+            and is_unchanged_since_download(export_files, latest_record)
+        ):
             logger.info(
                 "AWS FOCUS export for billing period %s is unchanged since the download at %s; "
                 "skipping it. Use --force to download it again.",
-                billing_period, latest_record["DownloadedAtUtc"],
+                billing_period,
+                latest_record["DownloadedAtUtc"],
             )
             unchanged_billing_periods.append(billing_period)
             continue
@@ -161,11 +178,17 @@ def download_aws_focus_export(
         if dry_run:
             logger.info(
                 "Dry run: would download %d file(s) for billing period %s (%s).",
-                len(export_files), billing_period, human_size(sum(f.size_bytes for f in export_files)),
+                len(export_files),
+                billing_period,
+                human_size(sum(f.size_bytes for f in export_files)),
             )
             continue
-        landed = land_billing_period(s3_client, settings, provenance_run, export_files, raw_data_dir)
-        prepared_files.append(prepare_billing_period(landed, settings, provenance_run, prepared_data_dir))
+        landed = land_billing_period(
+            s3_client, settings, provenance_run, export_files, raw_data_dir
+        )
+        prepared_files.append(
+            prepare_billing_period(landed, settings, provenance_run, prepared_data_dir)
+        )
 
     return AwsFocusDownloadResult(
         billing_periods_found=sorted(files_found),
@@ -189,7 +212,7 @@ def s3_client_for_profile(profile: str | None) -> Any:
     try:
         import boto3
     except ImportError as err:
-        raise RuntimeError("AWS support is not installed. Run: pip install -e \".[aws]\"") from err
+        raise RuntimeError('AWS support is not installed. Run: pip install -e ".[aws]"') from err
     return boto3.Session(profile_name=profile).client("s3")
 
 
@@ -225,17 +248,24 @@ def list_export_files(
         ]
     except Exception as err:
         provenance_run.record_event(
-            event_type="api_request", provider=PROVIDER, source=f"S3 ListObjectsV2 {data_uri}",
-            status="failure", request_parameters={"Bucket": settings.bucket, "Prefix": data_prefix},
-            duration_seconds=time.monotonic() - started, error_message=f"{type(err).__name__}: {err}",
+            event_type="api_request",
+            provider=PROVIDER,
+            source=f"S3 ListObjectsV2 {data_uri}",
+            status="failure",
+            request_parameters={"Bucket": settings.bucket, "Prefix": data_prefix},
+            duration_seconds=time.monotonic() - started,
+            error_message=f"{type(err).__name__}: {err}",
         )
         raise RuntimeError(
             f"Could not list {data_uri}. Check bucket, prefix and export_name in config.toml, and that "
             "the AWS profile has valid credentials and is allowed s3:ListBucket on the bucket."
         ) from err
     provenance_run.record_event(
-        event_type="api_request", provider=PROVIDER, source=f"S3 ListObjectsV2 {data_uri}",
-        status="success", request_parameters={"Bucket": settings.bucket, "Prefix": data_prefix},
+        event_type="api_request",
+        provider=PROVIDER,
+        source=f"S3 ListObjectsV2 {data_uri}",
+        status="success",
+        request_parameters={"Bucket": settings.bucket, "Prefix": data_prefix},
         duration_seconds=time.monotonic() - started,
     )
 
@@ -244,19 +274,25 @@ def list_export_files(
     ignored_object_count = 0
     for s3_object in s3_objects:
         key = s3_object["Key"]
-        match = BILLING_PERIOD_FOLDER_PATTERN.search(key[len(data_prefix):])
+        match = BILLING_PERIOD_FOLDER_PATTERN.search(key[len(data_prefix) :])
         if key.endswith(CSV_DELIVERY_SUFFIXES):
             raise ValueError(
                 f"The export delivers CSV files, such as s3://{settings.bucket}/{key}. Sunstone expects "
                 "Parquet: set the export's file format to Parquet in the AWS Billing console."
             )
         if match is None or not key.endswith(PARQUET_SUFFIX):
-            logger.debug("Ignoring s3://%s/%s: not a Parquet file in a billing period folder.", settings.bucket, key)
+            logger.debug(
+                "Ignoring s3://%s/%s: not a Parquet file in a billing period folder.",
+                settings.bucket,
+                key,
+            )
             ignored_object_count += 1
             continue
         billing_period, path_within_billing_period = match.groups()
         if "/" in path_within_billing_period:
-            logger.debug("Skipping s3://%s/%s: it is in a versioned sub-folder.", settings.bucket, key)
+            logger.debug(
+                "Skipping s3://%s/%s: it is in a versioned sub-folder.", settings.bucket, key
+            )
             versioned_file_count += 1
             continue
         files_by_billing_period.setdefault(billing_period, []).append(
@@ -274,15 +310,22 @@ def list_export_files(
             "Skipped %d file(s) in versioned sub-folders of %s, because loading every version would count "
             "charges more than once. Edit the export in the AWS Billing console and choose "
             "'Overwrite existing data export file'.",
-            versioned_file_count, data_uri,
+            versioned_file_count,
+            data_uri,
         )
     if ignored_object_count:
-        logger.info("Ignored %d S3 object(s) under %s that are not billing period Parquet files.", ignored_object_count, data_uri)
+        logger.info(
+            "Ignored %d S3 object(s) under %s that are not billing period Parquet files.",
+            ignored_object_count,
+            data_uri,
+        )
     file_count = sum(len(export_files) for export_files in files_by_billing_period.values())
     if file_count:
         logger.info(
             "Listed %s: found %d Parquet file(s) for billing period(s) %s.",
-            data_uri, file_count, ", ".join(sorted(files_by_billing_period)),
+            data_uri,
+            file_count,
+            ", ".join(sorted(files_by_billing_period)),
         )
     else:
         logger.warning(
@@ -306,14 +349,17 @@ def find_latest_download_record(billing_period_dir: Path) -> dict[str, Any] | No
         record_paths = list(download_folder.glob("*_download.json"))
         if not record_paths:
             logger.warning(
-                "Ignoring %s: it has no download record, so that download did not finish.", download_folder
+                "Ignoring %s: it has no download record, so that download did not finish.",
+                download_folder,
             )
             continue
         latest_record = json.loads(record_paths[0].read_text(encoding="utf-8"))
     return latest_record
 
 
-def is_unchanged_since_download(export_files: list[ExportFile], download_record: dict[str, Any]) -> bool:
+def is_unchanged_since_download(
+    export_files: list[ExportFile], download_record: dict[str, Any]
+) -> bool:
     """True when S3 holds exactly the files the download record saved: same keys, ETags and sizes."""
     listed = {(f.s3_key, f.etag, f.size_bytes) for f in export_files}
     downloaded = {(f["S3Key"], f["ETag"], f["SizeBytes"]) for f in download_record["Files"]}
@@ -338,9 +384,15 @@ def land_billing_period(
     # AWS numbers the parts of a billing period (…-00001, …-00002), so key order is part order.
     landed_files = [
         _download_export_file(
-            s3_client, settings, provenance_run, export_file, folder / f"{file_stem}_part-{part_number:05d}{PARQUET_SUFFIX}"
+            s3_client,
+            settings,
+            provenance_run,
+            export_file,
+            folder / f"{file_stem}_part-{part_number:05d}{PARQUET_SUFFIX}",
         )
-        for part_number, export_file in enumerate(sorted(export_files, key=lambda f: f.s3_key), start=1)
+        for part_number, export_file in enumerate(
+            sorted(export_files, key=lambda f: f.s3_key), start=1
+        )
     ]
 
     record_path = folder / f"{file_stem}_download.json"
@@ -371,7 +423,10 @@ def land_billing_period(
         record_file.write("\n")
     logger.info(
         "Saved the download record for billing period %s to %s (%d file(s), %s rows).",
-        billing_period, record_path, len(landed_files), f"{sum(f.row_count for f in landed_files):,}",
+        billing_period,
+        record_path,
+        len(landed_files),
+        f"{sum(f.row_count for f in landed_files):,}",
     )
     return LandedDownload(
         billing_period=billing_period,
@@ -403,29 +458,48 @@ def _download_export_file(
                 partial_file.write(chunk)
         size_bytes = partial_path.stat().st_size
         if size_bytes != export_file.size_bytes:
-            raise ValueError(f"received {size_bytes:,} bytes, but S3 listed {export_file.size_bytes:,}")
+            raise ValueError(
+                f"received {size_bytes:,} bytes, but S3 listed {export_file.size_bytes:,}"
+            )
         partial_path.replace(destination)
         row_count = pyarrow.parquet.read_metadata(destination).num_rows
     except Exception as err:
         partial_path.unlink(missing_ok=True)
         provenance_run.record_event(
-            event_type="file_download", provider=PROVIDER, source=s3_uri, destination=str(destination),
-            status="failure", request_parameters={"Bucket": settings.bucket, "Key": export_file.s3_key},
-            focus_version=settings.focus_version, billing_period=export_file.billing_period,
-            duration_seconds=time.monotonic() - started, error_message=f"{type(err).__name__}: {err}",
+            event_type="file_download",
+            provider=PROVIDER,
+            source=s3_uri,
+            destination=str(destination),
+            status="failure",
+            request_parameters={"Bucket": settings.bucket, "Key": export_file.s3_key},
+            focus_version=settings.focus_version,
+            billing_period=export_file.billing_period,
+            duration_seconds=time.monotonic() - started,
+            error_message=f"{type(err).__name__}: {err}",
         )
         raise RuntimeError(f"Could not download {s3_uri} to {destination}") from err
 
     event = provenance_run.record_event(
-        event_type="file_download", provider=PROVIDER, source=s3_uri, destination=str(destination),
-        status="success", request_parameters={"Bucket": settings.bucket, "Key": export_file.s3_key},
-        row_count=row_count, size_bytes=size_bytes, sha256=checksum.hexdigest(),
-        focus_version=settings.focus_version, billing_period=export_file.billing_period,
+        event_type="file_download",
+        provider=PROVIDER,
+        source=s3_uri,
+        destination=str(destination),
+        status="success",
+        request_parameters={"Bucket": settings.bucket, "Key": export_file.s3_key},
+        row_count=row_count,
+        size_bytes=size_bytes,
+        sha256=checksum.hexdigest(),
+        focus_version=settings.focus_version,
+        billing_period=export_file.billing_period,
         duration_seconds=time.monotonic() - started,
     )
     logger.info(
         "Downloaded AWS FOCUS export file for billing period %s from %s to %s (%s rows, %s).",
-        export_file.billing_period, s3_uri, destination, f"{row_count:,}", human_size(size_bytes),
+        export_file.billing_period,
+        s3_uri,
+        destination,
+        f"{row_count:,}",
+        human_size(size_bytes),
     )
     return LandedFile(
         export_file=export_file,
@@ -449,7 +523,9 @@ def prepare_billing_period(
     before and after, or nothing is written.
     """
     csv_path = (
-        prepared_data_dir / PROVIDER / landed.billing_period
+        prepared_data_dir
+        / PROVIDER
+        / landed.billing_period
         / f"aws-focus_{landed.billing_period}_{landed.download_time}.csv"
     )
     metadata_path = csv_path.with_name(csv_path.name + ".metadata.json")
@@ -465,13 +541,19 @@ def prepare_billing_period(
         _, csv_rows = read_focus_csv(csv_bytes)
         cost_totals_after = _cost_totals_by_currency(csv_rows)
         if len(csv_rows) != len(rows):
-            raise ValueError(f"the CSV has {len(csv_rows):,} rows, but the Parquet files have {len(rows):,}")
+            raise ValueError(
+                f"the CSV has {len(csv_rows):,} rows, but the Parquet files have {len(rows):,}"
+            )
         if cost_totals_after != cost_totals_before:
-            raise ValueError(f"cost totals changed from {cost_totals_before} to {cost_totals_after}")
+            raise ValueError(
+                f"cost totals changed from {cost_totals_before} to {cost_totals_after}"
+            )
 
         report = validate_focus_data(csv_bytes, settings.focus_version, target=str(csv_path))
         for warning in report.warnings:
-            logger.warning("FOCUS %s check of %s: %s", settings.focus_version, csv_path.name, warning)
+            logger.warning(
+                "FOCUS %s check of %s: %s", settings.focus_version, csv_path.name, warning
+            )
         if not report.ok:
             shown_errors = "; ".join(report.errors[:MAXIMUM_VALIDATION_ERRORS_SHOWN])
             raise ValueError(
@@ -489,11 +571,18 @@ def prepare_billing_period(
             "Provider": PROVIDER,
             "Dataset": "CostAndUsage",
             "BillingPeriod": landed.billing_period,
-            "DownloadedAtUtc": utc_text(datetime.strptime(landed.download_time, DOWNLOAD_TIME_FORMAT)),
+            "DownloadedAtUtc": utc_text(
+                datetime.strptime(landed.download_time, DOWNLOAD_TIME_FORMAT)
+            ),
             "PreparedAtUtc": utc_text(_utc_now()),
             "DownloadRecord": str(landed.record_path),
             "RawFiles": [
-                {"S3Key": f.export_file.s3_key, "LocalFile": str(f.path), "Sha256": f.sha256, "RowCount": f.row_count}
+                {
+                    "S3Key": f.export_file.s3_key,
+                    "LocalFile": str(f.path),
+                    "Sha256": f.sha256,
+                    "RowCount": f.row_count,
+                }
                 for f in landed.files
             ],
             "Transformation": (
@@ -518,9 +607,15 @@ def prepare_billing_period(
         if wrote_csv:
             csv_path.unlink(missing_ok=True)
         provenance_run.record_event(
-            event_type="transformation", provider=PROVIDER, source=str(landed.folder), destination=str(csv_path),
-            status="failure", focus_version=settings.focus_version, billing_period=landed.billing_period,
-            duration_seconds=time.monotonic() - started, error_message=f"{type(err).__name__}: {err}",
+            event_type="transformation",
+            provider=PROVIDER,
+            source=str(landed.folder),
+            destination=str(csv_path),
+            status="failure",
+            focus_version=settings.focus_version,
+            billing_period=landed.billing_period,
+            duration_seconds=time.monotonic() - started,
+            error_message=f"{type(err).__name__}: {err}",
             inputs=[f.download_event_id for f in landed.files],
         )
         raise RuntimeError(
@@ -529,26 +624,47 @@ def prepare_billing_period(
         ) from err
 
     provenance_run.record_event(
-        event_type="transformation", provider=PROVIDER, source=str(landed.folder), destination=str(csv_path),
-        status="success", row_count=len(rows), size_bytes=len(csv_bytes), sha256=csv_sha256,
-        focus_version=settings.focus_version, billing_period=landed.billing_period,
-        duration_seconds=time.monotonic() - started, inputs=[f.download_event_id for f in landed.files],
+        event_type="transformation",
+        provider=PROVIDER,
+        source=str(landed.folder),
+        destination=str(csv_path),
+        status="success",
+        row_count=len(rows),
+        size_bytes=len(csv_bytes),
+        sha256=csv_sha256,
+        focus_version=settings.focus_version,
+        billing_period=landed.billing_period,
+        duration_seconds=time.monotonic() - started,
+        inputs=[f.download_event_id for f in landed.files],
     )
     logger.info(
         "Prepared AWS FOCUS export for billing period %s from %s (%d Parquet file(s)) to %s (%s rows, %s). "
         "Row count before and after: %s and %s.",
-        landed.billing_period, landed.folder, len(landed.files), csv_path, f"{len(rows):,}",
-        human_size(len(csv_bytes)), f"{len(rows):,}", f"{len(csv_rows):,}",
+        landed.billing_period,
+        landed.folder,
+        len(landed.files),
+        csv_path,
+        f"{len(rows):,}",
+        human_size(len(csv_bytes)),
+        f"{len(rows):,}",
+        f"{len(csv_rows):,}",
     )
     for currency, totals in sorted(cost_totals_after.items()):
         for cost_type, total in totals.items():
             logger.info(
                 "%s total for billing period %s, before and after preparing: %s %s and %s %s.",
-                cost_type, landed.billing_period, currency, _display_amount(cost_totals_before[currency][cost_type]),
-                currency, _display_amount(total),
+                cost_type,
+                landed.billing_period,
+                currency,
+                _display_amount(cost_totals_before[currency][cost_type]),
+                currency,
+                _display_amount(total),
             )
     return PreparedFile(
-        billing_period=landed.billing_period, csv_path=csv_path, metadata_path=metadata_path, row_count=len(rows)
+        billing_period=landed.billing_period,
+        csv_path=csv_path,
+        metadata_path=metadata_path,
+        row_count=len(rows),
     )
 
 
@@ -570,9 +686,14 @@ def _python_rows(table: pyarrow.Table) -> list[dict[str, Any]]:
         if pyarrow.types.is_timestamp(field.type):
             if field.type.tz is None:
                 # FOCUS requires every date/time to be UTC, so a time without a zone is UTC.
-                logger.info("Column %s has timestamps without a time zone; reading them as UTC, as FOCUS requires.", field.name)
+                logger.info(
+                    "Column %s has timestamps without a time zone; reading them as UTC, as FOCUS requires.",
+                    field.name,
+                )
             # Casting refuses to drop detail finer than a microsecond, so no value is silently changed.
-            table = table.set_column(index, field.name, table.column(index).cast(pyarrow.timestamp("us", tz="UTC")))
+            table = table.set_column(
+                index, field.name, table.column(index).cast(pyarrow.timestamp("us", tz="UTC"))
+            )
     map_columns = [field.name for field in table.schema if pyarrow.types.is_map(field.type)]
     rows = table.to_pylist()
     for row in rows:
@@ -596,7 +717,9 @@ def _cost_totals_by_currency(rows: list[dict[str, Any]]) -> dict[str, dict[str, 
     totals: dict[str, dict[str, Decimal]] = {}
     for row in rows:
         currency = row.get("BillingCurrency") or "(no BillingCurrency)"
-        currency_totals = totals.setdefault(currency, {cost_type: Decimal(0) for cost_type in COST_COLUMNS})
+        currency_totals = totals.setdefault(
+            currency, {cost_type: Decimal(0) for cost_type in COST_COLUMNS}
+        )
         for cost_type in COST_COLUMNS:
             amount = _as_decimal(row.get(cost_type))
             if amount is not None:
@@ -604,15 +727,23 @@ def _cost_totals_by_currency(rows: list[dict[str, Any]]) -> dict[str, dict[str, 
     return totals
 
 
-def _log_missing_key_values(billing_period: str, column_names: list[str], rows: list[dict[str, Any]]) -> None:
+def _log_missing_key_values(
+    billing_period: str, column_names: list[str], rows: list[dict[str, Any]]
+) -> None:
     """Log how many rows lack a value in each key column, rather than quietly ignoring them."""
     counts = []
     for name in KEY_COLUMNS:
         if name not in column_names:
             counts.append(f"{name} column absent")
         else:
-            counts.append(f"{name} {sum(1 for row in rows if row[name] is None or row[name] == ''):,}")
-    logger.info("Rows with missing values in key columns for billing period %s: %s.", billing_period, ", ".join(counts))
+            counts.append(
+                f"{name} {sum(1 for row in rows if row[name] is None or row[name] == ''):,}"
+            )
+    logger.info(
+        "Rows with missing values in key columns for billing period %s: %s.",
+        billing_period,
+        ", ".join(counts),
+    )
 
 
 def _utc_now() -> datetime:

@@ -1,4 +1,5 @@
 """Import complete provider FOCUS snapshots into the existing PostgreSQL model."""
+
 from __future__ import annotations
 
 import hashlib
@@ -8,7 +9,16 @@ from pathlib import Path
 from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from .focus_dataset import DATASETS, all_columns, columns, json_object, parse_value, read_focus_csv, sql_column, validate_focus_data
+from .focus_dataset import (
+    DATASETS,
+    all_columns,
+    columns,
+    json_object,
+    parse_value,
+    read_focus_csv,
+    sql_column,
+    validate_focus_data,
+)
 from .bulk import bulk_upsert
 
 TRANSFORMATION_VERSION = "focus-provider-snapshot-v1"
@@ -26,9 +36,16 @@ def billing_month_snapshot_key(billing_period: str) -> str:
 
 
 def ingest_focus(
-    conn: Any, path: Path, *, version: str, source_system: str, snapshot_key: str,
-    dataset: str = "cost_and_usage", use_case_id: str | None = None,
-    workload_id: str | None = None, metadata_path: Path | None = None,
+    conn: Any,
+    path: Path,
+    *,
+    version: str,
+    source_system: str,
+    snapshot_key: str,
+    dataset: str = "cost_and_usage",
+    use_case_id: str | None = None,
+    workload_id: str | None = None,
+    metadata_path: Path | None = None,
     allow_empty: bool = False,
 ) -> int:
     """Atomically replace a complete, named source scope, retaining batch history.
@@ -38,7 +55,9 @@ def ingest_focus(
     Identical source rows remain distinct through a deterministic occurrence ID.
     """
     if getattr(conn, "autocommit", False) is True:
-        raise ValueError("Provider ingestion requires autocommit=False for atomic snapshot replacement")
+        raise ValueError(
+            "Provider ingestion requires autocommit=False for atomic snapshot replacement"
+        )
     if not source_system.strip() or not snapshot_key.strip():
         raise ValueError("source_system and snapshot_key must be nonblank")
     if use_case_id is not None and not use_case_id.strip():
@@ -47,8 +66,12 @@ def ingest_focus(
         raise ValueError("An explicit workload requires an explicit use case")
     data = path.read_bytes()
     metadata_bytes = metadata_path.read_bytes() if metadata_path else None
-    metadata = json_object(metadata_bytes.decode("utf-8-sig")) if metadata_bytes is not None else {}
-    report = validate_focus_data(data, version, dataset, str(path), source_profile=metadata.get("SourceProfile"))
+    metadata = (
+        json_object(metadata_bytes.decode("utf-8-sig")) if metadata_bytes is not None else {}
+    )
+    report = validate_focus_data(
+        data, version, dataset, str(path), source_profile=metadata.get("SourceProfile")
+    )
     if not report.ok:
         raise ValueError("; ".join(report.errors))
     _, rows = read_focus_csv(data)
@@ -58,7 +81,10 @@ def ingest_focus(
         # Preserve the complete metadata sidecar, plus its own byte fingerprint.
         if metadata.get("FocusVersion", version) != version:
             raise ValueError("Metadata FocusVersion does not match the declared source version")
-        if metadata.get("SourceSha256", hashlib.sha256(data).hexdigest()) != hashlib.sha256(data).hexdigest():
+        if (
+            metadata.get("SourceSha256", hashlib.sha256(data).hexdigest())
+            != hashlib.sha256(data).hexdigest()
+        ):
             raise ValueError("Metadata SourceSha256 does not match the imported file")
         if metadata.get("RecordCount", len(rows)) != len(rows):
             raise ValueError("Metadata RecordCount does not match the imported file")
@@ -90,12 +116,19 @@ def ingest_focus(
                 "domain": "cost" if dataset == "cost_and_usage" else dataset,
                 "source_filename": path.name,
                 "source_sha256": hashlib.sha256(data).hexdigest(),
-                "record_count": len(rows), "transformation_version": TRANSFORMATION_VERSION,
-                "focus_dataset": dataset, "focus_version": version,
-                "source_system": source_system, "source_snapshot_key": snapshot_key,
-                "source_metadata": metadata_bytes.decode("utf-8-sig") if metadata_bytes is not None else None,
+                "record_count": len(rows),
+                "transformation_version": TRANSFORMATION_VERSION,
+                "focus_dataset": dataset,
+                "focus_version": version,
+                "source_system": source_system,
+                "source_snapshot_key": snapshot_key,
+                "source_metadata": metadata_bytes.decode("utf-8-sig")
+                if metadata_bytes is not None
+                else None,
                 "source_metadata_filename": metadata_path.name if metadata_path else None,
-                "source_metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest() if metadata_bytes is not None else None,
+                "source_metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest()
+                if metadata_bytes is not None
+                else None,
             },
         )
         conn.execute(
@@ -105,42 +138,76 @@ def ingest_focus(
             ) VALUES (%s, %s, %s, %s, %s)
             ON CONFLICT (snapshot_id) DO UPDATE SET
                 latest_ingestion_batch_id = EXCLUDED.latest_ingestion_batch_id
-            """, (snapshot_id, source_system, snapshot_key, dataset, batch_id),
+            """,
+            (snapshot_id, source_system, snapshot_key, dataset, batch_id),
         )
         # Set absent/version-removed columns to NULL on a refresh as well.
         database_columns = sorted({sql_column(name) for name in all_columns(dataset)})
         id_column = "cost_id" if dataset == "cost_and_usage" else "record_id"
-        fact_columns = [id_column, *database_columns, "focus_version", "source_system", "source_record_id",
-                        "ingestion_batch_id", "provider_snapshot_id", "source_payload"]
+        fact_columns = [
+            id_column,
+            *database_columns,
+            "focus_version",
+            "source_system",
+            "source_record_id",
+            "ingestion_batch_id",
+            "provider_snapshot_id",
+            "source_payload",
+        ]
         if dataset == "cost_and_usage":
             fact_columns += ["use_case_id", "workload_id", "evidence_class"]
+
         def records():
             for row in rows:
-                raw_json = json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                raw_json = json.dumps(
+                    row, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+                )
                 digest = hashlib.sha256(raw_json.encode("utf-8")).hexdigest()
                 counts[digest] += 1
                 identity = f"{digest}:{counts[digest]}"
                 values = dict.fromkeys(database_columns)
-                values.update({sql_column(name): parse_value(row.get(name), definition) for name, definition in definitions.items()})
+                values.update(
+                    {
+                        sql_column(name): parse_value(row.get(name), definition)
+                        for name, definition in definitions.items()
+                    }
+                )
                 # ServiceProviderName replaces ProviderName in FOCUS 1.3, without
                 # changing Sunstone's existing analytical column name.
-                values.update({
-                    id_column: "FOCUS-" + str(uuid5(snapshot_id, identity)),
-                    "focus_version": version, "source_system": source_system,
-                    "source_record_id": f"{snapshot_key}:{identity}",
-                    "ingestion_batch_id": batch_id, "provider_snapshot_id": snapshot_id,
-                    "source_payload": raw_json,
-                })
+                values.update(
+                    {
+                        id_column: "FOCUS-" + str(uuid5(snapshot_id, identity)),
+                        "focus_version": version,
+                        "source_system": source_system,
+                        "source_record_id": f"{snapshot_key}:{identity}",
+                        "ingestion_batch_id": batch_id,
+                        "provider_snapshot_id": snapshot_id,
+                        "source_payload": raw_json,
+                    }
+                )
                 if dataset == "cost_and_usage":
-                    assigned_use_case = use_case_id or row.get("x_SunstoneUseCaseId") or UNALLOCATED_USE_CASE
+                    assigned_use_case = (
+                        use_case_id or row.get("x_SunstoneUseCaseId") or UNALLOCATED_USE_CASE
+                    )
                     assigned_workload = workload_id or row.get("x_SunstoneWorkloadId") or None
                     if assigned_workload and assigned_use_case == UNALLOCATED_USE_CASE:
                         raise ValueError("A source workload requires an explicit use case")
-                    values.update(use_case_id=assigned_use_case, workload_id=assigned_workload, evidence_class="FINANCIAL")
+                    values.update(
+                        use_case_id=assigned_use_case,
+                        workload_id=assigned_workload,
+                        evidence_class="FINANCIAL",
+                    )
                 yield values
-        bulk_upsert(conn, table, fact_columns, records(), id_column=id_column,
-                    dimensions=dataset == "cost_and_usage",
-                    provider_column="provider_name" if dataset == "cost_and_usage" else None)
+
+        bulk_upsert(
+            conn,
+            table,
+            fact_columns,
+            records(),
+            id_column=id_column,
+            dimensions=dataset == "cost_and_usage",
+            provider_column="provider_name" if dataset == "cost_and_usage" else None,
+        )
         # Remove revised/omitted rows only from this source's named snapshot.
         # Concurrent refreshes of the same scope serialize on the advisory lock.
         conn.execute(

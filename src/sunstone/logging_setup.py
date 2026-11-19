@@ -13,6 +13,7 @@ credentials, and Sunstone must never write credentials to a log.
 
 Times are written in UTC, like every other timestamp Sunstone stores.
 """
+
 from __future__ import annotations
 
 import logging
@@ -52,7 +53,10 @@ def configure_logging(log_dir: Path) -> Path:
     console_handler.setFormatter(formatter)
 
     file_handler = RotatingFileHandler(
-        log_file, maxBytes=MAXIMUM_LOG_FILE_BYTES, backupCount=LOG_FILE_BACKUP_COUNT, encoding="utf-8"
+        log_file,
+        maxBytes=MAXIMUM_LOG_FILE_BYTES,
+        backupCount=LOG_FILE_BACKUP_COUNT,
+        encoding="utf-8",
     )
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(formatter)
@@ -62,7 +66,9 @@ def configure_logging(log_dir: Path) -> Path:
     package_logger.setLevel(logging.DEBUG)
     package_logger.addHandler(console_handler)
     package_logger.addHandler(file_handler)
-    logger.debug("Logging configured: the console shows INFO and above; %s keeps DEBUG and above.", log_file)
+    logger.debug(
+        "Logging configured: the console shows INFO and above; %s keeps DEBUG and above.", log_file
+    )
     return log_file
 
 

@@ -26,7 +26,9 @@ def test_recent_department_activity_after_provider_window_is_pending_not_zero():
     assert evidence[0]["state"] == "PROVIDER_BEHIND"
     assert evidence[0]["latest_model_charge_end"].isoformat() == "2026-11-15T13:00:00+00:00"
     # Old Finance charges can be assigned, while its new request is still pending.
-    rows = allocation_rows(result, snapshot["usage"], [], ["finance", "it"], "Department", evidence)
+    rows = allocation_rows(
+        result, snapshot["usage"], [], ["finance", "it"], "Department", evidence
+    )
     assert rows[0]["cost"] == 8 and rows[0]["partial"]
     assert cost_label(rows[0], "USD") == "$8.00 (partial)"
     assert rows[0]["Cost evidenced"] == 0 and rows[0]["Pending requests"] == 1
@@ -53,7 +55,12 @@ def test_required_input_and_output_meters_do_not_claim_complete_coverage_early()
     snapshot["usage"][0]["output_tokens"] = "50"
     _, evidence = evaluate(snapshot)
     assert evidence[0]["state"] == "PARTIAL"
-    output = {**snapshot["costs"][0], "cost_id": "output-charge", "sku_id": "EF3E-6ED9-3CD1", "consumed_quantity": "50"}
+    output = {
+        **snapshot["costs"][0],
+        "cost_id": "output-charge",
+        "sku_id": "EF3E-6ED9-3CD1",
+        "consumed_quantity": "50",
+    }
     snapshot["costs"].append(output)
     _, evidence = evaluate(snapshot)
     assert evidence[0]["state"] == "EVIDENCED"

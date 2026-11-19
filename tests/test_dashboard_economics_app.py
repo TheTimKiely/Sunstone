@@ -19,6 +19,7 @@ APP = REPO_ROOT / "src/workloads/dashboard/app.py"
 @pytest.fixture(autouse=True)
 def isolated_reads(monkeypatch):
     import streamlit as st
+
     st.cache_data.clear()
     mock = Mock(side_effect=AssertionError("PostgreSQL must only be queried when selected"))
     monkeypatch.setattr(economics_data, "read_postgres", mock)
@@ -32,32 +33,54 @@ def open_page(monkeypatch, root, page):
     monkeypatch.setenv("SUNSTONE_RUNS_DIR", str(root / "no-runs"))
     app = AppTest.from_file(str(APP), default_timeout=20).run()
     app.switch_page(f"app_pages/{page}.py").run()
-    app.text_input(key=page+":project").set_value("project-test").run()
-    app.text_input(key=page+":period").set_value("2026-11").run()
+    app.text_input(key=page + ":project").set_value("project-test").run()
+    app.text_input(key=page + ":period").set_value("2026-11").run()
     return app
 
 
 def text(app):
-    return "\n".join(str(element.value) for kind in ("title","subheader","caption","markdown","info","warning","error","code") for element in app.get(kind))
+    return "\n".join(
+        str(element.value)
+        for kind in (
+            "title",
+            "subheader",
+            "caption",
+            "markdown",
+            "info",
+            "warning",
+            "error",
+            "code",
+        )
+        for element in app.get(kind)
+    )
 
 
-@pytest.mark.parametrize("page,first_metric", [("billing", "Billed cost"), ("usage", "Cloud services"), ("telemetry", "Services")])
-def test_overview_precedes_charts_and_instructions_stay_collapsed(monkeypatch, economics_audit, page, first_metric):
+@pytest.mark.parametrize(
+    "page,first_metric",
+    [("billing", "Billed cost"), ("usage", "Cloud services"), ("telemetry", "Services")],
+)
+def test_overview_precedes_charts_and_instructions_stay_collapsed(
+    monkeypatch, economics_audit, page, first_metric
+):
     root, _, _ = economics_audit
     app = open_page(monkeypatch, root, page)
     assert not app.exception
     assert app.main.metric[0].label == first_metric
     elements = list(app.main)
-    assert next(i for i, item in enumerate(elements) if item.type == "metric") < next(i for i, item in enumerate(elements) if item.type == "echarts_chart")
-    assert app.sidebar.text_input(key=page+":project").value == "project-test"
-    assert app.sidebar.text_input(key=page+":period").value == "2026-11"
+    assert next(i for i, item in enumerate(elements) if item.type == "metric") < next(
+        i for i, item in enumerate(elements) if item.type == "echarts_chart"
+    )
+    assert app.sidebar.text_input(key=page + ":project").value == "project-test"
+    assert app.sidebar.text_input(key=page + ":period").value == "2026-11"
     assert not app.main.text_input
     if page != "telemetry":
-        assert app.sidebar.segmented_control(key=page+":source").value == "Downloaded audit"
+        assert app.sidebar.segmented_control(key=page + ":source").value == "Downloaded audit"
         assert not app.main.segmented_control
     expander = next(item for item in app.expander if item.label == "Add or refresh this data")
     assert expander.proto.expanded is False
-    assert elements.index(expander) > max(i for i, item in enumerate(elements) if item.type == "echarts_chart")
+    assert elements.index(expander) > max(
+        i for i, item in enumerate(elements) if item.type == "echarts_chart"
+    )
     assert "--ingest" in "\n".join(str(item.value) for item in app.code)
 
 
@@ -80,11 +103,22 @@ def test_exact_source_records_are_loaded_when_details_open(monkeypatch, economic
 
 def test_usage_exposes_all_service_meters_without_mixing_units(monkeypatch, economics_audit):
     from focus_fixtures import cost_row
+
     root, directory, report = economics_audit
-    rows = [cost_row("1.2"), {**cost_row("1.2"), "ServiceName":"Cloud Storage", "SkuId":"storage-bytes", "ConsumedQuantity":"2048", "ConsumedUnit":"Bytes"}]
+    rows = [
+        cost_row("1.2"),
+        {
+            **cost_row("1.2"),
+            "ServiceName": "Cloud Storage",
+            "SkuId": "storage-bytes",
+            "ConsumedQuantity": "2048",
+            "ConsumedUnit": "Bytes",
+        },
+    ]
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=list(rows[0]))
-    writer.writeheader(); writer.writerows(rows)
+    writer.writeheader()
+    writer.writerows(rows)
     raw = buffer.getvalue().encode()
     (directory / "provider-focus.csv").write_bytes(raw)
     report["focus"]["sha256"] = hashlib.sha256(raw).hexdigest()
@@ -92,33 +126,57 @@ def test_usage_exposes_all_service_meters_without_mixing_units(monkeypatch, econ
     app = open_page(monkeypatch, root, "usage")
     assert not app.exception
     assert app.metric[0].label == "Cloud services" and app.metric[0].value == "2"
-    assert [metric.label for metric in app.metric[:4]] == ["Cloud services", "SKUs reported", "Cost and usage line items", "Application requests"]
+    assert [metric.label for metric in app.metric[:4]] == [
+        "Cloud services",
+        "SKUs reported",
+        "Cost and usage line items",
+        "Application requests",
+    ]
     meters = next(item.value for item in app.dataframe if "Consumed quantity" in item.value)
     assert set(meters["Consumed unit"]) == {"Tokens", "Bytes"}
     assert len(meters) == 2
-    assert dict(zip(meters["Consumed unit"],meters["Consumed quantity"]))["Bytes"] == "2,048"
-    assert {"Service name", "SKU ID", "Consumed quantity", "Consumed unit"}.issubset(meters.columns)
-    assert "Consumed quantity by service and SKU" in text(app) and "Consumption over time" in text(app)
-    assert not any(label in text(app) for label in ["Usage meters", "Reported quantities", "Explore a usage meter"])
+    assert dict(zip(meters["Consumed unit"], meters["Consumed quantity"]))["Bytes"] == "2,048"
+    assert {"Service name", "SKU ID", "Consumed quantity", "Consumed unit"}.issubset(
+        meters.columns
+    )
+    assert "Consumed quantity by service and SKU" in text(app) and "Consumption over time" in text(
+        app
+    )
+    assert not any(
+        label in text(app)
+        for label in ["Usage meters", "Reported quantities", "Explore a usage meter"]
+    )
     app.selectbox(key="usage:service-filter").set_value("Cloud Storage").run()
-    meter_chart = next(item for item in app.get("echarts_chart") if "Consumed quantity" in item.proto.alt)
+    meter_chart = next(
+        item for item in app.get("echarts_chart") if "Consumed quantity" in item.proto.alt
+    )
     assert "Bytes" in meter_chart.proto.alt
     app.selectbox(key="usage:service-filter").set_value("Vertex AI").run()
-    meter_chart = next(item for item in app.get("echarts_chart") if "Consumed quantity" in item.proto.alt)
+    meter_chart = next(
+        item for item in app.get("echarts_chart") if "Consumed quantity" in item.proto.alt
+    )
     assert "Tokens" in meter_chart.proto.alt
     app.session_state["usage:requests"] = True
     app.run()
-    assert any("test-request" in item.value.get("usage_id", []).tolist() for item in app.dataframe if "usage_id" in item.value)
+    assert any(
+        "test-request" in item.value.get("usage_id", []).tolist()
+        for item in app.dataframe
+        if "usage_id" in item.value
+    )
 
 
-def test_sku_card_counts_identifiers_while_consumption_keeps_units_separate(monkeypatch, economics_audit):
+def test_sku_card_counts_identifiers_while_consumption_keeps_units_separate(
+    monkeypatch, economics_audit
+):
     from focus_fixtures import cost_row
+
     root, directory, report = economics_audit
     base = cost_row("1.2")
     rows = [base, {**base, "ConsumedUnit": "tokens"}, base]
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=list(base))
-    writer.writeheader(); writer.writerows(rows)
+    writer.writeheader()
+    writer.writerows(rows)
     raw = buffer.getvalue().encode()
     (directory / "provider-focus.csv").write_bytes(raw)
     report["focus"]["sha256"] = hashlib.sha256(raw).hexdigest()
@@ -126,7 +184,10 @@ def test_sku_card_counts_identifiers_while_consumption_keeps_units_separate(monk
     app = open_page(monkeypatch, root, "usage")
     assert not app.exception and not app.error
     assert next(metric.value for metric in app.metric if metric.label == "SKUs reported") == "1"
-    assert next(metric.value for metric in app.metric if metric.label == "Cost and usage line items") == "3"
+    assert (
+        next(metric.value for metric in app.metric if metric.label == "Cost and usage line items")
+        == "3"
+    )
     consumption = next(item.value for item in app.dataframe if "Consumed quantity" in item.value)
     assert set(consumption["Consumed unit"]) == {"Tokens", "tokens"}
     assert len(consumption) == 2
@@ -145,10 +206,17 @@ def test_empty_billing_does_not_draw_zero_cost_graphs(monkeypatch, economics_aud
     assert "--telemetry" not in "\n".join(str(item.value) for item in app.code)
 
 
-def test_postgres_source_loads_only_on_selection_and_refreshes(monkeypatch, economics_audit, isolated_reads):
+def test_postgres_source_loads_only_on_selection_and_refreshes(
+    monkeypatch, economics_audit, isolated_reads
+):
     root, directory, report = economics_audit
     isolated_reads.side_effect = None
-    isolated_reads.return_value = {"source":"PostgreSQL imports", "costs":[], "usage":[], "unattributed_usage":2}
+    isolated_reads.return_value = {
+        "source": "PostgreSQL imports",
+        "costs": [],
+        "usage": [],
+        "unattributed_usage": 2,
+    }
     app = open_page(monkeypatch, root, "usage")
     isolated_reads.assert_not_called()
     app.get("button_group")[0].set_value("PostgreSQL imports").run()
@@ -161,16 +229,44 @@ def test_postgres_source_loads_only_on_selection_and_refreshes(monkeypatch, econ
     assert isolated_reads.call_count == 2
 
 
-def test_telemetry_service_filters_coverage_and_audit_details(monkeypatch, economics_audit, isolated_reads):
+def test_telemetry_service_filters_coverage_and_audit_details(
+    monkeypatch, economics_audit, isolated_reads
+):
     root, directory, report = economics_audit
     monitoring = json.loads((directory / "cloud-monitoring.json").read_text())
+
     def compute_series(instance):
-        return {"metricKind":"GAUGE", "metric":{"labels":{}}, "resource":{"type":"gce_instance", "labels":{"project_id":"project-test", "instance_id":instance}},
-                "points":[{"interval":{"endTime":"2026-11-13T21:01:00Z"}, "value":{"doubleValue":0.25}}]}
-    monitoring["metrics"].extend([
-        {"metric_type":"compute.googleapis.com/instance/cpu/utilization", "status":"FOUND", "time_series":[compute_series("vm-a"),compute_series("vm-b")]},
-        {"metric_type":"storage.googleapis.com/storage/total_bytes", "status":"EMPTY", "time_series":[]},
-        {"metric_type":"serviceruntime.googleapis.com/api/request_count", "status":"ERROR", "time_series":[]}])
+        return {
+            "metricKind": "GAUGE",
+            "metric": {"labels": {}},
+            "resource": {
+                "type": "gce_instance",
+                "labels": {"project_id": "project-test", "instance_id": instance},
+            },
+            "points": [
+                {"interval": {"endTime": "2026-11-13T21:01:00Z"}, "value": {"doubleValue": 0.25}}
+            ],
+        }
+
+    monitoring["metrics"].extend(
+        [
+            {
+                "metric_type": "compute.googleapis.com/instance/cpu/utilization",
+                "status": "FOUND",
+                "time_series": [compute_series("vm-a"), compute_series("vm-b")],
+            },
+            {
+                "metric_type": "storage.googleapis.com/storage/total_bytes",
+                "status": "EMPTY",
+                "time_series": [],
+            },
+            {
+                "metric_type": "serviceruntime.googleapis.com/api/request_count",
+                "status": "ERROR",
+                "time_series": [],
+            },
+        ]
+    )
     monitoring.update(status="PARTIAL", errors=["API permission denied"])
     raw = json.dumps(monitoring).encode()
     (directory / "cloud-monitoring.json").write_bytes(raw)
@@ -199,11 +295,16 @@ def test_telemetry_service_filters_coverage_and_audit_details(monkeypatch, econo
     assert any("vm-a" in value for value in raw_points["Resource"])
     app.session_state["telemetry:audits"] = True
     app.run()
-    assert any("Database" in item.value and "INGESTED" in item.value["Database"].tolist() for item in app.dataframe)
+    assert any(
+        "Database" in item.value and "INGESTED" in item.value["Database"].tolist()
+        for item in app.dataframe
+    )
     isolated_reads.assert_not_called()
 
 
-def test_invalid_database_connection_is_actionable_and_does_not_crash(monkeypatch, economics_audit, isolated_reads):
+def test_invalid_database_connection_is_actionable_and_does_not_crash(
+    monkeypatch, economics_audit, isolated_reads
+):
     root, directory, report = economics_audit
     isolated_reads.side_effect = RuntimeError("Database is unavailable")
     app = open_page(monkeypatch, root, "billing")

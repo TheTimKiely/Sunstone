@@ -47,7 +47,9 @@ def _rows(data: bytes) -> list[dict[str, str]]:
 
 @contextmanager
 def _ingestion_batch(
-    conn: Any, path: Path, domain: str,
+    conn: Any,
+    path: Path,
+    domain: str,
 ) -> Generator[tuple[UUID, list[dict[str, str]]], None, None]:
     if getattr(conn, "autocommit", False) is True:
         raise ValueError("CSV ingestion requires autocommit=False")
@@ -86,6 +88,7 @@ def _ingestion_batch(
 
 def ingest_usage(conn: Any, path: Path) -> int:
     with _ingestion_batch(conn, path, "usage") as (batch_id, rows):
+
         def records():
             for row in rows:
                 yield {
@@ -103,22 +106,44 @@ def ingest_usage(conn: Any, path: Path) -> int:
                     "metadata": json.dumps(_json(row.get("metadata_json"))),
                     "evidence_class": (_none(row.get("evidence_class")) or "OBSERVED").upper(),
                 }
+
         columns = (
-            "usage_id", "use_case_id", "workload_id", "task_id",
-            "experiment_id", "occurred_at", "provider", "model_id",
-            "operation_name", "input_tokens", "output_tokens", "latency_ms",
-            "successful", "error_code", "tool_calls", "metadata",
-            "evidence_class", "source_system", "source_record_id", "ingestion_batch_id",
+            "usage_id",
+            "use_case_id",
+            "workload_id",
+            "task_id",
+            "experiment_id",
+            "occurred_at",
+            "provider",
+            "model_id",
+            "operation_name",
+            "input_tokens",
+            "output_tokens",
+            "latency_ms",
+            "successful",
+            "error_code",
+            "tool_calls",
+            "metadata",
+            "evidence_class",
+            "source_system",
+            "source_record_id",
+            "ingestion_batch_id",
         )
         count = bulk_upsert(
-            conn, "fact_ai_usage", columns, records(), id_column="usage_id",
-            dimensions=True, provider_column='provider',
+            conn,
+            "fact_ai_usage",
+            columns,
+            records(),
+            id_column="usage_id",
+            dimensions=True,
+            provider_column="provider",
         )
     return count
 
 
 def ingest_cost(conn: Any, path: Path) -> int:
     with _ingestion_batch(conn, path, "cost") as (batch_id, rows):
+
         def records():
             for row in rows:
                 use_case_id = row["x_SunstoneUseCaseId"]
@@ -145,22 +170,44 @@ def ingest_cost(conn: Any, path: Path) -> int:
                     "source_system": row["source_system"],
                     "source_record_id": row["source_record_id"],
                 }
+
         columns = (
-            "cost_id", "use_case_id", "workload_id", "charge_period_start",
-            "charge_period_end", "provider_name", "service_name", "charge_category",
-            "billing_currency", "billed_cost", "effective_cost", "consumed_quantity",
-            "consumed_unit", "resource_id", "tags", "focus_version",
-            "evidence_class", "source_system", "source_record_id", "ingestion_batch_id",
+            "cost_id",
+            "use_case_id",
+            "workload_id",
+            "charge_period_start",
+            "charge_period_end",
+            "provider_name",
+            "service_name",
+            "charge_category",
+            "billing_currency",
+            "billed_cost",
+            "effective_cost",
+            "consumed_quantity",
+            "consumed_unit",
+            "resource_id",
+            "tags",
+            "focus_version",
+            "evidence_class",
+            "source_system",
+            "source_record_id",
+            "ingestion_batch_id",
         )
         count = bulk_upsert(
-            conn, "fact_cost", columns, records(), id_column="cost_id",
-            dimensions=True, provider_column='provider_name',
+            conn,
+            "fact_cost",
+            columns,
+            records(),
+            id_column="cost_id",
+            dimensions=True,
+            provider_column="provider_name",
         )
     return count
 
 
 def ingest_labor(conn: Any, path: Path) -> int:
     with _ingestion_batch(conn, path, "labor") as (batch_id, rows):
+
         def records():
             for row in rows:
                 workload_id = _none(row.get("workload_id"))
@@ -178,15 +225,34 @@ def ingest_labor(conn: Any, path: Path) -> int:
                     "evidence_class": (_none(row.get("evidence_class")) or "OBSERVED").upper(),
                     "notes": _none(row.get("notes")),
                 }
+
         columns = (
-            "labor_id", "use_case_id", "workload_id", "task_id",
-            "experiment_id", "person_key", "role_name", "activity_type",
-            "measurement_context", "minutes_spent", "loaded_hourly_rate", "currency",
-            "occurred_at", "evidence_class", "source_system", "source_record_id",
-            "notes", "ingestion_batch_id",
+            "labor_id",
+            "use_case_id",
+            "workload_id",
+            "task_id",
+            "experiment_id",
+            "person_key",
+            "role_name",
+            "activity_type",
+            "measurement_context",
+            "minutes_spent",
+            "loaded_hourly_rate",
+            "currency",
+            "occurred_at",
+            "evidence_class",
+            "source_system",
+            "source_record_id",
+            "notes",
+            "ingestion_batch_id",
         )
         count = bulk_upsert(
-            conn, "fact_labor", columns, records(), id_column="labor_id",
-            dimensions=True, provider_column=None,
+            conn,
+            "fact_labor",
+            columns,
+            records(),
+            id_column="labor_id",
+            dimensions=True,
+            provider_column=None,
         )
     return count

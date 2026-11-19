@@ -25,10 +25,14 @@ def convert_to_focus(
     command = [
         executable,
         "convert",
-        "--provider", provider,
-        "--data-path", str(data_path),
-        "--data-format", data_format,
-        "--export-path", str(export_path),
+        "--provider",
+        provider,
+        "--data-path",
+        str(data_path),
+        "--data-format",
+        data_format,
+        "--export-path",
+        str(export_path),
     ]
     if parquet_data_format:
         command.extend(["--parquet-data-format", parquet_data_format])

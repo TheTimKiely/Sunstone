@@ -105,7 +105,9 @@ def test_fresh_initialization_and_repeat_are_safe(database_settings):
     assert initialize_database(database_settings) == []
     with psycopg.connect(database_settings.database_url) as conn:
         assert conn.execute("SELECT count(*) FROM sunstone.ingestion_batch").fetchone()[0] == 0
-        assert conn.execute("SELECT count(*) FROM sunstone.schema_migration").fetchone()[0] == len(migrations)
+        assert conn.execute("SELECT count(*) FROM sunstone.schema_migration").fetchone()[0] == len(
+            migrations
+        )
 
 
 def test_upgrade_preserves_existing_facts_without_inventing_batches(database_settings, tmp_path):
@@ -116,7 +118,11 @@ def test_upgrade_preserves_existing_facts_without_inventing_batches(database_set
     initialize_database(Settings(database_settings.database_url, old_sql))
     with psycopg.connect(database_settings.database_url) as conn:
         _legacy_records(conn)
-    assert initialize_database(database_settings) == ["004_ingestion_batch.sql", "005_focus_billing.sql", "006_price_catalog.sql"]
+    assert initialize_database(database_settings) == [
+        "004_ingestion_batch.sql",
+        "005_focus_billing.sql",
+        "006_price_catalog.sql",
+    ]
     with psycopg.connect(database_settings.database_url) as conn:
         for table in ("fact_ai_usage", "fact_cost", "fact_labor"):
             assert conn.execute(
@@ -144,19 +150,24 @@ def test_batch_metadata_and_reimport(initialized_settings, domain, ingest, filen
         assert batch["transformation_version"] == f"{domain}-csv-v1"
         ended = conn.execute("SELECT clock_timestamp() AS ended").fetchone()["ended"]
         assert started <= batch["ingested_at"] <= ended
-        assert conn.execute(
-            sql.SQL("SELECT count(*) AS count FROM sunstone.{} WHERE ingestion_batch_id = %s").format(
-                sql.Identifier(table)
-            ),
-            (batch["ingestion_batch_id"],),
-        ).fetchone()["count"] == count
+        assert (
+            conn.execute(
+                sql.SQL(
+                    "SELECT count(*) AS count FROM sunstone.{} WHERE ingestion_batch_id = %s"
+                ).format(sql.Identifier(table)),
+                (batch["ingestion_batch_id"],),
+            ).fetchone()["count"]
+            == count
+        )
         conn.commit()
 
         assert ingest(conn, path) == count
         batches = conn.execute("SELECT * FROM sunstone.ingestion_batch").fetchall()
         assert len(batches) == 2
         assert batch in batches  # The first batch remains unchanged.
-        latest = next(item for item in batches if item["ingestion_batch_id"] != batch["ingestion_batch_id"])
+        latest = next(
+            item for item in batches if item["ingestion_batch_id"] != batch["ingestion_batch_id"]
+        )
         assert latest["source_sha256"] == batch["source_sha256"]
         rows = conn.execute(
             sql.SQL("SELECT ingestion_batch_id FROM sunstone.{}").format(sql.Identifier(table))
@@ -167,7 +178,13 @@ def test_batch_metadata_and_reimport(initialized_settings, domain, ingest, filen
 
 @pytest.mark.parametrize("domain,ingest,filename,table,count", DOMAINS)
 def test_changed_reimport_replaces_mapped_record_and_provenance(
-    initialized_settings, tmp_path, domain, ingest, filename, table, count,
+    initialized_settings,
+    tmp_path,
+    domain,
+    ingest,
+    filename,
+    table,
+    count,
 ):
     with (SAMPLE / filename).open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
@@ -175,31 +192,53 @@ def test_changed_reimport_replaces_mapped_record_and_provenance(
         rows = list(reader)
     updates = {
         "usage": {
-            "use_case_id": "UC-UPDATED", "workload_id": "WL-UPDATED",
-            "task_id": "TASK-UPDATED", "experiment_id": "EXP-UPDATED",
-            "occurred_at": "2026-11-11T09:00:00Z", "provider": "updated-provider",
-            "model_id": "updated-model", "operation_name": "updated-operation",
-            "input_tokens": "17", "output_tokens": "19", "latency_ms": "23.5",
-            "successful": "false", "error_code": "updated-error", "tool_calls": "2",
+            "use_case_id": "UC-UPDATED",
+            "workload_id": "WL-UPDATED",
+            "task_id": "TASK-UPDATED",
+            "experiment_id": "EXP-UPDATED",
+            "occurred_at": "2026-11-11T09:00:00Z",
+            "provider": "updated-provider",
+            "model_id": "updated-model",
+            "operation_name": "updated-operation",
+            "input_tokens": "17",
+            "output_tokens": "19",
+            "latency_ms": "23.5",
+            "successful": "false",
+            "error_code": "updated-error",
+            "tool_calls": "2",
             "metadata_json": '{"updated":true}',
         },
         "cost": {
-            "x_SunstoneUseCaseId": "UC-UPDATED", "x_SunstoneWorkloadId": "WL-UPDATED",
+            "x_SunstoneUseCaseId": "UC-UPDATED",
+            "x_SunstoneWorkloadId": "WL-UPDATED",
             "ChargePeriodStart": "2026-11-11T09:00:00Z",
-            "ChargePeriodEnd": "2026-11-11T10:00:00Z", "ProviderName": "Updated Provider",
-            "ServiceName": "Updated Service", "ChargeCategory": "Purchase",
-            "BillingCurrency": "EUR", "BilledCost": "2.5", "EffectiveCost": "2.25",
-            "ConsumedQuantity": "42", "ConsumedUnit": "Requests",
-            "ResourceId": "updated-resource", "Tags": '{"updated":true}',
+            "ChargePeriodEnd": "2026-11-11T10:00:00Z",
+            "ProviderName": "Updated Provider",
+            "ServiceName": "Updated Service",
+            "ChargeCategory": "Purchase",
+            "BillingCurrency": "EUR",
+            "BilledCost": "2.5",
+            "EffectiveCost": "2.25",
+            "ConsumedQuantity": "42",
+            "ConsumedUnit": "Requests",
+            "ResourceId": "updated-resource",
+            "Tags": '{"updated":true}',
             "x_FocusVersion": "1.5",
         },
         "labor": {
-            "use_case_id": "UC-UPDATED", "workload_id": "WL-UPDATED",
-            "task_id": "TASK-UPDATED", "experiment_id": "EXP-UPDATED",
-            "person_key": "PERSON-UPDATED", "role_name": "Updated role",
-            "activity_type": "updated-activity", "measurement_context": "OTHER",
-            "minutes_spent": "8.25", "loaded_hourly_rate": "99.5", "currency": "EUR",
-            "occurred_at": "2026-11-11T09:00:00Z", "notes": "Updated notes",
+            "use_case_id": "UC-UPDATED",
+            "workload_id": "WL-UPDATED",
+            "task_id": "TASK-UPDATED",
+            "experiment_id": "EXP-UPDATED",
+            "person_key": "PERSON-UPDATED",
+            "role_name": "Updated role",
+            "activity_type": "updated-activity",
+            "measurement_context": "OTHER",
+            "minutes_spent": "8.25",
+            "loaded_hourly_rate": "99.5",
+            "currency": "EUR",
+            "occurred_at": "2026-11-11T09:00:00Z",
+            "notes": "Updated notes",
         },
     }[domain]
     for index, row in enumerate(rows):
@@ -215,7 +254,8 @@ def test_changed_reimport_replaces_mapped_record_and_provenance(
 
     id_column = {"usage": "usage_id", "cost": "cost_id", "labor": "labor_id"}[domain]
     select_records = sql.SQL("SELECT * FROM sunstone.{} ORDER BY {}").format(
-        sql.Identifier(table), sql.Identifier(id_column),
+        sql.Identifier(table),
+        sql.Identifier(id_column),
     )
     with psycopg.connect(initialized_settings.database_url, row_factory=dict_row) as conn:
         assert ingest(conn, SAMPLE / filename) == count
@@ -227,7 +267,8 @@ def test_changed_reimport_replaces_mapped_record_and_provenance(
         assert len(batches) == 2
         assert original_batch in batches
         changed_batch = next(
-            batch for batch in batches
+            batch
+            for batch in batches
             if batch["ingestion_batch_id"] != original_batch["ingestion_batch_id"]
         )
         assert changed_batch["source_filename"] == path.name
@@ -262,16 +303,19 @@ def test_changed_reimport_replaces_mapped_record_and_provenance(
         assert updated == fresh
 
 
-@pytest.mark.parametrize("field,value", [
-    ("domain", "other"),
-    ("source_sha256", "not-a-sha256"),
-    ("source_sha256", "A" * 64),
-    ("record_count", -1),
-    ("source_filename", ""),
-    ("source_filename", "   "),
-    ("transformation_version", ""),
-    ("transformation_version", "   "),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("domain", "other"),
+        ("source_sha256", "not-a-sha256"),
+        ("source_sha256", "A" * 64),
+        ("record_count", -1),
+        ("source_filename", ""),
+        ("source_filename", "   "),
+        ("transformation_version", ""),
+        ("transformation_version", "   "),
+    ],
+)
 def test_batch_metadata_constraints(initialized_settings, field, value):
     values = {
         "ingestion_batch_id": uuid4(),
@@ -306,7 +350,9 @@ def test_fact_batch_foreign_keys(initialized_settings, domain, ingest, filename,
         ingest(conn, SAMPLE / filename)
         with pytest.raises(psycopg.errors.ForeignKeyViolation):
             conn.execute(
-                sql.SQL("UPDATE sunstone.{} SET ingestion_batch_id = %s").format(sql.Identifier(table)),
+                sql.SQL("UPDATE sunstone.{} SET ingestion_batch_id = %s").format(
+                    sql.Identifier(table)
+                ),
                 (uuid4(),),
             )
         conn.rollback()
@@ -342,9 +388,12 @@ def test_database_failure_rolls_back_batch_facts_and_dimensions(initialized_sett
             ingest_cost(conn, path)
         # This query also proves that rollback left the connection usable.
         for table in ("ingestion_batch", "fact_cost", "dim_use_case", "dim_ai_workload"):
-            assert conn.execute(
-                sql.SQL("SELECT count(*) FROM sunstone.{}").format(sql.Identifier(table))
-            ).fetchone()[0] == 0
+            assert (
+                conn.execute(
+                    sql.SQL("SELECT count(*) FROM sunstone.{}").format(sql.Identifier(table))
+                ).fetchone()[0]
+                == 0
+            )
         assert ingest_cost(conn, SAMPLE / "focus_cost.csv") == 3
 
 
@@ -376,10 +425,13 @@ def test_explain_complaints_crm_file_lineage(initialized_settings, monkeypatch):
         assert batch["source_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
         assert batch["record_count"] == 12
         assert batch["transformation_version"] == "labor-csv-v1"
-        assert conn.execute(
-            "SELECT count(*) AS count FROM sunstone.fact_labor WHERE ingestion_batch_id = %s",
-            (batch["ingestion_batch_id"],),
-        ).fetchone()["count"] == 12
+        assert (
+            conn.execute(
+                "SELECT count(*) AS count FROM sunstone.fact_labor WHERE ingestion_batch_id = %s",
+                (batch["ingestion_batch_id"],),
+            ).fetchone()["count"]
+            == 12
+        )
 
     monkeypatch.setenv("DATABASE_URL", initialized_settings.database_url)
     result = CliRunner().invoke(cli.app, ["metrics", "explain", "UC-COMPLAINT-TRIAGE"])

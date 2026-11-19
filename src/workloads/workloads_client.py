@@ -1,5 +1,6 @@
 import requests
 
+
 def aws_client_email():
     """
     curl -X POST https://002fibh7cg.execute-api.us-east-2.amazonaws.com/emails  \
@@ -15,7 +16,7 @@ def aws_client_email():
     payload = {
         "customer_id": "cust-001",
         "subject": "I need a refund urgently",
-        "email_content": "Hi, I ordered a laptop 3 days ago and it arrived completely broken. I need a full refund immediately. This is unacceptable and I am very frustrated."
+        "email_content": "Hi, I ordered a laptop 3 days ago and it arrived completely broken. I need a full refund immediately. This is unacceptable and I am very frustrated.",
     }
     headers = {"Content-Type": "application/json"}
 
@@ -27,9 +28,11 @@ def aws_client_email():
     print("Status Code:", response.status_code)
     print("Response JSON:", response.json())
 
+
 def main():
     aws_client_email()
-    print('Done')
+    print("Done")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()

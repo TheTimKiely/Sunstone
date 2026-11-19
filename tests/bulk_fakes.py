@@ -1,4 +1,5 @@
 """Record COPY streams and merge statements without emulating PostgreSQL."""
+
 import re
 from unittest.mock import MagicMock, Mock
 
@@ -12,14 +13,16 @@ class RecordingConnection(Mock):
         self.copies = []
         self.cursor = MagicMock()
         cursor = self.cursor.return_value.__enter__.return_value
+
         def copy(sql):
             match = re.fullmatch(r"COPY (pg_temp\.\w+) \(([^)]+)\) FROM STDIN", sql)
             assert match, sql
-            record = {"stage":match[1], "columns":match[2].split(", "), "rows":[]}
+            record = {"stage": match[1], "columns": match[2].split(", "), "rows": []}
             self.copies.append(record)
             manager = MagicMock()
             manager.__enter__.return_value.write_row.side_effect = record["rows"].append
             return manager
+
         cursor.copy.side_effect = copy
 
 

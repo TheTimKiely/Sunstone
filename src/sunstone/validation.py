@@ -24,16 +24,36 @@ class ValidationReport:
 
 REQUIRED_COLUMNS: dict[str, set[str]] = {
     "usage": {
-        "usage_id", "use_case_id", "workload_id", "occurred_at", "provider", "model_id",
-        "successful", "source_system", "source_record_id",
+        "usage_id",
+        "use_case_id",
+        "workload_id",
+        "occurred_at",
+        "provider",
+        "model_id",
+        "successful",
+        "source_system",
+        "source_record_id",
     },
     "cost": {
-        "x_SunstoneCostId", "x_SunstoneUseCaseId", "ChargePeriodStart", "ChargePeriodEnd",
-        "ProviderName", "BillingCurrency", "EffectiveCost", "source_system", "source_record_id",
+        "x_SunstoneCostId",
+        "x_SunstoneUseCaseId",
+        "ChargePeriodStart",
+        "ChargePeriodEnd",
+        "ProviderName",
+        "BillingCurrency",
+        "EffectiveCost",
+        "source_system",
+        "source_record_id",
     },
     "labor": {
-        "labor_id", "use_case_id", "activity_type", "measurement_context", "minutes_spent",
-        "occurred_at", "source_system", "source_record_id",
+        "labor_id",
+        "use_case_id",
+        "activity_type",
+        "measurement_context",
+        "minutes_spent",
+        "occurred_at",
+        "source_system",
+        "source_record_id",
     },
 }
 
@@ -166,26 +186,38 @@ def validate_database(conn: object, domain: str) -> ValidationReport:
     report = ValidationReport(domain=domain, target="database")
     queries = {
         "usage": [
-            ("negative token/latency values", """
+            (
+                "negative token/latency values",
+                """
                 SELECT count(*) FROM sunstone.fact_ai_usage
                 WHERE coalesce(input_tokens,0) < 0 OR coalesce(output_tokens,0) < 0 OR coalesce(latency_ms,0) < 0
-            """),
+            """,
+            ),
         ],
         "cost": [
-            ("invalid charge periods", """
+            (
+                "invalid charge periods",
+                """
                 SELECT count(*) FROM sunstone.fact_cost WHERE charge_period_end < charge_period_start
-            """),
+            """,
+            ),
         ],
         "labor": [
-            ("negative labor values", """
+            (
+                "negative labor values",
+                """
                 SELECT count(*) FROM sunstone.fact_labor
                 WHERE minutes_spent < 0 OR coalesce(loaded_hourly_rate,0) < 0
-            """),
-            ("task references missing from fact_task", """
+            """,
+            ),
+            (
+                "task references missing from fact_task",
+                """
                 SELECT count(*) FROM sunstone.fact_labor l
                 LEFT JOIN sunstone.fact_task t ON t.task_id = l.task_id
                 WHERE l.task_id IS NOT NULL AND t.task_id IS NULL
-            """),
+            """,
+            ),
         ],
     }
     if domain not in queries:

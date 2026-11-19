@@ -15,10 +15,17 @@ from sunstone.provider_billing import TRANSFORMATION_VERSION, ingest_focus
 def inserts(conn, table):
     return [values for _, values in mapped_inserts(conn, table)]
 
+
 def test_catalog_matches_published_release_datasets():
     assert set(columns("1.4")) == set(FOCUS_14_COLUMNS)
     assert len(FOCUS_14_COLUMNS) == 65
-    assert [len(columns(version)) for version in ("1.0", "1.1", "1.2", "1.3", "1.4")] == [43, 50, 57, 63, 65]
+    assert [len(columns(version)) for version in ("1.0", "1.1", "1.2", "1.3", "1.4")] == [
+        43,
+        50,
+        57,
+        63,
+        65,
+    ]
     assert len(columns("1.4", "billing_period")) == 6
     assert len(columns("1.4", "contract_commitment")) == 30
     assert len(columns("1.4", "invoice_detail")) == 22
@@ -31,7 +38,12 @@ def test_full_provider_file_needs_no_sunstone_extensions(version, tmp_path):
     row["x_ProviderCredits"] = '[{"Amount":"-0.001","Type":"PROMOTION"}]'
     path = write_csv(tmp_path / "provider.csv", [row])
     conn = Mock()
-    assert ingest_focus(conn, path, version=version, source_system="provider-test", snapshot_key="2026-11") == 1
+    assert (
+        ingest_focus(
+            conn, path, version=version, source_system="provider-test", snapshot_key="2026-11"
+        )
+        == 1
+    )
     [fact] = inserts(conn, "fact_cost")
     assert fact["provider_name"] == "Google Cloud"
     assert fact["billed_cost"] == Decimal(row["BilledCost"])
@@ -53,9 +65,21 @@ def test_supporting_datasets_preserve_every_field_separately_from_cost(dataset, 
     row = supplemental_row(dataset)
     path = write_csv(tmp_path / "supporting.csv", [row])
     conn = Mock()
-    assert ingest_focus(conn, path, version="1.4", source_system="test", snapshot_key="2026-11", dataset=dataset) == 1
+    assert (
+        ingest_focus(
+            conn,
+            path,
+            version="1.4",
+            source_system="test",
+            snapshot_key="2026-11",
+            dataset=dataset,
+        )
+        == 1
+    )
     assert len(inserts(conn, "focus_" + dataset)) == 1
-    assert inserts(conn, "fact_cost") == []  # Invoice/commitment totals must never be counted again as expense.
+    assert (
+        inserts(conn, "fact_cost") == []
+    )  # Invoice/commitment totals must never be counted again as expense.
     assert json.loads(inserts(conn, "focus_" + dataset)[0]["source_payload"]) == row
 
 
@@ -72,7 +96,10 @@ def test_identical_billing_rows_remain_distinct_but_reimport_is_stable(tmp_path)
     assert first["ingestion_batch_id"] != third["ingestion_batch_id"]
     deletions = [call for call in conn.execute.call_args_list if call.args[0].startswith("DELETE")]
     assert len(deletions) == 2
-    assert all("provider_snapshot_id = %s AND ingestion_batch_id <> %s" in call.args[0] for call in deletions)
+    assert all(
+        "provider_snapshot_id = %s AND ingestion_batch_id <> %s" in call.args[0]
+        for call in deletions
+    )
 
 
 def test_explicit_attribution_and_metadata_bytes_are_preserved(tmp_path):
@@ -83,8 +110,16 @@ def test_explicit_attribution_and_metadata_bytes_are_preserved(tmp_path):
     raw = b'\xef\xbb\xbf{ "FocusVersion":"1.4", "x_Provider":"test" }\r\n'
     metadata.write_bytes(raw)
     conn = Mock()
-    ingest_focus(conn, path, version="1.4", source_system="test", snapshot_key="2026-11",
-                 use_case_id="UC-EXPLICIT", workload_id="WL-EXPLICIT", metadata_path=metadata)
+    ingest_focus(
+        conn,
+        path,
+        version="1.4",
+        source_system="test",
+        snapshot_key="2026-11",
+        use_case_id="UC-EXPLICIT",
+        workload_id="WL-EXPLICIT",
+        metadata_path=metadata,
+    )
     [fact] = inserts(conn, "fact_cost")
     assert (fact["use_case_id"], fact["workload_id"]) == ("UC-EXPLICIT", "WL-EXPLICIT")
     [batch] = inserts(conn, "ingestion_batch")
@@ -93,15 +128,23 @@ def test_explicit_attribution_and_metadata_bytes_are_preserved(tmp_path):
     assert json.loads(batch["source_metadata"])["FocusVersion"] == "1.4"
 
 
-@pytest.mark.parametrize("field,value", [
-    ("BilledCost", "NaN"), ("EffectiveCost", "Infinity"), ("ListCost", "abc"),
-    ("BillingCurrency", ""), ("ServiceProviderName", " "), ("Tags", "[]"),
-    ("Tags", '{"a":NaN}'), ("ChargeCategory", "MadeUp"),
-    ("ChargePeriodStart", "2026-11-12T12:00:00"),
-    ("ChargePeriodEnd", "2026-11-12T11:00:00Z"),
-    ("ContractApplied", '{"Elements":[{"ContractId":"c"}]}'),
-    ("AllocatedMethodDetails", '{"Elements":[{"AllocatedRatio":1.1}]}'),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("BilledCost", "NaN"),
+        ("EffectiveCost", "Infinity"),
+        ("ListCost", "abc"),
+        ("BillingCurrency", ""),
+        ("ServiceProviderName", " "),
+        ("Tags", "[]"),
+        ("Tags", '{"a":NaN}'),
+        ("ChargeCategory", "MadeUp"),
+        ("ChargePeriodStart", "2026-11-12T12:00:00"),
+        ("ChargePeriodEnd", "2026-11-12T11:00:00Z"),
+        ("ContractApplied", '{"Elements":[{"ContractId":"c"}]}'),
+        ("AllocatedMethodDetails", '{"Elements":[{"AllocatedRatio":1.1}]}'),
+    ],
+)
 def test_invalid_provider_data_is_rejected_before_any_database_write(field, value, tmp_path):
     row = cost_row()
     row[field] = value
@@ -114,8 +157,16 @@ def test_invalid_provider_data_is_rejected_before_any_database_write(field, valu
 
 def test_negative_credits_null_quantities_and_non_dollar_currencies_are_valid():
     row = cost_row()
-    row.update(ChargeCategory="Credit", BilledCost="-123.000000000123456789", EffectiveCost="-120",
-               BillingCurrency="JPY", ConsumedQuantity="", PricingQuantity="", PricingUnit="", Tags="")
+    row.update(
+        ChargeCategory="Credit",
+        BilledCost="-123.000000000123456789",
+        EffectiveCost="-120",
+        BillingCurrency="JPY",
+        ConsumedQuantity="",
+        PricingQuantity="",
+        PricingUnit="",
+        Tags="",
+    )
     report = validate_focus_data(csv_bytes([row]), "1.4")
     assert report.ok, report.errors
 
@@ -150,9 +201,11 @@ def test_newer_or_unavailable_datasets_are_not_relabelled():
 def test_snapshot_failure_rolls_back_metadata_rows_and_replacement(tmp_path):
     path = write_csv(tmp_path / "rows.csv", [cost_row()])
     conn = Mock()
+
     def fail(sql, *args):
         if "INSERT INTO sunstone.fact_cost" in sql:
             raise RuntimeError("database error")
+
     conn.execute.side_effect = fail
     with pytest.raises(RuntimeError, match="database error"):
         ingest_focus(conn, path, version="1.4", source_system="test", snapshot_key="month")
@@ -166,7 +219,12 @@ def test_empty_snapshot_requires_intentional_clear(tmp_path):
     with pytest.raises(ValueError, match="Empty snapshot"):
         ingest_focus(conn, path, version="1.4", source_system="test", snapshot_key="month")
     conn.execute.assert_not_called()
-    assert ingest_focus(conn, path, version="1.4", source_system="test", snapshot_key="month", allow_empty=True) == 0
+    assert (
+        ingest_focus(
+            conn, path, version="1.4", source_system="test", snapshot_key="month", allow_empty=True
+        )
+        == 0
+    )
 
 
 def test_focus_validate_cli_reports_schema_scope_and_cost_requires_snapshot(tmp_path):
@@ -181,20 +239,35 @@ def test_focus_validate_cli_reports_schema_scope_and_cost_requires_snapshot(tmp_
     assert "--source-system and --snapshot-key" in result.output
 
 
-@pytest.mark.parametrize("metadata", [{"FocusVersion":"1.2"}, {"RecordCount":2}, {"SourceSha256":"wrong-file"}, {"SnapshotMode":"delta"}])
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"FocusVersion": "1.2"},
+        {"RecordCount": 2},
+        {"SourceSha256": "wrong-file"},
+        {"SnapshotMode": "delta"},
+    ],
+)
 def test_mismatched_or_delta_export_metadata_never_replaces_a_snapshot(metadata, tmp_path):
     path = write_csv(tmp_path / "billing.csv", [cost_row()])
     sidecar = tmp_path / "source.metadata.json"
     sidecar.write_text(json.dumps(metadata), encoding="utf-8")
     conn = Mock()
     with pytest.raises(ValueError):
-        ingest_focus(conn, path, version="1.4", source_system="test", snapshot_key="month", metadata_path=sidecar)
+        ingest_focus(
+            conn,
+            path,
+            version="1.4",
+            source_system="test",
+            snapshot_key="month",
+            metadata_path=sidecar,
+        )
     conn.execute.assert_not_called()
 
 
 def test_large_provider_extension_is_not_cut_off_by_csv_field_limit():
     row = cost_row()
-    row["x_LargeDetails"] = json.dumps({"details":"x" * 200_000})
+    row["x_LargeDetails"] = json.dumps({"details": "x" * 200_000})
     report = validate_focus_data(csv_bytes([row]), "1.4")
     assert report.ok, report.errors
 
@@ -215,4 +288,6 @@ def test_google_profile_does_not_weaken_generic_focus_or_allow_missing_costs():
     report = validate_focus_data(csv_bytes([row]), "1.2", source_profile="gcp-native-focus-1.2")
     assert report.ok and report.warnings
     del row["EffectiveCost"]
-    assert not validate_focus_data(csv_bytes([row]), "1.2", source_profile="gcp-native-focus-1.2").ok
+    assert not validate_focus_data(
+        csv_bytes([row]), "1.2", source_profile="gcp-native-focus-1.2"
+    ).ok

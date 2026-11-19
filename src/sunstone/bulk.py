@@ -1,4 +1,5 @@
 """Transactional COPY staging and set-based fact/dimension writes."""
+
 from __future__ import annotations
 
 import re
@@ -9,8 +10,14 @@ from uuid import uuid4
 
 
 def bulk_upsert(
-    conn: Any, table: str, columns: Sequence[str], records: Iterable[Mapping[str, Any]],
-    *, id_column: str, dimensions: bool = False, provider_column: str | None = None,
+    conn: Any,
+    table: str,
+    columns: Sequence[str],
+    records: Iterable[Mapping[str, Any]],
+    *,
+    id_column: str,
+    dimensions: bool = False,
+    provider_column: str | None = None,
 ) -> int:
     """Stream typed rows through one COPY, then merge the staged set.
 
@@ -37,7 +44,9 @@ def bulk_upsert(
     )
     count = 0
     with conn.cursor() as cursor:
-        with cursor.copy(f"COPY pg_temp.{stage} ({fields}, _source_row_number) FROM STDIN") as copy:
+        with cursor.copy(
+            f"COPY pg_temp.{stage} ({fields}, _source_row_number) FROM STDIN"
+        ) as copy:
             for count, record in enumerate(chain((first,), iterator), 1):
                 copy.write_row(tuple(record[name] for name in columns) + (count,))
     if dimensions:
@@ -58,7 +67,9 @@ def bulk_upsert(
                 ORDER BY workload_id, _source_row_number
                 ON CONFLICT (workload_id) DO NOTHING"""
         )
-    assignments = [f"{name} = EXCLUDED.{name}" for name in columns if name not in {id_column, "ingested_at"}]
+    assignments = [
+        f"{name} = EXCLUDED.{name}" for name in columns if name not in {id_column, "ingested_at"}
+    ]
     assignments.append("ingested_at = now()")
     updates = ",\n    ".join(assignments)
     conn.execute(

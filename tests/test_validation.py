@@ -56,7 +56,11 @@ def test_complaints_crm_sample_has_paired_case_measurements():
 
     totals = {
         context: sum(
-            (Decimal(row["minutes_spent"]) for row in rows if row["measurement_context"] == context),
+            (
+                Decimal(row["minutes_spent"])
+                for row in rows
+                if row["measurement_context"] == context
+            ),
             Decimal("0"),
         )
         for context in ("BASELINE", "AI_ASSISTED")
@@ -77,7 +81,9 @@ def test_complaints_crm_sample_ids_do_not_overwrite_existing_samples():
     assert len(ids) == len(rows)
     assert len(source_keys) == len(rows)
     assert ids.isdisjoint(row["labor_id"] for row in existing)
-    assert source_keys.isdisjoint((row["source_system"], row["source_record_id"]) for row in existing)
+    assert source_keys.isdisjoint(
+        (row["source_system"], row["source_record_id"]) for row in existing
+    )
 
 
 def test_infer_domain():

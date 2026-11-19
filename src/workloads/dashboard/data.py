@@ -3,6 +3,7 @@
 Cloud helpers are opt-in reads for dashboard buttons. Discovery and metrics never
 create Google clients or infer missing observations.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -44,7 +45,9 @@ def run_label(run: RunSnapshot) -> str:
     """Compact presentation only; navigation still uses the complete directory ID."""
     symbol = {"complete": "✓", "failed": "✗", "running": "…"}.get(run.status, "?")
     try:
-        started = datetime.fromisoformat(str(run.manifest.get("started_at")).replace("Z", "+00:00"))
+        started = datetime.fromisoformat(
+            str(run.manifest.get("started_at")).replace("Z", "+00:00")
+        )
         if started.tzinfo is None:
             raise ValueError("Timestamp has no timezone")
         label_time = started.astimezone(timezone.utc).strftime("%d %b %H:%M")
@@ -80,7 +83,9 @@ def read_artifact(directory: Path, relative_path: str, max_bytes: int = 2 * 1024
 def load_run(directory: Path) -> RunSnapshot:
     directory = Path(directory)
     try:
-        value = json.loads(read_artifact(directory, "manifest.json", MAX_MANIFEST_BYTES).decode("utf-8-sig"))
+        value = json.loads(
+            read_artifact(directory, "manifest.json", MAX_MANIFEST_BYTES).decode("utf-8-sig")
+        )
         if not isinstance(value, dict):
             raise ValueError("Run manifest must contain a JSON object")
         if "requests" in value and not isinstance(value["requests"], list):
@@ -96,18 +101,33 @@ def discover_runs(root: Path = DEFAULT_RUNS_ROOT) -> list[RunSnapshot]:
     if not root.is_dir():
         return []
     try:
-        directories = [entry for entry in root.iterdir()
-                       if entry.is_dir() and not entry.is_symlink() and (entry / "manifest.json").is_file()]
+        directories = [
+            entry
+            for entry in root.iterdir()
+            if entry.is_dir() and not entry.is_symlink() and (entry / "manifest.json").is_file()
+        ]
     except OSError:
         return []
     # Workload directory names start with a UTC timestamp. Prefer valid recorded
     # start times, and retain deterministic ordering for incomplete manifests.
     runs = [load_run(directory) for directory in directories]
-    return sorted(runs, key=lambda run: (str(run.manifest.get("started_at") or run.directory.name), run.directory.name), reverse=True)
+    return sorted(
+        runs,
+        key=lambda run: (
+            str(run.manifest.get("started_at") or run.directory.name),
+            run.directory.name,
+        ),
+        reverse=True,
+    )
 
 
 def _number(value: Any) -> int | float | None:
-    if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0:
+    if (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value >= 0
+    ):
         return value
     return None
 
@@ -137,36 +157,55 @@ def _inference_failed(event: dict[str, Any]) -> bool:
     """A not-yet-successful call is not a failure until failure is recorded."""
     if event.get("successful") is not False:
         return False
-    model_stages = [stage for stage in _records(event.get("stages")) if stage.get("name") == "gemini"]
+    model_stages = [
+        stage for stage in _records(event.get("stages")) if stage.get("name") == "gemini"
+    ]
     if model_stages:
         return model_stages[-1].get("status") == "failed"
     # Legacy runs lack spans. A recorded error or completion disambiguates their
     # initial successful=False flag from a request that is still in progress.
-    return any(event.get(field) is not None for field in (
-        "error_code", "error", "inference_completed_at", "completed_at",
-    ))
+    return any(
+        event.get(field) is not None
+        for field in (
+            "error_code",
+            "error",
+            "inference_completed_at",
+            "completed_at",
+        )
+    )
 
 
 def metrics(manifest: dict[str, Any]) -> dict[str, Any]:
     """Summarize recorded values; missing values stay unknown rather than zero."""
     requests = _records(manifest.get("requests"))
-    attempted = [item for item in requests if item.get("inference_attempted") is True or (
-        "inference_attempted" not in item and (
-            item.get("successful") is True or any(item.get(field) is not None
-                for field in ("latency_ms", "response_id", "provider_usage", "completed_at"))
+    attempted = [
+        item
+        for item in requests
+        if item.get("inference_attempted") is True
+        or (
+            "inference_attempted" not in item
+            and (
+                item.get("successful") is True
+                or any(
+                    item.get(field) is not None
+                    for field in ("latency_ms", "response_id", "provider_usage", "completed_at")
+                )
+            )
         )
-    )]
+    ]
     latencies = [_number(item.get("latency_ms")) for item in attempted]
     known_latencies = [value for value in latencies if value is not None]
     objects = _records(manifest.get("storage_objects"))
     result = {
         "run_status": manifest.get("status", "unknown"),
-        "task_count": len(requests), "inference_attempts": len(attempted),
+        "task_count": len(requests),
+        "inference_attempts": len(attempted),
         "successful_calls": sum(item.get("successful") is True for item in attempted),
         "failed_calls": sum(_inference_failed(item) for item in attempted),
         "pending_tasks": len(requests) - len(attempted),
         "avg_latency_ms": sum(known_latencies) / len(known_latencies) if known_latencies else None,
-        "latency_known": len(known_latencies), "latency_unknown": len(attempted) - len(known_latencies),
+        "latency_known": len(known_latencies),
+        "latency_unknown": len(attempted) - len(known_latencies),
         "uploaded_bytes": _sum_known([item.get("bytes") for item in objects]),
         "downloaded_bytes": _sum_known([item.get("downloaded_bytes") for item in objects]),
         "elapsed_seconds": _elapsed(manifest.get("started_at"), manifest.get("finished_at")),
@@ -174,13 +213,23 @@ def metrics(manifest: dict[str, Any]) -> dict[str, Any]:
     for field in ("input_tokens", "output_tokens"):
         values = [item.get(field) for item in attempted]
         known = sum(_number(value) is not None for value in values)
-        result.update({field: _sum_known(values), field + "_known": known, field + "_unknown": len(values) - known})
+        result.update(
+            {
+                field: _sum_known(values),
+                field + "_known": known,
+                field + "_unknown": len(values) - known,
+            }
+        )
     return result
 
 
 def _project(manifest: dict) -> str | None:
     value = manifest.get("project")
-    return value if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9-]{4,61}[a-z0-9]", value) else None
+    return (
+        value
+        if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9-]{4,61}[a-z0-9]", value)
+        else None
+    )
 
 
 def _table_parts(value: Any) -> tuple[str, str, str] | None:
@@ -206,87 +255,149 @@ def console_links(manifest: dict[str, Any], event: dict[str, Any] | None = None)
         "Vertex AI": "https://console.cloud.google.com/vertex-ai?" + urlencode(query),
     }
     if parts := _table_parts(manifest.get("bigquery_table")):
-        links["BigQuery table"] = "https://console.cloud.google.com/bigquery?" + urlencode({
-            "project": project, "p": parts[0], "d": parts[1], "t": parts[2], "page": "table",
-        })
+        links["BigQuery table"] = "https://console.cloud.google.com/bigquery?" + urlencode(
+            {
+                "project": project,
+                "p": parts[0],
+                "d": parts[1],
+                "t": parts[2],
+                "page": "table",
+            }
+        )
     for index, job in enumerate(_records(manifest.get("bigquery_jobs"))):
         if not isinstance(job, dict) or not isinstance(job.get("job_id"), str):
             continue
         location = manifest.get("bigquery_location")
-        if isinstance(location, str) and re.fullmatch(r"[A-Za-z0-9_-]+", location) and re.fullmatch(r"[A-Za-z0-9_-]+", job["job_id"]):
+        if (
+            isinstance(location, str)
+            and re.fullmatch(r"[A-Za-z0-9_-]+", location)
+            and re.fullmatch(r"[A-Za-z0-9_-]+", job["job_id"])
+        ):
             name = f"BigQuery {job.get('kind', 'job')} {index + 1}"
-            links[name] = "https://console.cloud.google.com/bigquery?" + urlencode({
-                "project": project, "j": f"bq:{location}:{job['job_id']}", "page": "queryresults",
-            })
+            links[name] = "https://console.cloud.google.com/bigquery?" + urlencode(
+                {
+                    "project": project,
+                    "j": f"bq:{location}:{job['job_id']}",
+                    "page": "queryresults",
+                }
+            )
     if event:
         value = event.get("input_object", {})
         uri = value.get("uri") if isinstance(value, dict) else None
         if isinstance(uri, str) and uri.startswith("gs://"):
             parsed = urlsplit(uri)
             if parsed.netloc and parsed.path.strip("/"):
-                links["Input object"] = ("https://console.cloud.google.com/storage/browser/_details/" +
-                    quote(parsed.netloc, safe="") + "/" + quote(parsed.path.lstrip("/"), safe="/") + "?" + urlencode(query))
+                links["Input object"] = (
+                    "https://console.cloud.google.com/storage/browser/_details/"
+                    + quote(parsed.netloc, safe="")
+                    + "/"
+                    + quote(parsed.path.lstrip("/"), safe="/")
+                    + "?"
+                    + urlencode(query)
+                )
     return links
 
 
-def fetch_gcs_object(uri: str, generation: str | int | None = None, max_bytes: int = 1024 * 1024) -> dict:
+def fetch_gcs_object(
+    uri: str, generation: str | int | None = None, max_bytes: int = 1024 * 1024
+) -> dict:
     """Explicit bounded read of an existing object; never called during refresh."""
     if not isinstance(uri, str) or not uri.startswith("gs://"):
         raise ValueError("Expected a gs://bucket/object URI")
     parsed = urlsplit(uri)
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]", parsed.netloc) or not parsed.path.lstrip("/") or parsed.query or parsed.fragment:
+    if (
+        not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]", parsed.netloc)
+        or not parsed.path.lstrip("/")
+        or parsed.query
+        or parsed.fragment
+    ):
         raise ValueError("Expected a gs://bucket/object URI without query or fragment")
-    if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or not 1 <= max_bytes <= 2 * 1024 * 1024:
+    if (
+        not isinstance(max_bytes, int)
+        or isinstance(max_bytes, bool)
+        or not 1 <= max_bytes <= 2 * 1024 * 1024
+    ):
         raise ValueError("Cloud object preview limit must be between 1 byte and 2 MiB")
     if generation is not None and not re.fullmatch(r"[0-9]+", str(generation)):
         raise ValueError("Object generation must be numeric")
     from google.cloud import storage
+
     with storage.Client() as client:
-        blob = client.bucket(parsed.netloc).blob(parsed.path.lstrip("/"), generation=int(generation) if generation is not None else None)
+        blob = client.bucket(parsed.netloc).blob(
+            parsed.path.lstrip("/"), generation=int(generation) if generation is not None else None
+        )
         # A range read caps network transfer even if an unexpected object is huge.
         content = blob.download_as_bytes(start=0, end=max_bytes, timeout=30, retry=None)
         if len(content) > max_bytes:
             raise ValueError(f"Cloud object exceeds the {max_bytes:,}-byte preview limit")
-        return {"uri": uri, "text": content.decode("utf-8-sig"), "bytes": len(content),
-                "sha256": hashlib.sha256(content).hexdigest(), "generation": str(blob.generation) if blob.generation is not None else None}
+        return {
+            "uri": uri,
+            "text": content.decode("utf-8-sig"),
+            "bytes": len(content),
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "generation": str(blob.generation) if blob.generation is not None else None,
+        }
 
 
-def fetch_bigquery_rows(manifest: dict[str, Any], maximum_bytes_billed: int = 10 * 1024 * 1024, limit: int = 100) -> dict:
+def fetch_bigquery_rows(
+    manifest: dict[str, Any], maximum_bytes_billed: int = 10 * 1024 * 1024, limit: int = 100
+) -> dict:
     """Explicit read-only query of one recorded run, with bounded scan and results."""
     parts = _table_parts(manifest.get("bigquery_table"))
     project = _project(manifest)
     run_id = manifest.get("run_id")
     location = manifest.get("bigquery_location")
     if not project or not parts or parts[0] != project:
-        raise ValueError("A valid recorded project and matching fully qualified BigQuery table are required")
+        raise ValueError(
+            "A valid recorded project and matching fully qualified BigQuery table are required"
+        )
     if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
         raise ValueError("A valid recorded run ID is required")
     if not isinstance(location, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", location):
         raise ValueError("A valid recorded BigQuery location is required")
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("BigQuery row preview limit must be between 1 and 100")
-    if not isinstance(maximum_bytes_billed, int) or isinstance(maximum_bytes_billed, bool) or not 10 * 1024 * 1024 <= maximum_bytes_billed <= 1024 * 1024 * 1024:
+    if (
+        not isinstance(maximum_bytes_billed, int)
+        or isinstance(maximum_bytes_billed, bool)
+        or not 10 * 1024 * 1024 <= maximum_bytes_billed <= 1024 * 1024 * 1024
+    ):
         raise ValueError("BigQuery scan limit must be between 10 MiB and 1 GiB")
     try:
         started = datetime.fromisoformat(str(manifest.get("started_at")).replace("Z", "+00:00"))
         if started.tzinfo is None:
             raise ValueError("Run start time must include its UTC offset")
     except (TypeError, ValueError) as exc:
-        raise ValueError("A valid recorded run start time is required for partition pruning") from exc
+        raise ValueError(
+            "A valid recorded run start time is required for partition pruning"
+        ) from exc
     from google.cloud import bigquery
+
     with bigquery.Client(project=project) as client:
         job = client.query(
             f"SELECT * FROM `{'.'.join(parts)}` WHERE run_id = @run_id AND occurred_at >= @run_start "
             "ORDER BY occurred_at, usage_id LIMIT @row_limit",
-            location=location, timeout=30, job_retry=None,
+            location=location,
+            timeout=30,
+            job_retry=None,
             job_config=bigquery.QueryJobConfig(
-                query_parameters=[bigquery.ScalarQueryParameter("run_id", "STRING", run_id),
-                                  bigquery.ScalarQueryParameter("run_start", "TIMESTAMP", started),
-                                  bigquery.ScalarQueryParameter("row_limit", "INT64", limit)],
-                maximum_bytes_billed=maximum_bytes_billed, use_query_cache=True,
+                query_parameters=[
+                    bigquery.ScalarQueryParameter("run_id", "STRING", run_id),
+                    bigquery.ScalarQueryParameter("run_start", "TIMESTAMP", started),
+                    bigquery.ScalarQueryParameter("row_limit", "INT64", limit),
+                ],
+                maximum_bytes_billed=maximum_bytes_billed,
+                use_query_cache=True,
             ),
         )
-        rows = [dict(row.items()) for row in job.result(timeout=30, max_results=limit, job_retry=None)]
-        return {"rows": rows, "job_id": job.job_id, "location": location,
-                "total_bytes_processed": job.total_bytes_processed, "total_bytes_billed": job.total_bytes_billed,
-                "cache_hit": job.cache_hit}
+        rows = [
+            dict(row.items()) for row in job.result(timeout=30, max_results=limit, job_retry=None)
+        ]
+        return {
+            "rows": rows,
+            "job_id": job.job_id,
+            "location": location,
+            "total_bytes_processed": job.total_bytes_processed,
+            "total_bytes_billed": job.total_bytes_billed,
+            "cache_hit": job.cache_hit,
+        }

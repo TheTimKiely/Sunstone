@@ -1,4 +1,5 @@
 """Where log messages go: INFO to the console, DEBUG to the log file, never third-party detail."""
+
 from __future__ import annotations
 
 import logging
@@ -18,7 +19,9 @@ def read_log_file(log_file: Path) -> str:
     return log_file.read_text(encoding="utf-8")
 
 
-def test_console_shows_info_and_log_file_keeps_debug(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_console_shows_info_and_log_file_keeps_debug(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     log_file = configure_logging(tmp_path)
     example_logger = logging.getLogger(EXAMPLE_LOGGER_NAME)
 

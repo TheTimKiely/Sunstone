@@ -17,6 +17,7 @@ from; following those links backwards is called data lineage.
 All provenance code lives in this module. Other code calls it rather than
 writing provenance records itself.
 """
+
 from __future__ import annotations
 
 import json
@@ -48,7 +49,9 @@ class ProvenanceEvent:
     event_type: str  # one of EVENT_TYPES
     provider: str  # one of PROVIDERS
     source: str  # where the data came from: API operation, s3:// URI, BigQuery table, or file path
-    request_parameters: dict[str, Any]  # parameters used, such as the billing period; never secrets
+    request_parameters: dict[
+        str, Any
+    ]  # parameters used, such as the billing period; never secrets
     destination: str | None  # where the data went: file path or PostgreSQL table
     row_count: int | None  # rows produced, where applicable
     size_bytes: int | None  # file size, where applicable
@@ -76,7 +79,9 @@ class ProvenanceRun:
     def start(cls, events_path: Path) -> ProvenanceRun:
         # A readable run ID that sorts by start time, such as 20261117T180529Z-1a2b3c4d.
         run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
-        logger.info("Started provenance run %s; its events will be appended to %s.", run_id, events_path)
+        logger.info(
+            "Started provenance run %s; its events will be appended to %s.", run_id, events_path
+        )
         return cls(run_id=run_id, events_path=events_path)
 
     def record_event(
@@ -115,7 +120,9 @@ class ProvenanceRun:
         event = ProvenanceEvent(
             event_id=str(uuid.uuid4()),
             run_id=self.run_id,
-            event_time_utc=datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            event_time_utc=datetime.now(timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z"),
             event_type=event_type,
             provider=provider,
             source=source,
@@ -137,7 +144,12 @@ class ProvenanceRun:
             events_file.write(json.dumps(asdict(event), ensure_ascii=False) + "\n")
         logger.debug(
             "Recorded provenance event %s: %s %s from %s to %s (%s).",
-            event.event_id, provider, event_type, source, destination, status,
+            event.event_id,
+            provider,
+            event_type,
+            source,
+            destination,
+            status,
         )
         return event
 

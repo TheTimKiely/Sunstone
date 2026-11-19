@@ -7,6 +7,7 @@ of the official FOCUS Validator and the data generator.
 It also holds the rules for writing FOCUS values as CSV text, which both
 provider downloads use and parse_value() reads back.
 """
+
 from __future__ import annotations
 
 import csv
@@ -45,7 +46,9 @@ JSON_SCHEMAS = {
 
 @cache
 def catalog() -> dict[str, Any]:
-    return json.loads(files("sunstone").joinpath("schemas/focus_catalog.json").read_text(encoding="utf-8"))
+    return json.loads(
+        files("sunstone").joinpath("schemas/focus_catalog.json").read_text(encoding="utf-8")
+    )
 
 
 def columns(version: str, dataset: str = "cost_and_usage") -> dict[str, Any]:
@@ -111,8 +114,12 @@ def read_focus_csv(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
 
 
 def validate_focus_data(
-    data: bytes, version: str, dataset: str = "cost_and_usage", target: str = "<memory>",
-    *, source_profile: str | None = None,
+    data: bytes,
+    version: str,
+    dataset: str = "cost_and_usage",
+    target: str = "<memory>",
+    *,
+    source_profile: str | None = None,
 ) -> ValidationReport:
     definitions = columns(version, dataset)
     allowed_missing = set()
@@ -128,17 +135,32 @@ def validate_focus_data(
         return report
     if not headers or len(set(headers)) != len(headers):
         report.errors.append("CSV must have a header with unique column names")
-    missing = {name for name, col in definitions.items() if col["feature_level"] == "Mandatory"} - set(headers)
+    missing = {
+        name for name, col in definitions.items() if col["feature_level"] == "Mandatory"
+    } - set(headers)
     gaps = missing & allowed_missing
     if gaps:
-        report.warnings.append("Native Google FOCUS conformance gaps; preserved as unknown: " + ", ".join(sorted(gaps)))
+        report.warnings.append(
+            "Native Google FOCUS conformance gaps; preserved as unknown: "
+            + ", ".join(sorted(gaps))
+        )
     missing -= allowed_missing
     if missing:
         report.errors.append("Missing mandatory FOCUS columns: " + ", ".join(sorted(missing)))
-    unknown = [name for name in headers if name not in definitions and not re.fullmatch(r"x_[A-Za-z0-9_]+", name)]
+    unknown = [
+        name
+        for name in headers
+        if name not in definitions and not re.fullmatch(r"x_[A-Za-z0-9_]+", name)
+    ]
     if unknown:
-        report.errors.append("Unknown FOCUS columns (custom columns require x_): " + ", ".join(unknown))
-    absent_recommended = [name for name, col in definitions.items() if col["feature_level"] == "Recommended" and name not in headers]
+        report.errors.append(
+            "Unknown FOCUS columns (custom columns require x_): " + ", ".join(unknown)
+        )
+    absent_recommended = [
+        name
+        for name, col in definitions.items()
+        if col["feature_level"] == "Recommended" and name not in headers
+    ]
     if absent_recommended:
         report.warnings.append("Recommended columns absent: " + ", ".join(absent_recommended))
     provider_value_gaps = set()
@@ -158,7 +180,10 @@ def validate_focus_data(
                 parsed[name] = value
                 if value is None:
                     if not col["nullable"]:
-                        if source_profile == GCP_NATIVE_PROFILE and name in {"BillingAccountType", "PublisherName"}:
+                        if source_profile == GCP_NATIVE_PROFILE and name in {
+                            "BillingAccountType",
+                            "PublisherName",
+                        }:
                             provider_value_gaps.add(f"{name} is blank")
                         else:
                             raise ValueError("null is not allowed")
@@ -166,28 +191,42 @@ def validate_focus_data(
                 if col["type"] == "String" and (not value.strip() or value != value.strip()):
                     raise ValueError("expected a nonblank string without surrounding whitespace")
                 if "allowed_values" in col and value not in col["allowed_values"]:
-                    if (source_profile == GCP_NATIVE_PROFILE and name == "PricingCategory"
-                            and value in {"standard", "committed"}):
+                    if (
+                        source_profile == GCP_NATIVE_PROFILE
+                        and name == "PricingCategory"
+                        and value in {"standard", "committed"}
+                    ):
                         provider_value_gaps.add("PricingCategory uses lowercase provider values")
                     else:
                         raise ValueError(f"expected one of {', '.join(col['allowed_values'])}")
                 schema = schemas.get(JSON_SCHEMAS.get(name, ""))
                 if schema:
-                    error = next(iter(Draft202012Validator(schema).iter_errors(json_object(value))), None)
+                    error = next(
+                        iter(Draft202012Validator(schema).iter_errors(json_object(value))), None
+                    )
                     if error:
                         raise ValueError(error.message)
             except (ValueError, InvalidOperation) as exc:
                 report.errors.append(f"row {index}: invalid {name}: {exc}")
-        for prefix in ("ChargePeriod", "BillingPeriod", "ContractPeriod", "ContractCommitmentPeriod"):
+        for prefix in (
+            "ChargePeriod",
+            "BillingPeriod",
+            "ContractPeriod",
+            "ContractCommitmentPeriod",
+        ):
             start, end = parsed.get(prefix + "Start"), parsed.get(prefix + "End")
             if isinstance(start, datetime) and isinstance(end, datetime) and end < start:
                 report.errors.append(f"row {index}: {prefix}End must not precede {prefix}Start")
     if provider_value_gaps:
-        report.warnings.append("Native Google FOCUS value conformance gaps; source values preserved: " + "; ".join(sorted(provider_value_gaps)))
+        report.warnings.append(
+            "Native Google FOCUS value conformance gaps; source values preserved: "
+            + "; ".join(sorted(provider_value_gaps))
+        )
     return report
 
 
 # --- Writing FOCUS values as CSV text -----------------------------------------
+
 
 def focus_csv_bytes(column_names: list[str], rows: Iterable[Any]) -> bytes:
     """Rows as UTF-8 CSV with a header line.

@@ -1,4 +1,5 @@
 """Recording provenance events to the append-only events file."""
+
 from __future__ import annotations
 
 import json
@@ -14,9 +15,23 @@ EXAMPLE_DESTINATION = "data/raw/aws/2026-10/aws-focus_2026-10_20261117T180529Z_p
 
 # The fields CLAUDE.md requires, in the order it lists them.
 CLAUDE_MD_FIELDS = [
-    "event_id", "run_id", "event_time_utc", "event_type", "provider", "source",
-    "request_parameters", "destination", "row_count", "size_bytes", "sha256",
-    "focus_version", "billing_period", "duration_seconds", "status", "error_message", "inputs",
+    "event_id",
+    "run_id",
+    "event_time_utc",
+    "event_type",
+    "provider",
+    "source",
+    "request_parameters",
+    "destination",
+    "row_count",
+    "size_bytes",
+    "sha256",
+    "focus_version",
+    "billing_period",
+    "duration_seconds",
+    "status",
+    "error_message",
+    "inputs",
 ]
 
 
@@ -124,19 +139,32 @@ def test_a_failure_records_its_error_message(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("changed_field", "expected_message"),
     [
-        pytest.param({"event_type": "download"}, "event_type must be one of", id="unknown event type"),
+        pytest.param(
+            {"event_type": "download"}, "event_type must be one of", id="unknown event type"
+        ),
         pytest.param({"provider": "azure"}, "provider must be one of", id="unknown provider"),
         pytest.param({"status": "ok"}, "status must be one of", id="unknown status"),
-        pytest.param({"billing_period": "2026-13"}, "billing_period must be a month", id="bad billing period"),
+        pytest.param(
+            {"billing_period": "2026-13"},
+            "billing_period must be a month",
+            id="bad billing period",
+        ),
         pytest.param({"status": "failure"}, "needs an error_message", id="failure without error"),
-        pytest.param({"error_message": "oops"}, "must not have an error_message", id="success with error"),
+        pytest.param(
+            {"error_message": "oops"}, "must not have an error_message", id="success with error"
+        ),
     ],
 )
 def test_invalid_events_are_rejected_and_not_written(
     tmp_path: Path, changed_field: dict[str, str], expected_message: str
 ) -> None:
     run = ProvenanceRun.start(tmp_path / "events.jsonl")
-    fields = {"event_type": "file_download", "provider": "aws", "source": EXAMPLE_SOURCE, "status": "success"}
+    fields = {
+        "event_type": "file_download",
+        "provider": "aws",
+        "source": EXAMPLE_SOURCE,
+        "status": "success",
+    }
 
     with pytest.raises(ValueError, match=expected_message):
         run.record_event(**(fields | changed_field))

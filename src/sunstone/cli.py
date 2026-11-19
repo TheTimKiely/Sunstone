@@ -38,8 +38,12 @@ metrics_app = typer.Typer(no_args_is_help=True, help="Compute/report starter met
 focus_app = typer.Typer(no_args_is_help=True, help="Orchestrate external FOCUS tooling.")
 sample_app = typer.Typer(no_args_is_help=True, help="Load Sunstone sample data.")
 billing_app = typer.Typer(no_args_is_help=True, help="Provider billing exports and ingestion.")
-usage_app = typer.Typer(no_args_is_help=True, help="Provider cost-and-usage, with optional operational telemetry.")
-pricing_app = typer.Typer(no_args_is_help=True, help="Dated public price catalogs, separate from reported charges.")
+usage_app = typer.Typer(
+    no_args_is_help=True, help="Provider cost-and-usage, with optional operational telemetry."
+)
+pricing_app = typer.Typer(
+    no_args_is_help=True, help="Dated public price catalogs, separate from reported charges."
+)
 
 app.add_typer(db_app, name="db")
 app.add_typer(ingest_app, name="ingest")
@@ -59,29 +63,53 @@ def configure_logging_for_command() -> None:
 
 @pricing_app.command("sync-gcp")
 def pricing_sync_gcp(
-    period: str = typer.Option(..., "--period", help="Usage month YYYY-MM; retrieves historical rates, not current prices retroactively."),
+    period: str = typer.Option(
+        ...,
+        "--period",
+        help="Usage month YYYY-MM; retrieves historical rates, not current prices retroactively.",
+    ),
     currency: str = typer.Option("USD", "--currency"),
-    source: Optional[Path] = typer.Option(None, "--source", exists=True, dir_okay=False, help="Provider FOCUS CSV identifying the required services/SKUs."),
+    source: Optional[Path] = typer.Option(
+        None,
+        "--source",
+        exists=True,
+        dir_okay=False,
+        help="Provider FOCUS CSV identifying the required services/SKUs.",
+    ),
     max_pages: int = typer.Option(50, "--max-pages", min=1),
 ) -> None:
     """Retrieve observed SKU and configured model prices; retain evidence locally and in PostgreSQL."""
     import json
     from sunstone.pricing import requested_skus, retrieve, save_catalog, store_catalog
+
     try:
         config = json.loads((REPO_ROOT / "src/sunstone/config/gcp_config.json").read_text())
         project = config["gcp_project"]
-        catalog = retrieve(project, period, requested_skus(project, period, source), currency=currency, max_pages=max_pages)
+        catalog = retrieve(
+            project,
+            period,
+            requested_skus(project, period, source),
+            currency=currency,
+            max_pages=max_pages,
+        )
         path = save_catalog(catalog)
         initialize_database()
         with connection() as conn:
             count = store_catalog(conn, path)
-        typer.echo(f"Stored {count} dated price versions; status={catalog['status']}; missing SKU/windows={len(catalog['missing'])}")
+        typer.echo(
+            f"Stored {count} dated price versions; status={catalog['status']}; missing SKU/windows={len(catalog['missing'])}"
+        )
         typer.echo(f"Price evidence: {path}")
-        typer.echo("Basis: public list prices before credits/discounts. No estimates or charges were written to fact_cost.")
+        typer.echo(
+            "Basis: public list prices before credits/discounts. No estimates or charges were written to fact_cost."
+        )
         for error in catalog["errors"]:
             typer.echo(f"ERROR: {error}")
         if catalog["missing"]:
-            typer.echo("SKUs absent from the public catalog: " + ", ".join(sorted({item['sku'] for item in catalog['missing']})))
+            typer.echo(
+                "SKUs absent from the public catalog: "
+                + ", ".join(sorted({item["sku"] for item in catalog["missing"]}))
+            )
         if catalog["status"] != "COMPLETE":
             raise typer.Exit(code=2)
     except typer.Exit:
@@ -112,7 +140,9 @@ def db_init() -> None:
 def _ingest(path: Path, domain: str) -> None:
     try:
         with connection() as conn:
-            count = {"usage": ingest_usage, "cost": ingest_cost, "labor": ingest_labor}[domain](conn, path)
+            count = {"usage": ingest_usage, "cost": ingest_cost, "labor": ingest_labor}[domain](
+                conn, path
+            )
         typer.echo(f"Ingested {count} {domain} row(s) from {path}")
     except Exception as exc:  # pragma: no cover - requires external DB
         _fail(exc)
@@ -126,35 +156,64 @@ def ingest_usage_command(path: Path = typer.Argument(..., exists=True, dir_okay=
 @ingest_app.command("cost")
 def ingest_cost_command(
     path: Path = typer.Argument(..., exists=True, dir_okay=False),
-    focus_version: Optional[str] = typer.Option(None, "--focus-version", help="Provider FOCUS version, 1.0–1.4. Omit only for legacy Sunstone CSVs."),
+    focus_version: Optional[str] = typer.Option(
+        None,
+        "--focus-version",
+        help="Provider FOCUS version, 1.0–1.4. Omit only for legacy Sunstone CSVs.",
+    ),
     source_system: Optional[str] = typer.Option(None, "--source-system"),
-    snapshot_key: Optional[str] = typer.Option(None, "--snapshot-key", help="Stable name of a complete, nonoverlapping billing scope."),
+    snapshot_key: Optional[str] = typer.Option(
+        None, "--snapshot-key", help="Stable name of a complete, nonoverlapping billing scope."
+    ),
     use_case: Optional[str] = typer.Option(None, "--use-case"),
     workload: Optional[str] = typer.Option(None, "--workload"),
     metadata: Optional[Path] = typer.Option(None, "--metadata", exists=True, dir_okay=False),
     allow_empty: bool = typer.Option(False, "--allow-empty"),
 ) -> None:
     if focus_version:
-        _ingest_focus(path, focus_version, source_system, snapshot_key, "cost_and_usage", use_case, workload, metadata, allow_empty)
+        _ingest_focus(
+            path,
+            focus_version,
+            source_system,
+            snapshot_key,
+            "cost_and_usage",
+            use_case,
+            workload,
+            metadata,
+            allow_empty,
+        )
     elif any((source_system, snapshot_key, use_case, workload, metadata, allow_empty)):
         _fail(ValueError("Provider import options require --focus-version"))
     else:
         _ingest(path, "cost")
 
 
-def _ingest_focus(path, version, source_system, snapshot_key, dataset, use_case, workload, metadata, allow_empty):
+def _ingest_focus(
+    path, version, source_system, snapshot_key, dataset, use_case, workload, metadata, allow_empty
+):
     try:
         if not source_system or not snapshot_key:
             raise ValueError("Provider snapshots require --source-system and --snapshot-key")
         with connection() as conn:
             count = ingest_focus(
-                conn, path, version=version, source_system=source_system, snapshot_key=snapshot_key,
-                dataset=dataset.replace("-", "_"), use_case_id=use_case, workload_id=workload,
-                metadata_path=metadata, allow_empty=allow_empty,
+                conn,
+                path,
+                version=version,
+                source_system=source_system,
+                snapshot_key=snapshot_key,
+                dataset=dataset.replace("-", "_"),
+                use_case_id=use_case,
+                workload_id=workload,
+                metadata_path=metadata,
+                allow_empty=allow_empty,
             )
-        typer.echo(f"Ingested {count} FOCUS {version} {dataset} row(s); replaced snapshot {snapshot_key!r}")
+        typer.echo(
+            f"Ingested {count} FOCUS {version} {dataset} row(s); replaced snapshot {snapshot_key!r}"
+        )
         if dataset.replace("-", "_") == "cost_and_usage" and not use_case:
-            typer.echo("Charges without explicit Sunstone attribution are held under UC-UNALLOCATED.")
+            typer.echo(
+                "Charges without explicit Sunstone attribution are held under UC-UNALLOCATED."
+            )
     except Exception as exc:
         _fail(exc)
 
@@ -165,14 +224,28 @@ def ingest_focus_command(
     focus_version: str = typer.Option(..., "--focus-version"),
     source_system: str = typer.Option(..., "--source-system"),
     snapshot_key: str = typer.Option(..., "--snapshot-key"),
-    dataset: str = typer.Option("cost-and-usage", "--dataset", help="cost-and-usage, billing-period, contract-commitment, invoice-detail"),
+    dataset: str = typer.Option(
+        "cost-and-usage",
+        "--dataset",
+        help="cost-and-usage, billing-period, contract-commitment, invoice-detail",
+    ),
     use_case: Optional[str] = typer.Option(None, "--use-case"),
     workload: Optional[str] = typer.Option(None, "--workload"),
     metadata: Optional[Path] = typer.Option(None, "--metadata", exists=True, dir_okay=False),
     allow_empty: bool = typer.Option(False, "--allow-empty"),
 ) -> None:
     """Import a complete provider FOCUS dataset without Sunstone-specific columns."""
-    _ingest_focus(path, focus_version, source_system, snapshot_key, dataset, use_case, workload, metadata, allow_empty)
+    _ingest_focus(
+        path,
+        focus_version,
+        source_system,
+        snapshot_key,
+        dataset,
+        use_case,
+        workload,
+        metadata,
+        allow_empty,
+    )
 
 
 @focus_app.command("validate")
@@ -183,13 +256,19 @@ def focus_validate(
 ) -> None:
     """Check the full versioned ingestion schema; use the official Validator for conformance."""
     try:
-        report = validate_focus_data(path.read_bytes(), focus_version, dataset.replace("-", "_"), str(path))
+        report = validate_focus_data(
+            path.read_bytes(), focus_version, dataset.replace("-", "_"), str(path)
+        )
         for warning in report.warnings:
             typer.echo(f"WARNING: {warning}")
         for error in report.errors:
             typer.echo(f"ERROR: {error}")
-        typer.echo(f"Checked {report.rows_checked} row(s); ingestion schema={'OK' if report.ok else 'FAILED'}")
-        typer.echo("Provider accounting and capability-dependent conformance require the official FOCUS Validator.")
+        typer.echo(
+            f"Checked {report.rows_checked} row(s); ingestion schema={'OK' if report.ok else 'FAILED'}"
+        )
+        typer.echo(
+            "Provider accounting and capability-dependent conformance require the official FOCUS Validator."
+        )
         if not report.ok:
             raise typer.Exit(code=2)
     except typer.Exit:
@@ -218,27 +297,47 @@ def _powershell_quote(value: object) -> str:
 @billing_app.command("download-gcp-focus")
 def download_gcp_focus_command(
     billing_period: str = typer.Option(
-        ..., "--billing-period", callback=_check_billing_period, metavar="YYYY-MM", help="Invoice billing month."
+        ...,
+        "--billing-period",
+        callback=_check_billing_period,
+        metavar="YYYY-MM",
+        help="Invoice billing month.",
     ),
     table: Optional[str] = typer.Option(
-        None, "--table", help="Full project.dataset.gcp_billing_export_focus_ACCOUNT table ID. Default: table in config.toml."
+        None,
+        "--table",
+        help="Full project.dataset.gcp_billing_export_focus_ACCOUNT table ID. Default: table in config.toml.",
     ),
     project: Optional[str] = typer.Option(
-        None, "--query-project", help="Project billed for the query. Default: query_project in config.toml."
+        None,
+        "--query-project",
+        help="Project billed for the query. Default: query_project in config.toml.",
     ),
     maximum_bytes_billed: Optional[int] = typer.Option(
-        None, "--maximum-bytes-billed", min=1,
+        None,
+        "--maximum-bytes-billed",
+        min=1,
         help="Refuse a query that would bill more bytes than this. Default: maximum_bytes_billed in config.toml.",
     ),
-    sub_account: Optional[str] = typer.Option(None, "--sub-account", help="Optional exact FOCUS SubAccountId filter."),
-    location: str = typer.Option("US", "--location", help="BigQuery location of the billing export dataset."),
+    sub_account: Optional[str] = typer.Option(
+        None, "--sub-account", help="Optional exact FOCUS SubAccountId filter."
+    ),
+    location: str = typer.Option(
+        "US", "--location", help="BigQuery location of the billing export dataset."
+    ),
     output: Optional[Path] = typer.Option(
-        None, "--output",
+        None,
+        "--output",
         help="New landing CSV; existing files are never overwritten. "
         "Default: data/raw/gcp/<billing period>/gcp-focus_<billing period>_<download time>.csv",
     ),
     # The backslash stops the help formatter from reading [gcp] as a style tag and hiding it.
-    config: Path = typer.Option(PROVIDER_CONFIG_PATH, "--config", dir_okay=False, help="Settings file with the \\[gcp] section."),
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        dir_okay=False,
+        help="Settings file with the \\[gcp] section.",
+    ),
 ) -> None:
     """Download one billing month of Google Cloud's FOCUS billing export from BigQuery.
 
@@ -248,7 +347,11 @@ def download_gcp_focus_command(
     come from the gcp settings in config.toml. Exit codes: 0 success, 1 error.
     """
     try:
-        from sunstone.billing.gcp_focus import download_gcp_focus_export, ingest_source_system, landing_path
+        from sunstone.billing.gcp_focus import (
+            download_gcp_focus_export,
+            ingest_source_system,
+            landing_path,
+        )
 
         if table is None or project is None or maximum_bytes_billed is None:
             gcp_settings = load_gcp_billing_export_settings(config)
@@ -256,11 +359,19 @@ def download_gcp_focus_command(
             project = project or gcp_settings.query_project
             maximum_bytes_billed = maximum_bytes_billed or gcp_settings.maximum_bytes_billed
         settings = Settings.from_env()
-        output = output or landing_path(settings.raw_data_dir, billing_period, datetime.now(timezone.utc))
+        output = output or landing_path(
+            settings.raw_data_dir, billing_period, datetime.now(timezone.utc)
+        )
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
         csv_path, metadata_path = download_gcp_focus_export(
-            table, billing_period, output, provenance_run=provenance_run, sub_account=sub_account,
-            query_project=project, location=location, maximum_bytes_billed=maximum_bytes_billed,
+            table,
+            billing_period,
+            output,
+            provenance_run=provenance_run,
+            sub_account=sub_account,
+            query_project=project,
+            location=location,
+            maximum_bytes_billed=maximum_bytes_billed,
         )
     except Exception:
         logger.exception("Downloading the Google Cloud FOCUS export failed.")
@@ -280,13 +391,25 @@ def download_gcp_focus_command(
 @billing_app.command("download-aws-focus")
 def download_aws_focus_command(
     billing_periods: Optional[list[str]] = typer.Option(
-        None, "--billing-period", callback=_check_billing_periods, metavar="YYYY-MM",
+        None,
+        "--billing-period",
+        callback=_check_billing_periods,
+        metavar="YYYY-MM",
         help="Only this billing month; repeat for several. Default: every billing period in the export.",
     ),
-    force: bool = typer.Option(False, "--force", help="Download billing periods again even if their S3 files have not changed."),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Download billing periods again even if their S3 files have not changed.",
+    ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Only list what would be downloaded."),
     # The backslash stops the help formatter from reading [aws] as a style tag and hiding it.
-    config: Path = typer.Option(PROVIDER_CONFIG_PATH, "--config", dir_okay=False, help="Settings file with the \\[aws] section."),
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        dir_okay=False,
+        help="Settings file with the \\[aws] section.",
+    ),
 ) -> None:
     """Download the AWS Data Exports FOCUS export from S3 and prepare it for loading.
 
@@ -296,7 +419,9 @@ def download_aws_focus_command(
     found yet (Click also uses 2 for a mistyped command line).
     """
     try:
-        from sunstone.billing import aws_focus  # imported here because it needs the optional 'aws' extra
+        from sunstone.billing import (
+            aws_focus,
+        )  # imported here because it needs the optional 'aws' extra
     except ImportError:
         logger.exception('AWS support is not installed. Run: pip install -e ".[aws]"')
         raise typer.Exit(code=1)
@@ -305,9 +430,14 @@ def download_aws_focus_command(
         settings = Settings.from_env()
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
         result = aws_focus.download_aws_focus_export(
-            aws_focus.s3_client_for_profile(export_settings.profile), export_settings, provenance_run,
-            settings.raw_data_dir, settings.prepared_data_dir,
-            billing_periods=set(billing_periods) if billing_periods else None, force=force, dry_run=dry_run,
+            aws_focus.s3_client_for_profile(export_settings.profile),
+            export_settings,
+            provenance_run,
+            settings.raw_data_dir,
+            settings.prepared_data_dir,
+            billing_periods=set(billing_periods) if billing_periods else None,
+            force=force,
+            dry_run=dry_run,
         )
     except Exception:
         logger.exception("Downloading the AWS FOCUS export failed.")
@@ -319,7 +449,9 @@ def download_aws_focus_command(
         for billing_period in result.changed_billing_periods:
             typer.echo(f"Would download: billing period {billing_period}")
     for prepared in result.prepared_files:
-        typer.echo(f"Prepared billing period {prepared.billing_period}: {prepared.csv_path} ({prepared.row_count:,} rows)")
+        typer.echo(
+            f"Prepared billing period {prepared.billing_period}: {prepared.csv_path} ({prepared.row_count:,} rows)"
+        )
         typer.echo("Load it with (PowerShell):")
         typer.echo(
             f"sunstone ingest cost {_powershell_quote(prepared.csv_path)}"
@@ -336,6 +468,7 @@ def download_aws_focus_command(
 def _run_gcp_sync_command(domain: str, **kwargs) -> None:
     try:
         from sunstone.billing.gcp_audit import sync_billing_gcp, sync_usage_gcp
+
         reader = sync_billing_gcp if domain == "billing" else sync_usage_gcp
         report = reader(**kwargs, emit=typer.echo)
         for message in report["diagnoses"]:
@@ -343,15 +476,21 @@ def _run_gcp_sync_command(domain: str, **kwargs) -> None:
         for error in report["errors"]:
             typer.secho(f"ERROR: {error}", fg=typer.colors.RED, err=True)
         if report["focus"].get("csv"):
-            label = "Provider billing CSV" if domain == "billing" else "Provider cost-and-usage CSV"
+            label = (
+                "Provider billing CSV" if domain == "billing" else "Provider cost-and-usage CSV"
+            )
             typer.echo(f"{label}: {report['focus']['csv']}")
         if report.get("application_usage", {}).get("csv"):
             typer.echo(f"Application telemetry CSV: {report['application_usage']['csv']}")
         if report.get("cloud_monitoring"):
-            typer.echo(f"Cloud Monitoring telemetry: {report['cloud_monitoring']['status']}; {report['cloud_monitoring']['path']}")
+            typer.echo(
+                f"Cloud Monitoring telemetry: {report['cloud_monitoring']['status']}; {report['cloud_monitoring']['path']}"
+            )
         typer.echo(f"Database: provider cost rows ingested={report['database']['cost_ingested']}")
         if kwargs.get("telemetry"):
-            typer.echo(f"Database: application telemetry rows ingested={report['database']['usage_ingested']}")
+            typer.echo(
+                f"Database: application telemetry rows ingested={report['database']['usage_ingested']}"
+            )
         if report["status"] in {"ERROR", "PARTIAL"}:
             raise typer.Exit(code=3)
     except typer.Exit:
@@ -362,36 +501,94 @@ def _run_gcp_sync_command(domain: str, **kwargs) -> None:
 
 @billing_app.command("sync-gcp")
 def sync_gcp_billing_command(
-    config: Path = typer.Option(Path(__file__).resolve().parent / "config/gcp_config.json", "--config", exists=True, dir_okay=False),
-    billing_period: Optional[str] = typer.Option(None, "--billing-period", help="UTC invoice month YYYY-MM; defaults to the current month."),
+    config: Path = typer.Option(
+        Path(__file__).resolve().parent / "config/gcp_config.json",
+        "--config",
+        exists=True,
+        dir_okay=False,
+    ),
+    billing_period: Optional[str] = typer.Option(
+        None, "--billing-period", help="UTC invoice month YYYY-MM; defaults to the current month."
+    ),
     output_dir: Path = typer.Option(REPO_ROOT / "data/local/billing-audits", "--output-dir"),
     billing_project: Optional[str] = typer.Option(None, "--billing-project"),
     focus_table: Optional[str] = typer.Option(None, "--focus-table"),
-    maximum_bytes_billed: int = typer.Option(1_000_000_000, "--maximum-bytes-billed", min=10485760),
-    ingest: bool = typer.Option(False, "--ingest", help="Apply migrations and ingest provider billing records only."),
+    maximum_bytes_billed: int = typer.Option(
+        1_000_000_000, "--maximum-bytes-billed", min=10485760
+    ),
+    ingest: bool = typer.Option(
+        False, "--ingest", help="Apply migrations and ingest provider billing records only."
+    ),
 ) -> None:
     """Audit and download provider billing records. Does not collect telemetry."""
-    _run_gcp_sync_command("billing", config_path=config, period=billing_period, output_root=output_dir,
-        billing_project=billing_project, focus_table=focus_table, maximum_bytes_billed=maximum_bytes_billed, ingest=ingest)
+    _run_gcp_sync_command(
+        "billing",
+        config_path=config,
+        period=billing_period,
+        output_root=output_dir,
+        billing_project=billing_project,
+        focus_table=focus_table,
+        maximum_bytes_billed=maximum_bytes_billed,
+        ingest=ingest,
+    )
 
 
 @usage_app.command("sync-gcp")
 def sync_gcp_usage_command(
-    config: Path = typer.Option(Path(__file__).resolve().parent / "config/gcp_config.json", "--config", exists=True, dir_okay=False),
-    period: Optional[str] = typer.Option(None, "--period", help="Provider export month YYYY-MM; telemetry, if requested, uses the same UTC month."),
-    telemetry: bool = typer.Option(False, "--telemetry", help="Also collect application evidence and Cloud Monitoring metrics."),
-    usage_root: Path = typer.Option(REPO_ROOT / "data/local/gcp-workloads", "--usage-root", help="Local application evidence, read only with --telemetry."),
+    config: Path = typer.Option(
+        Path(__file__).resolve().parent / "config/gcp_config.json",
+        "--config",
+        exists=True,
+        dir_okay=False,
+    ),
+    period: Optional[str] = typer.Option(
+        None,
+        "--period",
+        help="Provider export month YYYY-MM; telemetry, if requested, uses the same UTC month.",
+    ),
+    telemetry: bool = typer.Option(
+        False,
+        "--telemetry",
+        help="Also collect application evidence and Cloud Monitoring metrics.",
+    ),
+    usage_root: Path = typer.Option(
+        REPO_ROOT / "data/local/gcp-workloads",
+        "--usage-root",
+        help="Local application evidence, read only with --telemetry.",
+    ),
     output_dir: Path = typer.Option(REPO_ROOT / "data/local/usage-audits", "--output-dir"),
-    billing_project: Optional[str] = typer.Option(None, "--billing-project", help="Project hosting provider cost-and-usage exports."),
+    billing_project: Optional[str] = typer.Option(
+        None, "--billing-project", help="Project hosting provider cost-and-usage exports."
+    ),
     focus_table: Optional[str] = typer.Option(None, "--focus-table"),
-    maximum_bytes_billed: int = typer.Option(1_000_000_000, "--maximum-bytes-billed", min=10485760),
-    local_only: bool = typer.Option(False, "--local-only", help="With --telemetry, check saved application evidence without cloud or database access."),
-    ingest: bool = typer.Option(False, "--ingest", help="Ingest provider costs; application telemetry is ingested only with --telemetry."),
+    maximum_bytes_billed: int = typer.Option(
+        1_000_000_000, "--maximum-bytes-billed", min=10485760
+    ),
+    local_only: bool = typer.Option(
+        False,
+        "--local-only",
+        help="With --telemetry, check saved application evidence without cloud or database access.",
+    ),
+    ingest: bool = typer.Option(
+        False,
+        "--ingest",
+        help="Ingest provider costs; application telemetry is ingested only with --telemetry.",
+    ),
 ) -> None:
     """Get provider cost-and-usage. Add --telemetry for operational telemetry."""
-    _run_gcp_sync_command("usage", config_path=config, period=period, telemetry=telemetry, usage_root=usage_root,
-        output_root=output_dir, billing_project=billing_project, focus_table=focus_table,
-        maximum_bytes_billed=maximum_bytes_billed, local_only=local_only, ingest=ingest)
+    _run_gcp_sync_command(
+        "usage",
+        config_path=config,
+        period=period,
+        telemetry=telemetry,
+        usage_root=usage_root,
+        output_root=output_dir,
+        billing_project=billing_project,
+        focus_table=focus_table,
+        maximum_bytes_billed=maximum_bytes_billed,
+        local_only=local_only,
+        ingest=ingest,
+    )
 
 
 @ingest_app.command("labor")
@@ -402,12 +599,14 @@ def ingest_labor_command(path: Path = typer.Argument(..., exists=True, dir_okay=
 @app.command("validate")
 def validate_command(
     target: str = typer.Argument(..., help="CSV file path or one of: usage, cost, labor."),
-    domain: Optional[str] = typer.Option(None, "--domain", "-d", help="Required when filename does not identify the domain."),
+    domain: Optional[str] = typer.Option(
+        None, "--domain", "-d", help="Required when filename does not identify the domain."
+    ),
 ) -> None:
     path = Path(target)
     try:
         if path.exists():
-            selected = (domain or infer_domain(path))
+            selected = domain or infer_domain(path)
             if not selected:
                 raise ValueError("Could not infer domain; pass --domain usage|cost|labor")
             report = validate_csv(path, selected)
@@ -419,7 +618,9 @@ def validate_command(
             typer.secho(f"WARNING: {warning}", fg=typer.colors.YELLOW)
         for error in report.errors:
             typer.secho(f"ERROR: {error}", fg=typer.colors.RED)
-        typer.echo(f"Checked {report.rows_checked} item(s); status={'OK' if report.ok else 'FAILED'}")
+        typer.echo(
+            f"Checked {report.rows_checked} item(s); status={'OK' if report.ok else 'FAILED'}"
+        )
         if not report.ok:
             raise typer.Exit(code=2)
     except typer.Exit:
@@ -471,12 +672,16 @@ def focus_tools() -> None:
         typer.echo(f"focus-converter: {path}")
     else:
         typer.echo("focus-converter: not installed (install with `pip install -e '.[focus]'`)")
-    typer.echo("FOCUS Validator: kept as an external CI/data-quality integration point; see README.")
+    typer.echo(
+        "FOCUS Validator: kept as an external CI/data-quality integration point; see README."
+    )
 
 
 @focus_app.command("convert")
 def focus_convert(
-    provider: str = typer.Argument(..., help="Provider understood by the official converter, e.g. aws, azure, gcp, oci."),
+    provider: str = typer.Argument(
+        ..., help="Provider understood by the official converter, e.g. aws, azure, gcp, oci."
+    ),
     data_path: Path = typer.Argument(..., exists=True),
     export_path: Path = typer.Argument(...),
     data_format: str = typer.Option("csv", "--data-format"),
@@ -502,7 +707,6 @@ def sample_load() -> None:
         _fail(exc)
 
 
-
 @metrics_app.command("explain")
 def metrics_explain(
     use_case_id: str = typer.Argument(
@@ -520,10 +724,7 @@ def metrics_explain(
     def records(conn, sql: str, params: tuple) -> list[dict]:
         cursor = conn.execute(sql, params)
         columns = [column.name for column in cursor.description]
-        return [
-            dict(zip(columns, row))
-            for row in cursor.fetchall()
-        ]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
     def provenance(rows: list[dict], id_field: str) -> None:
         if not rows:
@@ -559,13 +760,9 @@ def metrics_explain(
                     f"{row['billing_currency']} | FOCUS={row['focus_version']}"
                 )
 
-        if any(
-            str(row["source_system"]).startswith("sample-")
-            for row in rows
-        ):
+        if any(str(row["source_system"]).startswith("sample-") for row in rows):
             typer.secho(
-                "  WARNING: Synthetic sample records; "
-                "not independently verified observations.",
+                "  WARNING: Synthetic sample records; not independently verified observations.",
                 fg=typer.colors.YELLOW,
             )
 
@@ -697,8 +894,7 @@ def metrics_explain(
             )
 
         typer.echo(
-            f"\nSUNSTONE METRIC PROVENANCE\n"
-            f"Use case: {use_case_id} — {use_cases[0]['name']}"
+            f"\nSUNSTONE METRIC PROVENANCE\nUse case: {use_case_id} — {use_cases[0]['name']}"
         )
 
         # 1. Usage
@@ -708,51 +904,29 @@ def metrics_explain(
 
         invocations = len(usage)
         successful = sum(1 for r in usage if r["successful"])
-        tokens = sum(
-            (r["input_tokens"] or 0)
-            + (r["output_tokens"] or 0)
-            for r in usage
-        )
+        tokens = sum((r["input_tokens"] or 0) + (r["output_tokens"] or 0) for r in usage)
 
-        typer.echo(
-            f"Invocations={invocations}, "
-            f"successful={successful}, tokens={tokens}"
-        )
+        typer.echo(f"Invocations={invocations}, successful={successful}, tokens={tokens}")
         provenance(usage, "usage_id")
 
         # 2. Labor capacity
         typer.echo("\n=== LABOR CAPACITY ===")
         typer.echo("Source: sunstone.fact_labor")
-        typer.echo(
-            "Formula: (SUM(BASELINE minutes) - "
-            "SUM(AI_ASSISTED minutes)) / 60"
-        )
+        typer.echo("Formula: (SUM(BASELINE minutes) - SUM(AI_ASSISTED minutes)) / 60")
 
         baseline = sum(
-            (dec(r["minutes_spent"]) for r in labor
-             if r["measurement_context"] == "BASELINE"),
+            (dec(r["minutes_spent"]) for r in labor if r["measurement_context"] == "BASELINE"),
             Decimal("0"),
         )
         assisted = sum(
-            (dec(r["minutes_spent"]) for r in labor
-             if r["measurement_context"] == "AI_ASSISTED"),
+            (dec(r["minutes_spent"]) for r in labor if r["measurement_context"] == "AI_ASSISTED"),
             Decimal("0"),
         )
 
-        has_baseline = any(
-            r["measurement_context"] == "BASELINE"
-            for r in labor
-        )
-        has_assisted = any(
-            r["measurement_context"] == "AI_ASSISTED"
-            for r in labor
-        )
+        has_baseline = any(r["measurement_context"] == "BASELINE" for r in labor)
+        has_assisted = any(r["measurement_context"] == "AI_ASSISTED" for r in labor)
 
-        capacity = (
-            (baseline - assisted) / Decimal("60")
-            if has_baseline and has_assisted
-            else None
-        )
+        capacity = (baseline - assisted) / Decimal("60") if has_baseline and has_assisted else None
 
         typer.echo(
             f"Baseline={baseline} min, "
@@ -762,25 +936,17 @@ def metrics_explain(
         provenance(labor, "labor_id")
 
         if capacity is not None:
-            typer.echo(
-                "  Interpretation: capacity released, "
-                "NOT financially realized savings."
-            )
+            typer.echo("  Interpretation: capacity released, NOT financially realized savings.")
 
         # 3. Costs
         typer.echo("\n=== AI COST ===")
         typer.echo("Source: sunstone.fact_cost")
         typer.echo("Formula: SUM(effective_cost), grouped by currency")
 
-        currencies = sorted({
-            r["billing_currency"] for r in costs
-        })
+        currencies = sorted({r["billing_currency"] for r in costs})
 
         for currency in currencies:
-            currency_rows = [
-                r for r in costs
-                if r["billing_currency"] == currency
-            ]
+            currency_rows = [r for r in costs if r["billing_currency"] == currency]
             total = sum(
                 (dec(r["effective_cost"]) for r in currency_rows),
                 Decimal("0"),
@@ -789,10 +955,7 @@ def metrics_explain(
             typer.echo(f"\n{currency} total={total}")
 
             for row in currency_rows:
-                typer.echo(
-                    f"  {row['cost_id']}: "
-                    f"{row['effective_cost']} {currency}"
-                )
+                typer.echo(f"  {row['cost_id']}: {row['effective_cost']} {currency}")
 
             provenance(currency_rows, "cost_id")
 
@@ -802,19 +965,13 @@ def metrics_explain(
         # 4. Financial realization
         typer.echo("\n=== FINANCIAL REALIZATION ===")
         typer.echo("Source: sunstone.fact_financial_realization")
-        typer.echo(
-            "Formula: SUM(amount) WHERE evidence_class='FINANCIAL'"
-        )
+        typer.echo("Formula: SUM(amount) WHERE evidence_class='FINANCIAL'")
 
-        verified = [
-            r for r in realized
-            if r["evidence_class"] == "FINANCIAL"
-        ]
+        verified = [r for r in realized if r["evidence_class"] == "FINANCIAL"]
 
         for currency in sorted({r["currency"] for r in verified}):
             amount = sum(
-                (dec(r["amount"]) for r in verified
-                 if r["currency"] == currency),
+                (dec(r["amount"]) for r in verified if r["currency"] == currency),
                 Decimal("0"),
             )
             typer.echo(f"{currency} financially classified={amount}")
@@ -833,21 +990,14 @@ def metrics_explain(
         typer.echo("\n=== RESIDUAL EXPECTED LOSS ===")
         typer.echo("Source: sunstone.fact_risk")
         typer.echo(
-            "Formula: SUM(residual_likelihood * "
-            "residual_impact_amount), grouped by currency"
+            "Formula: SUM(residual_likelihood * residual_impact_amount), grouped by currency"
         )
 
-        for currency in sorted({
-            r["currency"] for r in risks
-            if r["currency"] is not None
-        }):
-            currency_rows = [
-                r for r in risks if r["currency"] == currency
-            ]
+        for currency in sorted({r["currency"] for r in risks if r["currency"] is not None}):
+            currency_rows = [r for r in risks if r["currency"] == currency]
             expected_loss = sum(
                 (
-                    dec(r["residual_likelihood"])
-                    * dec(r["residual_impact_amount"])
+                    dec(r["residual_likelihood"]) * dec(r["residual_impact_amount"])
                     for r in currency_rows
                 ),
                 Decimal("0"),
@@ -884,43 +1034,32 @@ def metrics_explain(
 
             for metric, (detail, summary) in checks.items():
                 status = "OK" if detail == summary else "MISMATCH"
-                typer.echo(
-                    f"  {metric}: detail={detail}, "
-                    f"view={summary} [{status}]"
-                )
+                typer.echo(f"  {metric}: detail={detail}, view={summary} [{status}]")
 
             view_capacity = op["observed_capacity_hours_released"]
             if capacity is None:
                 capacity_matches = view_capacity is None
             else:
-                capacity_matches = (
-                    view_capacity is not None
-                    and abs(capacity - dec(view_capacity))
-                    < Decimal("0.00000001")
-                )
+                capacity_matches = view_capacity is not None and abs(
+                    capacity - dec(view_capacity)
+                ) < Decimal("0.00000001")
 
-            typer.echo(
-                "  capacity_hours: "
-                f"[{'OK' if capacity_matches else 'MISMATCH'}]"
-            )
+            typer.echo(f"  capacity_hours: [{'OK' if capacity_matches else 'MISMATCH'}]")
 
         for fin in financial_summary:
             currency = fin["currency"]
 
             detail_cost = sum(
-                (dec(r["effective_cost"]) for r in costs
-                 if r["billing_currency"] == currency),
+                (dec(r["effective_cost"]) for r in costs if r["billing_currency"] == currency),
                 Decimal("0"),
             )
             detail_realized = sum(
-                (dec(r["amount"]) for r in verified
-                 if r["currency"] == currency),
+                (dec(r["amount"]) for r in verified if r["currency"] == currency),
                 Decimal("0"),
             )
             detail_risk = sum(
                 (
-                    dec(r["residual_likelihood"])
-                    * dec(r["residual_impact_amount"])
+                    dec(r["residual_likelihood"]) * dec(r["residual_impact_amount"])
                     for r in risks
                     if r["currency"] == currency
                 ),
@@ -948,13 +1087,8 @@ def metrics_explain(
 
             typer.echo(f"\n  Currency: {currency}")
             for metric, (detail, summary) in checks.items():
-                status = (
-                    "OK" if detail == dec(summary) else "MISMATCH"
-                )
-                typer.echo(
-                    f"  {metric}: detail={detail}, "
-                    f"view={summary} [{status}]"
-                )
+                status = "OK" if detail == dec(summary) else "MISMATCH"
+                typer.echo(f"  {metric}: detail={detail}, view={summary} [{status}]")
 
         typer.echo("\n=== LINEAGE LIMITATIONS ===")
         typer.echo(

@@ -11,6 +11,7 @@ Two sources:
 Credentials are in neither. AWS uses a named profile and Google Cloud uses
 the gcloud application-default login.
 """
+
 from __future__ import annotations
 
 import logging
@@ -58,9 +59,13 @@ class Settings:
             database_url=os.getenv("DATABASE_URL"),
             sql_dir=_path_from_env("SUNSTONE_SQL_DIR", REPO_ROOT / "sql"),
             log_dir=_path_from_env("SUNSTONE_LOG_DIR", DEFAULT_LOG_DIR),
-            provenance_events_path=_path_from_env("SUNSTONE_PROVENANCE_EVENTS_PATH", DEFAULT_PROVENANCE_EVENTS_PATH),
+            provenance_events_path=_path_from_env(
+                "SUNSTONE_PROVENANCE_EVENTS_PATH", DEFAULT_PROVENANCE_EVENTS_PATH
+            ),
             raw_data_dir=_path_from_env("SUNSTONE_RAW_DATA_DIR", DEFAULT_RAW_DATA_DIR),
-            prepared_data_dir=_path_from_env("SUNSTONE_PREPARED_DATA_DIR", DEFAULT_PREPARED_DATA_DIR),
+            prepared_data_dir=_path_from_env(
+                "SUNSTONE_PREPARED_DATA_DIR", DEFAULT_PREPARED_DATA_DIR
+            ),
         )
 
     def require_database_url(self) -> str:
@@ -106,12 +111,20 @@ class GcpBillingExportSettings:
     maximum_bytes_billed: int
 
 
-def load_aws_data_export_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> AwsDataExportSettings:
+def load_aws_data_export_settings(
+    config_path: Path = PROVIDER_CONFIG_PATH,
+) -> AwsDataExportSettings:
     """Read the [aws] section of config.toml, failing fast on any missing or invalid setting."""
     section = _read_config_section(
         config_path,
         "aws",
-        expected_types={"profile": str, "bucket": str, "prefix": str, "export_name": str, "focus_version": str},
+        expected_types={
+            "profile": str,
+            "bucket": str,
+            "prefix": str,
+            "export_name": str,
+            "focus_version": str,
+        },
         may_be_blank={"profile", "prefix"},
     )
     return AwsDataExportSettings(
@@ -123,7 +136,9 @@ def load_aws_data_export_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> A
     )
 
 
-def load_gcp_billing_export_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> GcpBillingExportSettings:
+def load_gcp_billing_export_settings(
+    config_path: Path = PROVIDER_CONFIG_PATH,
+) -> GcpBillingExportSettings:
     """Read the [gcp] section of config.toml, failing fast on any missing or invalid setting."""
     section = _read_config_section(
         config_path,
@@ -131,7 +146,9 @@ def load_gcp_billing_export_settings(config_path: Path = PROVIDER_CONFIG_PATH) -
         expected_types={"query_project": str, "table": str, "maximum_bytes_billed": int},
     )
     if section["maximum_bytes_billed"] <= 0:
-        raise ValueError(f"{config_path} [gcp] maximum_bytes_billed must be a positive number of bytes.")
+        raise ValueError(
+            f"{config_path} [gcp] maximum_bytes_billed must be a positive number of bytes."
+        )
     return GcpBillingExportSettings(
         query_project=section["query_project"],
         table=section["table"],
@@ -163,7 +180,9 @@ def _read_config_section(
     except tomllib.TOMLDecodeError as err:
         raise ValueError(f"{config_path} is not valid TOML: {err}") from err
     if section_name not in config:
-        raise ValueError(f"{config_path} has no [{section_name}] section; see config.example.toml.")
+        raise ValueError(
+            f"{config_path} has no [{section_name}] section; see config.example.toml."
+        )
 
     section = config[section_name]
     missing_keys = sorted(set(expected_types) - set(section))

@@ -1,4 +1,5 @@
 """Synthetic billing fixtures for isolated tests only; never load into user data."""
+
 import csv
 import io
 import json
@@ -24,32 +25,59 @@ SubAccountName SubAccountType Tags
 
 def cost_row(version="1.4"):
     row = dict.fromkeys(FOCUS_14_COLUMNS, "fixture-value")
-    row.update({
-        "AllocatedMethodDetails": '{"Elements":[{"AllocatedRatio":1}]}',
-        "AllocatedTags": '{"team":"test"}', "Tags": '{"environment":"test","run_id":"run-1234"}',
-        "BilledCost": "0.01234567890123456789", "EffectiveCost": "0.01000000000000000001",
-        "ContractedCost": "0.01234567890123456789", "ListCost": "0.02000000000000000001",
-        "BillingCurrency": "USD", "BillingAccountId": "test-account-01", "BillingAccountType": "Billing",
-        "BillingPeriodStart": "2026-11-01T00:00:00Z", "BillingPeriodEnd": "2026-12-01T00:00:00Z",
-        "ChargePeriodStart": "2026-11-12T12:00:00Z", "ChargePeriodEnd": "2026-11-12T13:00:00Z",
-        "ChargeCategory": "Usage", "ChargeClass": "", "ChargeFrequency": "Usage-Based",
-        "ChargeDescription": "Synthetic Gemini token charge for tests only",
-        "CapacityReservationStatus": "Used", "CommitmentDiscountCategory": "Spend",
-        "CommitmentDiscountQuantity": "1.12345678901234567890", "CommitmentDiscountStatus": "Used",
-        "CommitmentProgramEligibilityDetails": '{"CommitmentPrograms":[{"ProgramType":"TestPlan"}]}',
-        "ConsumedQuantity": "1000.12345678901234567890", "ConsumedUnit": "Tokens",
-        "ContractApplied": '{"Elements":[{"ContractId":"contract-1","ContractCommitmentId":"commit-1","ContractCommitmentAppliedCost":0.01}]}',
-        "ContractedUnitPrice": "0.00000000001234567890", "ListUnitPrice": "0.00002",
-        "PricingCategory": "Standard", "PricingCurrency": "USD", "PricingCurrencyContractedUnitPrice": "0.00001",
-        "PricingCurrencyEffectiveCost": "0.01000000000000000001", "PricingCurrencyListUnitPrice": "0.00002",
-        "PricingQuantity": "1000.12345678901234567890", "PricingUnit": "Tokens",
-        "ServiceProviderName": "Google Cloud", "HostProviderName": "Google Cloud",
-        "ServiceCategory": "AI and Machine Learning", "ServiceSubcategory": "Generative AI",
-        "ServiceName": "Vertex AI", "SkuId": "sku-test-input", "SkuMeter": "Input tokens",
-        "SkuPriceDetails": '{"x_TestTier":"input"}', "SkuPriceId": "price-test-input",
-        "SubAccountId": "project-test", "SubAccountType": "Project",
-        "InvoiceId": "invoice-202611", "InvoiceDetailId": "invoice-line-1", "InvoiceIssuerName": "Google Cloud",
-    })
+    row.update(
+        {
+            "AllocatedMethodDetails": '{"Elements":[{"AllocatedRatio":1}]}',
+            "AllocatedTags": '{"team":"test"}',
+            "Tags": '{"environment":"test","run_id":"run-1234"}',
+            "BilledCost": "0.01234567890123456789",
+            "EffectiveCost": "0.01000000000000000001",
+            "ContractedCost": "0.01234567890123456789",
+            "ListCost": "0.02000000000000000001",
+            "BillingCurrency": "USD",
+            "BillingAccountId": "test-account-01",
+            "BillingAccountType": "Billing",
+            "BillingPeriodStart": "2026-11-01T00:00:00Z",
+            "BillingPeriodEnd": "2026-12-01T00:00:00Z",
+            "ChargePeriodStart": "2026-11-12T12:00:00Z",
+            "ChargePeriodEnd": "2026-11-12T13:00:00Z",
+            "ChargeCategory": "Usage",
+            "ChargeClass": "",
+            "ChargeFrequency": "Usage-Based",
+            "ChargeDescription": "Synthetic Gemini token charge for tests only",
+            "CapacityReservationStatus": "Used",
+            "CommitmentDiscountCategory": "Spend",
+            "CommitmentDiscountQuantity": "1.12345678901234567890",
+            "CommitmentDiscountStatus": "Used",
+            "CommitmentProgramEligibilityDetails": '{"CommitmentPrograms":[{"ProgramType":"TestPlan"}]}',
+            "ConsumedQuantity": "1000.12345678901234567890",
+            "ConsumedUnit": "Tokens",
+            "ContractApplied": '{"Elements":[{"ContractId":"contract-1","ContractCommitmentId":"commit-1","ContractCommitmentAppliedCost":0.01}]}',
+            "ContractedUnitPrice": "0.00000000001234567890",
+            "ListUnitPrice": "0.00002",
+            "PricingCategory": "Standard",
+            "PricingCurrency": "USD",
+            "PricingCurrencyContractedUnitPrice": "0.00001",
+            "PricingCurrencyEffectiveCost": "0.01000000000000000001",
+            "PricingCurrencyListUnitPrice": "0.00002",
+            "PricingQuantity": "1000.12345678901234567890",
+            "PricingUnit": "Tokens",
+            "ServiceProviderName": "Google Cloud",
+            "HostProviderName": "Google Cloud",
+            "ServiceCategory": "AI and Machine Learning",
+            "ServiceSubcategory": "Generative AI",
+            "ServiceName": "Vertex AI",
+            "SkuId": "sku-test-input",
+            "SkuMeter": "Input tokens",
+            "SkuPriceDetails": '{"x_TestTier":"input"}',
+            "SkuPriceId": "price-test-input",
+            "SubAccountId": "project-test",
+            "SubAccountType": "Project",
+            "InvoiceId": "invoice-202611",
+            "InvoiceDetailId": "invoice-line-1",
+            "InvoiceIssuerName": "Google Cloud",
+        }
+    )
     if version < "1.3":
         row["ProviderName"] = row["ServiceProviderName"]
         row["PublisherName"] = "Google Cloud"
@@ -62,7 +90,9 @@ def supplemental_row(dataset, version="1.4"):
         if col["nullable"]:
             result[name] = ""
         elif col["type"] == "Date/Time":
-            result[name] = "2026-12-01T00:00:00Z" if name.endswith("End") else "2026-11-01T00:00:00Z"
+            result[name] = (
+                "2026-12-01T00:00:00Z" if name.endswith("End") else "2026-11-01T00:00:00Z"
+            )
         elif col["type"] == "Decimal":
             result[name] = "0.01234567890123456789"
         elif col["type"] == "JSON":

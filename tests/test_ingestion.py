@@ -32,6 +32,7 @@ def domain(request):
 def inserts(conn, table):
     return mapped_inserts(conn, table)
 
+
 def test_import_records_batch_metadata_and_links_every_fact(domain):
     name, ingest, filename, table, count = domain
     path = SAMPLE / filename
@@ -85,12 +86,14 @@ def test_changed_file_reimport_replaces_source_attribution(domain, tmp_path):
     reader = csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig")))
     rows = list(reader)
     use_case_column = "x_SunstoneUseCaseId" if name == "cost" else "use_case_id"
-    rows[0].update({
-        use_case_column: "UC-CORRECTED",
-        "source_system": "corrected-source",
-        "source_record_id": "corrected-record",
-        "evidence_class": "BENCHMARK",
-    })
+    rows[0].update(
+        {
+            use_case_column: "UC-CORRECTED",
+            "source_system": "corrected-source",
+            "source_record_id": "corrected-record",
+            "evidence_class": "BENCHMARK",
+        }
+    )
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=reader.fieldnames)
         writer.writeheader()
@@ -198,7 +201,13 @@ def test_database_failure_rolls_back_entire_import(domain, failure_stage):
     if failure_stage == "fact":
         assert len(conn.copies) == 1
         assert len(inserts(conn, table)) > 1  # All rows staged before the one failing merge.
-        assert sum(f"INSERT INTO sunstone.{table} (" in call.args[0] for call in conn.execute.call_args_list) == 1
+        assert (
+            sum(
+                f"INSERT INTO sunstone.{table} (" in call.args[0]
+                for call in conn.execute.call_args_list
+            )
+            == 1
+        )
 
 
 def test_commit_failure_rolls_back_import(domain):
@@ -217,23 +226,29 @@ def test_interrupted_copy_rolls_back_batch_before_dimensions_or_facts(domain):
     conn = Mock()
     cursor = conn.cursor.return_value.__enter__.return_value
     copy_factory = cursor.copy.side_effect
+
     def interrupted(sql):
         manager = copy_factory(sql)
         write = manager.__enter__.return_value.write_row
         original = write.side_effect
+
         def append(row):
             if write.call_count == 2:
                 raise OSError("COPY stream interrupted")
             original(row)
+
         write.side_effect = append
         return manager
+
     cursor.copy.side_effect = interrupted
     with pytest.raises(OSError, match="COPY stream interrupted"):
         ingest(conn, SAMPLE / filename)
     conn.rollback.assert_called_once()
     conn.commit.assert_not_called()
     assert len(conn.copies[0]["rows"]) == 1
-    assert not any("INSERT INTO sunstone.dim_" in call.args[0] for call in conn.execute.call_args_list)
+    assert not any(
+        "INSERT INTO sunstone.dim_" in call.args[0] for call in conn.execute.call_args_list
+    )
     assert inserts(conn, table) == []
 
 
@@ -249,7 +264,9 @@ def test_autocommit_rejected_before_writing_a_csv_batch(domain):
     "ingest,filename,json_column",
     [(ingest_usage, "ai_usage.csv", "metadata_json"), (ingest_cost, "focus_cost.csv", "Tags")],
 )
-def test_transformation_failure_rolls_back_batch_and_prior_rows(ingest, filename, json_column, tmp_path):
+def test_transformation_failure_rolls_back_batch_and_prior_rows(
+    ingest, filename, json_column, tmp_path
+):
     reader = csv.DictReader(io.StringIO((SAMPLE / filename).read_text(encoding="utf-8-sig")))
     rows = list(reader)
     rows[1][json_column] = "[]"

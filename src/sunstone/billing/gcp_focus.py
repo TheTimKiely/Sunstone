@@ -9,6 +9,7 @@ runs a dry run, which is free: BigQuery reports how many bytes the query
 would scan without running it. Sunstone logs that estimate and refuses to
 continue if it is more than the cap.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,7 +22,12 @@ from pathlib import Path
 from typing import Any
 
 from sunstone.config import DOWNLOAD_TIME_FORMAT
-from sunstone.focus_dataset import GCP_NATIVE_PROFILE, columns, focus_csv_bytes, validate_focus_data
+from sunstone.focus_dataset import (
+    GCP_NATIVE_PROFILE,
+    columns,
+    focus_csv_bytes,
+    validate_focus_data,
+)
 from sunstone.logging_setup import human_size
 from sunstone.provenance import BILLING_PERIOD_PATTERN, ProvenanceRun
 
@@ -31,13 +37,20 @@ PROVIDER = "gcp"
 # Google currently publishes FOCUS fields through 1.2. Keep that source
 # version rather than relabeling its accounting semantics as a newer one.
 GCP_FOCUS_VERSION = "1.2"
-TABLE_ID_PATTERN = re.compile(r"[A-Za-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_focus_[A-Za-z0-9_-]+")
+TABLE_ID_PATTERN = re.compile(
+    r"[A-Za-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_focus_[A-Za-z0-9_-]+"
+)
 
 
 def landing_path(raw_data_dir: Path, billing_period: str, downloaded_at: datetime) -> Path:
     """Where a download lands: <raw data>/gcp/<billing period>/gcp-focus_<billing period>_<download time>.csv."""
     download_time = downloaded_at.astimezone(timezone.utc).strftime(DOWNLOAD_TIME_FORMAT)
-    return raw_data_dir / PROVIDER / billing_period / f"gcp-focus_{billing_period}_{download_time}.csv"
+    return (
+        raw_data_dir
+        / PROVIDER
+        / billing_period
+        / f"gcp-focus_{billing_period}_{download_time}.csv"
+    )
 
 
 def ingest_source_system(table: str, sub_account: str | None) -> str:
@@ -52,9 +65,16 @@ def ingest_source_system(table: str, sub_account: str | None) -> str:
 
 
 def download_gcp_focus_export(
-    table: str, billing_period: str, output: Path, *, provenance_run: ProvenanceRun,
-    sub_account: str | None = None, query_project: str | None = None, location: str = "US",
-    maximum_bytes_billed: int = 1_000_000_000, client: Any = None,
+    table: str,
+    billing_period: str,
+    output: Path,
+    *,
+    provenance_run: ProvenanceRun,
+    sub_account: str | None = None,
+    query_project: str | None = None,
+    location: str = "US",
+    maximum_bytes_billed: int = 1_000_000_000,
+    client: Any = None,
 ) -> tuple[Path, Path]:
     """Land one complete invoice month as a CSV and a metadata file; return both paths.
 
@@ -66,7 +86,11 @@ def download_gcp_focus_export(
     if not BILLING_PERIOD_PATTERN.fullmatch(billing_period):
         raise ValueError("billing_period must be YYYY-MM")
     start = datetime.strptime(billing_period, "%Y-%m").replace(tzinfo=timezone.utc)
-    end = start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)
+    end = (
+        start.replace(year=start.year + 1, month=1)
+        if start.month == 12
+        else start.replace(month=start.month + 1)
+    )
     if maximum_bytes_billed <= 0:
         raise ValueError("maximum_bytes_billed must be positive")
     metadata_path = output.with_suffix(output.suffix + ".metadata.json")
@@ -79,21 +103,38 @@ def download_gcp_focus_export(
     # Select the invoice-month containing the provider period start. Native
     # Google periods need not begin at UTC midnight (e.g. November 1 07:00Z).
     # Preserve source boundaries, including DST changes, in the exported rows.
-    query = f"SELECT * FROM `{table}` WHERE BillingPeriodStart >= @start AND BillingPeriodStart < @end"
-    params = [bigquery.ScalarQueryParameter("start", "TIMESTAMP", start), bigquery.ScalarQueryParameter("end", "TIMESTAMP", end)]
+    query = (
+        f"SELECT * FROM `{table}` WHERE BillingPeriodStart >= @start AND BillingPeriodStart < @end"
+    )
+    params = [
+        bigquery.ScalarQueryParameter("start", "TIMESTAMP", start),
+        bigquery.ScalarQueryParameter("end", "TIMESTAMP", end),
+    ]
     if sub_account:
         query += " AND SubAccountId = @sub_account"
         params.append(bigquery.ScalarQueryParameter("sub_account", "STRING", sub_account))
-    client = client if client is not None else bigquery.Client(project=query_project or table.split(".")[0])
+    client = (
+        client
+        if client is not None
+        else bigquery.Client(project=query_project or table.split(".")[0])
+    )
     request_parameters = {
-        "BillingPeriod": billing_period, "SubAccountId": sub_account,
-        "Location": location, "MaximumBytesBilled": maximum_bytes_billed,
+        "BillingPeriod": billing_period,
+        "SubAccountId": sub_account,
+        "Location": location,
+        "MaximumBytesBilled": maximum_bytes_billed,
     }
 
     # Step 1: the dry run, so the cost of the query is known before it runs.
     estimated_bytes = _estimate_bytes_processed(
-        client, query, params, location=location, table=table, billing_period=billing_period,
-        request_parameters=request_parameters, provenance_run=provenance_run,
+        client,
+        query,
+        params,
+        location=location,
+        table=table,
+        billing_period=billing_period,
+        request_parameters=request_parameters,
+        provenance_run=provenance_run,
     )
     if estimated_bytes > maximum_bytes_billed:
         raise ValueError(
@@ -105,7 +146,11 @@ def download_gcp_focus_export(
     # Step 2: the query itself, with BigQuery's own hard cap on the bytes it may bill.
     started = time.monotonic()
     try:
-        config = bigquery.QueryJobConfig(query_parameters=params, maximum_bytes_billed=maximum_bytes_billed, use_legacy_sql=False)
+        config = bigquery.QueryJobConfig(
+            query_parameters=params,
+            maximum_bytes_billed=maximum_bytes_billed,
+            use_legacy_sql=False,
+        )
         job = client.query(query, job_config=config, location=location)
         result = job.result()
         headers = [field.name for field in result.schema]
@@ -117,50 +162,87 @@ def download_gcp_focus_export(
         data = focus_csv_bytes(headers, rows)
         report = validate_focus_data(data, GCP_FOCUS_VERSION, source_profile=GCP_NATIVE_PROFILE)
         if not report.ok:
-            raise ValueError("Google FOCUS export failed ingestion checks: " + "; ".join(report.errors))
+            raise ValueError(
+                "Google FOCUS export failed ingestion checks: " + "; ".join(report.errors)
+            )
         metadata = {
-            "SourceTable": table, "FocusVersion": GCP_FOCUS_VERSION, "Dataset": "CostAndUsage",
-            "BillingPeriod": billing_period, "SubAccountId": sub_account,
+            "SourceTable": table,
+            "FocusVersion": GCP_FOCUS_VERSION,
+            "Dataset": "CostAndUsage",
+            "BillingPeriod": billing_period,
+            "SubAccountId": sub_account,
             "PeriodSelection": "provider-period-start-in-calendar-month",
             "ExportedAt": datetime.now(timezone.utc).isoformat(),
-            "QueryJobId": job.job_id, "QueryLocation": location,
+            "QueryJobId": job.job_id,
+            "QueryLocation": location,
             "QuerySha256": hashlib.sha256(query.encode()).hexdigest(),
             "EstimatedBytesProcessed": estimated_bytes,
-            "TotalBytesProcessed": job.total_bytes_processed, "TotalBytesBilled": job.total_bytes_billed,
-            "RecordCount": len(rows), "SourceSha256": hashlib.sha256(data).hexdigest(),
+            "TotalBytesProcessed": job.total_bytes_processed,
+            "TotalBytesBilled": job.total_bytes_billed,
+            "RecordCount": len(rows),
+            "SourceSha256": hashlib.sha256(data).hexdigest(),
             "SnapshotMode": "complete-replacement",
             "SourceProfile": GCP_NATIVE_PROFILE,
             "ProviderConformanceWarnings": report.warnings,
-            "SourceSchema": [field.to_api_repr() if hasattr(field, "to_api_repr") else {"name": field.name} for field in result.schema],
+            "SourceSchema": [
+                field.to_api_repr() if hasattr(field, "to_api_repr") else {"name": field.name}
+                for field in result.schema
+            ],
             "ProvenanceRunId": provenance_run.run_id,
         }
         _write_landing_files(output, data, metadata_path, metadata)
     except Exception as err:
         provenance_run.record_event(
-            event_type="file_download", provider=PROVIDER, source=f"BigQuery table {table}", destination=str(output),
-            status="failure", request_parameters=request_parameters, focus_version=GCP_FOCUS_VERSION,
-            billing_period=billing_period, duration_seconds=time.monotonic() - started,
+            event_type="file_download",
+            provider=PROVIDER,
+            source=f"BigQuery table {table}",
+            destination=str(output),
+            status="failure",
+            request_parameters=request_parameters,
+            focus_version=GCP_FOCUS_VERSION,
+            billing_period=billing_period,
+            duration_seconds=time.monotonic() - started,
             error_message=f"{type(err).__name__}: {err}",
         )
         raise
 
     provenance_run.record_event(
-        event_type="file_download", provider=PROVIDER, source=f"BigQuery table {table}", destination=str(output),
-        status="success", request_parameters=request_parameters, row_count=len(rows), size_bytes=len(data),
-        sha256=metadata["SourceSha256"], focus_version=GCP_FOCUS_VERSION, billing_period=billing_period,
+        event_type="file_download",
+        provider=PROVIDER,
+        source=f"BigQuery table {table}",
+        destination=str(output),
+        status="success",
+        request_parameters=request_parameters,
+        row_count=len(rows),
+        size_bytes=len(data),
+        sha256=metadata["SourceSha256"],
+        focus_version=GCP_FOCUS_VERSION,
+        billing_period=billing_period,
         duration_seconds=time.monotonic() - started,
     )
     logger.info(
         "Downloaded Google Cloud FOCUS export for billing period %s from BigQuery table %s to %s "
         "(%s rows, %s; BigQuery billed %s).",
-        billing_period, table, output, f"{len(rows):,}", human_size(len(data)), human_size(job.total_bytes_billed or 0),
+        billing_period,
+        table,
+        output,
+        f"{len(rows):,}",
+        human_size(len(data)),
+        human_size(job.total_bytes_billed or 0),
     )
     return output, metadata_path
 
 
 def _estimate_bytes_processed(
-    client: Any, query: str, params: list[Any], *, location: str, table: str, billing_period: str,
-    request_parameters: dict[str, Any], provenance_run: ProvenanceRun,
+    client: Any,
+    query: str,
+    params: list[Any],
+    *,
+    location: str,
+    table: str,
+    billing_period: str,
+    request_parameters: dict[str, Any],
+    provenance_run: ProvenanceRun,
 ) -> int:
     """Ask BigQuery, with a free dry run, how many bytes the query would scan. Returns no rows."""
     from google.cloud import bigquery
@@ -171,28 +253,44 @@ def _estimate_bytes_processed(
         job_config = bigquery.QueryJobConfig(
             query_parameters=params, dry_run=True, use_query_cache=False, use_legacy_sql=False
         )
-        estimated_bytes = int(client.query(query, job_config=job_config, location=location).total_bytes_processed)
+        estimated_bytes = int(
+            client.query(query, job_config=job_config, location=location).total_bytes_processed
+        )
     except Exception as err:
         provenance_run.record_event(
-            event_type="api_request", provider=PROVIDER, source=source, status="failure",
-            request_parameters=request_parameters, billing_period=billing_period,
-            duration_seconds=time.monotonic() - started, error_message=f"{type(err).__name__}: {err}",
+            event_type="api_request",
+            provider=PROVIDER,
+            source=source,
+            status="failure",
+            request_parameters=request_parameters,
+            billing_period=billing_period,
+            duration_seconds=time.monotonic() - started,
+            error_message=f"{type(err).__name__}: {err}",
         )
         raise
     provenance_run.record_event(
-        event_type="api_request", provider=PROVIDER, source=source, status="success",
-        request_parameters=request_parameters, billing_period=billing_period,
+        event_type="api_request",
+        provider=PROVIDER,
+        source=source,
+        status="success",
+        request_parameters=request_parameters,
+        billing_period=billing_period,
         duration_seconds=time.monotonic() - started,
     )
     logger.info(
         "BigQuery dry run: downloading billing period %s from %s would scan %s. The cap is %s, "
         "and BigQuery bills at least 10 MB for any query that scans data.",
-        billing_period, table, human_size(estimated_bytes), human_size(request_parameters["MaximumBytesBilled"]),
+        billing_period,
+        table,
+        human_size(estimated_bytes),
+        human_size(request_parameters["MaximumBytesBilled"]),
     )
     return estimated_bytes
 
 
-def _write_landing_files(output: Path, data: bytes, metadata_path: Path, metadata: dict[str, Any]) -> None:
+def _write_landing_files(
+    output: Path, data: bytes, metadata_path: Path, metadata: dict[str, Any]
+) -> None:
     """Write the CSV and then its metadata file, each only if it does not already exist.
 
     If either write fails, both files from this download are removed, so the
