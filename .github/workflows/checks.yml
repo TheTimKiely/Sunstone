@@ -1,0 +1,53 @@
+# Runs on every push and pull request: Ruff formatting and lint checks, then
+# the full test suite, including the PostgreSQL integration tests against a
+# throwaway PostgreSQL server that exists only for this run.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: sunstone
+          POSTGRES_PASSWORD: sunstone
+          POSTGRES_DB: sunstone
+        ports:
+          - 5432:5432
+        # Wait until PostgreSQL accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U sunstone"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # The PostgreSQL tests create and drop their own sunstone_test_* databases.
+      SUNSTONE_TEST_DATABASE_URL: postgresql://sunstone:sunstone@localhost:5432/postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install Sunstone with test dependencies
+        run: python -m pip install -e ".[dev,aws,gcp,dashboard]"
+
+      - name: Check formatting (ruff format --check)
+        run: ruff format --check .
+
+      - name: Lint (ruff check)
+        run: ruff check .
+
+      - name: Run tests, including PostgreSQL integration tests
+        run: pytest

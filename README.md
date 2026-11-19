@@ -255,3 +255,22 @@ Unit tests do not require a live PostgreSQL instance. To also run the PostgreSQL
 $env:SUNSTONE_TEST_DATABASE_URL = "postgresql://sunstone:sunstone@localhost:5432/postgres"
 pytest
 ```
+
+## Code style
+
+[Ruff](https://docs.astral.sh/ruff/) formats and lints the code; its settings
+are in `pyproject.toml` (99-character lines, PEP 8 naming, no blind
+`except Exception` without a stated reason). It is installed with `.[dev]`.
+Before committing:
+
+```bash
+ruff format .
+ruff check .
+```
+
+Both commands cover every Python file in the folder, including files not yet
+committed; name specific files to limit them. GitHub Actions
+(`.github/workflows/checks.yml`) runs both checks and the full test suite,
+including the PostgreSQL tests against a temporary PostgreSQL server, on every
+push and pull request. `git config blame.ignoreRevsFile .git-blame-ignore-revs`
+makes `git blame` skip the formatting-only commit.

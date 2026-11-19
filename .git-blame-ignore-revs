@@ -1,0 +1,7 @@
+# Commits that only reformat code. `git blame` skips them so it shows who last
+# changed a line's meaning, not its layout. GitHub applies this file
+# automatically; locally, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format all Python files with Ruff
+4a0e7052ca45b670d354117c70754a5b349abdd4
