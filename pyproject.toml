@@ -16,7 +16,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10"]
+dev = [
+  "pytest>=8,<10",
+  # Ruff changes its formatting style between minor versions, so allow patch updates only.
+  "ruff>=0.17,<0.18",
+]
 dashboard = ["streamlit>=1.67,<2"]
 focus = ["focus_converter"]
 gcp = [
@@ -49,3 +53,44 @@ sunstone = ["schemas/*.json", "config/*.json"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
+
+# Ruff formats and lints the code: `ruff format .` and `ruff check .`
+[tool.ruff]
+# Format to 99 characters, the most PEP 8 allows when a team agrees to it.
+line-length = 99
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+  "F",    # Pyflakes: undefined names, unused imports and variables
+  "E",    # pycodestyle errors
+  "W",    # pycodestyle warnings
+  "I",    # import order
+  "B",    # flake8-bugbear: likely bugs and design problems
+  "BLE",  # blind except: catching Exception can swallow real errors
+  "UP",   # pyupgrade: modern syntax for the supported Python versions
+  "N",    # PEP 8 naming
+]
+
+[tool.ruff.lint.pycodestyle]
+# The formatter wraps code at 99. Only what it cannot wrap (long strings,
+# comments, URLs) may run longer, and never past 120.
+max-line-length = 120
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer declares command-line options as function defaults, so calling these
+# in a default argument is intended.
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
+[tool.ruff.lint.per-file-ignores]
+# These test files import pytest fixtures from other test modules. The import
+# looks unused (F401) and the test argument looks like a redefinition (F811),
+# but pytest finds the fixture through exactly that import.
+"tests/test_dashboard_data_labels.py" = ["F401", "F811"]
+"tests/test_dashboard_economics_app.py" = ["F401", "F811"]
+"tests/test_dashboard_pricing.py" = ["F401", "F811"]
+"tests/test_postgres_bulk.py" = ["F401", "F811"]
+"tests/test_postgres_dashboard.py" = ["F401", "F811"]
+"tests/test_postgres_focus.py" = ["F401", "F811"]
+"tests/test_postgres_gcp_audit.py" = ["F401", "F811"]
+"tests/test_postgres_pricing.py" = ["F401", "F811"]
