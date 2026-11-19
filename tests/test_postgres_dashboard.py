@@ -117,7 +117,7 @@ def test_postgres_selection_executes_real_database_query(
             assert not app.error
             if page == "usage":
                 assert any(
-                    metric.label == "Provider records" and metric.value == "1"
+                    metric.label == "Cost and usage line items" and metric.value == "1"
                     for metric in app.metric
                 )
             else:

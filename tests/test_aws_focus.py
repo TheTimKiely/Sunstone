@@ -17,6 +17,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -619,6 +620,8 @@ def test_the_command_refuses_an_invalid_billing_period(config_path: Path) -> Non
     )
 
     assert result.exit_code == 2
-    # Typer draws the error inside a box and wraps it, so compare the words without the box.
-    message_words = " ".join(result.output.replace("│", " ").split())
+    # Typer draws the error inside a box, wraps it, and in GitHub Actions adds colour
+    # codes, so compare the words with colour codes and box-drawing characters removed.
+    without_colour = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    message_words = " ".join(re.sub(r"[─-╿]", " ", without_colour).split())
     assert "'2026-13' is not a billing month in the form YYYY-MM" in message_words
