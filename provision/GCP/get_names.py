@@ -1,10 +1,5 @@
 import json
-import random
 import subprocess
-import uuid
-from datetime import datetime, timezone
-
-from google.cloud import bigquery, pubsub_v1, storage
 
 # Read resource names from Terraform state.
 lab = json.loads(

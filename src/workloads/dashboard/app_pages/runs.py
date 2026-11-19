@@ -2,7 +2,9 @@
 
 import os
 from pathlib import Path
+
 import streamlit as st
+
 from workloads.dashboard.data import DEFAULT_RUNS_ROOT, discover_runs, run_label
 from workloads.dashboard.run_view import render_run
 

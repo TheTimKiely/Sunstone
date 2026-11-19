@@ -6,8 +6,8 @@ import copy
 import hashlib
 import json
 import os
-from pathlib import Path
 from decimal import Decimal
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -26,22 +26,24 @@ from workloads.dashboard.allocation_data import (
     allocation_rows,
     cost_label,
     destination_name,
-    destinations,
     destination_series,
+    destinations,
     freshness,
     money,
     unallocated_percentage,
 )
 from workloads.dashboard.allocation_sync import sync_saved_evidence
-from workloads.dashboard.presentation import frame, kpis
 from workloads.dashboard.data_labels import (
     APPLICATION_USAGE,
     PROVIDER_COST,
     RECONCILIATION,
     data_label,
     snapshot_label,
+)
+from workloads.dashboard.data_labels import (
     format_time as evidence_time,
 )
+from workloads.dashboard.presentation import frame, kpis
 
 
 def experiment_usage(snapshot: dict) -> tuple[list[dict], bool]:
@@ -67,7 +69,8 @@ def experiment_usage(snapshot: dict) -> tuple[list[dict], bool]:
     ) as editor:
         if editor.open:
             st.caption(
-                "Overrides affect telemetry in this browser session only. Provider labels and stored records stay unchanged."
+                "Overrides affect telemetry in this browser session only. Provider labels and "
+                "stored records stay unchanged."
             )
             if roster:
                 rows = [
@@ -139,7 +142,10 @@ def sync_controls(project: str, period: str) -> None:
         "Sync provider charges and telemetry",
         icon=":material/sync:",
         key="allocation:sync",
-        help="Downloads existing GCP evidence and ingests PostgreSQL. BigQuery queries have a total 256 MiB scan cap. No workload or model calls are executed.",
+        help=(
+            "Downloads existing GCP evidence and ingests PostgreSQL. BigQuery queries have a "
+            "total 256 MiB scan cap. No workload or model calls are executed."
+        ),
     ):
         try:
             roots = os.getenv("SUNSTONE_AUDIT_DIRS")
@@ -177,11 +183,15 @@ def sync_controls(project: str, period: str) -> None:
             imported_data.clear()
             recent_local_usage.clear()
             st.rerun()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
             st.error(str(exc), title="Evidence sync failed")
     last = st.session_state.get("allocation:last-sync")
     if last and (last["project"], last["period"]) == (project, period):
-        message = f"Last sync: {last['status']} · {last['database']['usage_ingested']} telemetry rows and {last['database']['cost_ingested']} provider rows ingested. Matching status is shown below."
+        message = (
+            f"Last sync: {last['status']} · {last['database']['usage_ingested']} telemetry rows "
+            f"and {last['database']['cost_ingested']} provider rows ingested. Matching status is "
+            f"shown below."
+        )
         if last["errors"]:
             st.warning(message + " Some collection steps failed; inspect the audit report.")
         else:
@@ -247,7 +257,10 @@ def request_bars(rows: list[dict], level: str) -> None:
         options,
         height=max(280, len(table) * 45 + 80),
         key="allocation:request-evidence",
-        alt="The same department request counts as the table, split into requests with provider charge evidence and requests still awaiting evidence",
+        alt=(
+            "The same department request counts as the table, split into requests with provider "
+            "charge evidence and requests still awaiting evidence"
+        ),
     )
 
 
@@ -267,7 +280,7 @@ def allocation_trend(ledger: list[dict], targets: list[str], factor: int, unit: 
     palette = ["#0072B2", "#D55E00", "#009E73", "#7C3AED", "#CC79A7", "#A6761D"]
     symbols = ["circle", "diamond", "triangle", "rect", "roundRect"]
     series = []
-    for index, target in enumerate([*targets, "Unallocated"]):
+    for target in [*targets, "Unallocated"]:
         unallocated = target == "Unallocated"
         digest = int(hashlib.sha256(target.encode()).hexdigest()[:8], 16)
         color = "#777777" if unallocated else colors.get(target, palette[digest % len(palette)])
@@ -355,7 +368,10 @@ def allocation_bars(rows: list[dict], level: str, currency: str) -> None:
         options,
         height=max(280, len(rows) * 45 + 85),
         key="allocation:departments-chart",
-        alt=f"Cost assigned in {currency} to each selected department and the unallocated remainder; exact dollar amounts labeled",
+        alt=(
+            f"Cost assigned in {currency} to each selected department and the unallocated "
+            f"remainder; exact dollar amounts labeled"
+        ),
     )
 
 
@@ -376,7 +392,8 @@ def allocation_panel(snapshot: dict) -> None:
             )
             if report["errors"]:
                 st.warning(
-                    "Some local run evidence could not be read. Check the Runs page; no local usage was added to allocation."
+                    "Some local run evidence could not be read. Check the Runs page; no local "
+                    "usage was added to allocation."
                 )
         except (ValueError, OSError) as exc:
             st.warning(f"Local run status unavailable: {exc}")
@@ -444,11 +461,15 @@ def allocation_panel(snapshot: dict) -> None:
             format_func=lambda value: (
                 value if value == "All departments" else destination_name(value)
             ),
-            help="All departments shows the configured roster plus any other departments found in real evidence. Unallocated is always included.",
+            help=(
+                "All departments shows the configured roster plus any other departments found in "
+                "real evidence. Unallocated is always included."
+            ),
         )
         targets = options if chosen == "All departments" else [chosen]
     st.caption(
-        "Request labels: assign a provider charge to its labeled department. Usage proportions: divide matching provider charges using recorded usage."
+        "Request labels: assign a provider charge to its labeled department. Usage proportions: "
+        "divide matching provider charges using recorded usage."
     )
     if overridden:
         st.warning(
@@ -457,7 +478,8 @@ def allocation_panel(snapshot: dict) -> None:
     driver = "tokens" if driver_label == "Matching billable tokens" else "requests"
     if normalize or driver == "requests":
         st.warning(
-            "The proportional policy assumes observed usage represents the full matched charge pool. Unknown destinations still retain an unallocated share."
+            "The proportional policy assumes observed usage represents the full matched charge "
+            "pool. Unknown destinations still retain an unallocated share."
         )
     kwargs = {
         "level": level,
@@ -491,12 +513,15 @@ def allocation_panel(snapshot: dict) -> None:
     )
     if waiting:
         st.warning(
-            f"{len(all_requests)} departmental requests recorded. {covered} have matching provider charges; {waiting} are pending or unmatched. Their reported cost is unknown, not $0.00.",
+            f"{len(all_requests)} departmental requests recorded. {covered} have matching "
+            f"provider charges; {waiting} are pending or unmatched. Their reported cost is "
+            f"unknown, not $0.00.",
             title="Usage recorded; provider cost pending",
         )
     elif all_requests:
         st.success(
-            f"All {len(all_requests)} departmental requests have matching provider charge evidence. Invoice amounts can still be adjusted by the provider."
+            f"All {len(all_requests)} departmental requests have matching provider charge "
+            f"evidence. Invoice amounts can still be adjusted by the provider."
         )
     has_amounts = selected["source_records"] > selected["missing_amounts"]
     share = unallocated_percentage(selected)
@@ -532,10 +557,15 @@ def allocation_panel(snapshot: dict) -> None:
                 help="Provider-reported cost assigned by the selected method. Pending is unknown, not zero."
             ),
         },
-        alt="Department requests and their linked charge evidence; pending reported costs remain unknown instead of zero",
+        alt=(
+            "Department requests and their linked charge evidence; pending reported costs remain "
+            "unknown instead of zero"
+        ),
     )
     st.caption(
-        "Pending means no usable provider-cost assignment yet. A displayed $0.00 requires actual linked provider amount evidence. Request counts deduplicate local and imported IDs; Unallocated is available money with no department assignment."
+        "Pending means no usable provider-cost assignment yet. A displayed $0.00 requires actual "
+        "linked provider amount evidence. Request counts deduplicate local and imported IDs; "
+        "Unallocated is available money with no department assignment."
     )
     if any(row["Pending requests"] for row in rows if row["destination"] is not None):
         snapshot_label(
@@ -547,7 +577,8 @@ def allocation_panel(snapshot: dict) -> None:
         st.subheader("Which requests are waiting for cost evidence?", anchor=False)
         request_bars(rows, level)
         st.caption(
-            "This is a request count, not dollars. It uses exactly the recorded and cost-evidenced counts in the table above."
+            "This is a request count, not dollars. It uses exactly the recorded and "
+            "cost-evidenced counts in the table above."
         )
     if any(row["cost"] is not None for row in rows if row["destination"] is not None):
         snapshot_label(
@@ -558,11 +589,17 @@ def allocation_panel(snapshot: dict) -> None:
         st.subheader("Reported cost assigned by department", anchor=False)
         allocation_bars(rows, level, currency)
         st.caption(
-            "Only evidenced provider amounts create dollar bars. Pending departments have no dollar value; partial assignments are labeled partial. Unallocated remains the available export's remainder."
+            "Only evidenced provider amounts create dollar bars. Pending departments have no "
+            "dollar value; partial assignments are labeled partial. Unallocated remains the "
+            "available export's remainder."
         )
     elif has_amounts:
         st.info(
-            f"No department dollar bars can be drawn yet: no department has an evidenced provider-cost assignment. The available export contains {money(selected['unallocated'], currency)} unallocated; that is not a measured cost for the recent departmental requests. Sync provider charges and telemetry above to check for newly exported charges."
+            f"No department dollar bars can be drawn yet: no department has an evidenced "
+            f"provider-cost assignment. The available export contains "
+            f"{money(selected['unallocated'], currency)} unallocated; that is not a measured cost "
+            f"for the recent departmental requests. Sync provider charges and telemetry above to "
+            f"check for newly exported charges."
         )
     snapshot_label(PROVIDER_COST, snapshot)
     st.subheader("Provider costs currently available", anchor=False)
@@ -586,26 +623,34 @@ def allocation_panel(snapshot: dict) -> None:
             (
                 "Unallocated percentage",
                 f"{share:.1f}%" if share is not None else "Not available",
-                "Unallocated share of absolute provider charge amounts. Uses absolute amounts so credits cannot cancel missing attribution.",
+                "Unallocated share of absolute provider charge amounts. Uses absolute amounts so "
+                "credits cannot cancel missing attribution.",
             ),
         ]
     )
     if has_amounts:
         st.write(
-            f"Of the **{money(selected['source_total'], currency)}** reported by the provider, **{money(selected['allocated'], currency)}** is assigned and **{money(selected['unallocated'], currency)}** remains unallocated."
+            f"Of the **{money(selected['source_total'], currency)}** reported by the provider, "
+            f"**{money(selected['allocated'], currency)}** is assigned and "
+            f"**{money(selected['unallocated'], currency)}** remains unallocated."
         )
         if currency == "USD" and 0 < abs(selected["source_total"]) < Decimal("0.01"):
             st.caption("The total reported amount in this view is less than one cent.")
     else:
         st.info(
-            "No provider cost is available in this project/month and source. Request activity can arrive before provider charges."
+            "No provider cost is available in this project/month and source. Request activity can "
+            "arrive before provider charges."
         )
     st.caption(
-        f"All amounts are ordinary {currency}{' dollars' if currency == 'USD' else ''}. These totals include all selected provider services and older activity in the month. Request readiness refers to the departmental AI requests. The department selector only filters rows and charts."
+        f"All amounts are ordinary {currency}{' dollars' if currency == 'USD' else ''}. These "
+        f"totals include all selected provider services and older activity in the month. Request "
+        f"readiness refers to the departmental AI requests. The department selector only filters "
+        f"rows and charts."
     )
     if selected["missing_amounts"]:
         st.warning(
-            f"{selected['missing_amounts']} provider records lack {basis.lower()}; totals and percentages cover known amounts only."
+            f"{selected['missing_amounts']} provider records lack {basis.lower()}; totals and "
+            f"percentages cover known amounts only."
         )
     with st.expander(
         "Trace each request to provider charge evidence",
@@ -622,7 +667,9 @@ def allocation_panel(snapshot: dict) -> None:
                 synthetic=synthetic,
             )
             st.caption(
-                "The latest observed provider window is not a completeness guarantee for earlier charges. Matching all required input/output meters establishes request evidence, not final invoice reconciliation."
+                "The latest observed provider window is not a completeness guarantee for earlier "
+                "charges. Matching all required input/output meters establishes request evidence, "
+                "not final invoice reconciliation."
             )
             st.dataframe(
                 frame(
@@ -639,7 +686,10 @@ def allocation_panel(snapshot: dict) -> None:
                     ]
                 ),
                 hide_index=True,
-                alt="Request ID, run ID, telemetry import state, required charge meters, matched source charge IDs and explicit reconciliation reason",
+                alt=(
+                    "Request ID, run ID, telemetry import state, required charge meters, matched "
+                    "source charge IDs and explicit reconciliation reason"
+                ),
             )
     with st.expander(
         "Cost allocation over time", expanded=False, key="allocation:trend", on_change="rerun"
@@ -651,7 +701,8 @@ def allocation_panel(snapshot: dict) -> None:
             else:
                 st.info("No department cost trend yet; the request evidence remains pending.")
             st.caption(
-                "Daily provider charge dates in UTC. Unallocated is the dashed gray line. Departments with no attributed charge evidence have no cost line yet."
+                "Daily provider charge dates in UTC. Unallocated is the dashed gray line. "
+                "Departments with no attributed charge evidence have no cost line yet."
             )
     with st.expander(
         "How the allocation methods differ",
@@ -682,7 +733,10 @@ def allocation_panel(snapshot: dict) -> None:
                 alt="Exact ordinary currency assigned to each department by either allocation method",
             )
             st.write(
-                "Request labels follow the department on each provider charge. Usage proportions divide matching charges using recorded usage. If a method lacks the required label or matching usage, the cost stays unallocated. These are alternative allocations of the same costs and are never added together."
+                "Request labels follow the department on each provider charge. Usage proportions "
+                "divide matching charges using recorded usage. If a method lacks the required "
+                "label or matching usage, the cost stays unallocated. These are alternative "
+                "allocations of the same costs and are never added together."
             )
     details = st.expander(
         "Source charges, allocation evidence & export",
@@ -693,7 +747,9 @@ def allocation_panel(snapshot: dict) -> None:
     if details.open:
         with details:
             st.caption(
-                "The ledger and exports contain the full selected provider scope, including departments hidden by the display filter. Each charge reconciles to its assigned amounts plus its signed remainder."
+                "The ledger and exports contain the full selected provider scope, including "
+                "departments hidden by the display filter. Each charge reconciles to its assigned "
+                "amounts plus its signed remainder."
             )
             st.dataframe(
                 frame(selected["ledger"]),

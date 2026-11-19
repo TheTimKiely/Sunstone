@@ -1,11 +1,11 @@
 import csv
 import hashlib
 import io
-from pathlib import Path
-from bulk_fakes import RecordingConnection as Mock, mapped_inserts
 from uuid import UUID
 
 import pytest
+from bulk_fakes import RecordingConnection as Mock
+from bulk_fakes import mapped_inserts
 
 from sunstone.config import REPO_ROOT
 from sunstone.ingestion import (
@@ -14,7 +14,6 @@ from sunstone.ingestion import (
     ingest_labor,
     ingest_usage,
 )
-
 
 SAMPLE = REPO_ROOT / "data" / "sample"
 DOMAINS = [

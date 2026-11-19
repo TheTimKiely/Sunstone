@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left
-from collections import defaultdict
-from decimal import Decimal, ROUND_DOWN, localcontext
-from functools import wraps
 import hashlib
 import json
+from bisect import bisect_left
+from collections import defaultdict
+from decimal import ROUND_DOWN, Decimal, localcontext
+from functools import wraps
 from typing import Any
 
 from sunstone.pricing import timestamp, token_bindings
@@ -251,8 +251,8 @@ def allocate(
             ].append((source["start"], source["end"], key))
         for entries in intervals.values():
             entries.sort(key=lambda item: item[0])
-            for index, (start, end, key) in enumerate(entries):
-                for other_start, other_end, other_key in entries[index + 1 :]:
+            for index, (_start, end, key) in enumerate(entries):
+                for other_start, _other_end, other_key in entries[index + 1 :]:
                     if other_start >= end:
                         break
                     overlapping.update([key, other_key])

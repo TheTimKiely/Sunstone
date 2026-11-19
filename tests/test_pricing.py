@@ -1,20 +1,18 @@
-import hashlib
-import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
 
+from sunstone.estimates import provider_estimates, quote, token_estimates
 from sunstone.pricing import (
+    load_catalog,
+    monthly_windows,
     normalize,
     retrieve,
     save_catalog,
-    load_catalog,
-    monthly_windows,
     timestamp,
 )
-from sunstone.estimates import quote, token_estimates, provider_estimates
 
 SKU = "255D-4FF7-8DB3"
 SERVICE = "C7E2-9256-1C43"
@@ -208,7 +206,7 @@ def test_retrieval_paginates_preserves_raw_evidence_and_partial_failures(tmp_pat
         "2026-11",
         {SERVICE: {SKU}},
         session=session,
-        now=datetime(2026, 11, 14, tzinfo=timezone.utc),
+        now=datetime(2026, 11, 14, tzinfo=UTC),
         emit=lambda x: None,
     )
     assert catalog["status"] == "COMPLETE" and len(calls) == 4
@@ -229,7 +227,7 @@ def test_retrieval_paginates_preserves_raw_evidence_and_partial_failures(tmp_pat
                 status_code=403, json=lambda: {"error": {"message": "denied"}}
             )
         ),
-        now=datetime(2026, 11, 14, tzinfo=timezone.utc),
+        now=datetime(2026, 11, 14, tzinfo=UTC),
         emit=lambda x: None,
     )
     assert bad["status"] == "PARTIAL" and bad["missing"] and bad["errors"] and not bad["rates"]
@@ -247,7 +245,7 @@ def test_page_limit_is_not_complete_and_does_not_hide_missing_prices():
         {SERVICE: {SKU}},
         session=session,
         max_pages=1,
-        now=datetime(2026, 11, 14, tzinfo=timezone.utc),
+        now=datetime(2026, 11, 14, tzinfo=UTC),
         emit=lambda x: None,
     )
     assert catalog["status"] == "PARTIAL" and "page limit" in catalog["errors"][0]

@@ -1,6 +1,6 @@
 import csv
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("google.cloud.bigquery")
 
 from focus_fixtures import cost_row
+
 from sunstone.billing.gcp_focus import (
     download_gcp_focus_export,
     ingest_source_system,
@@ -40,7 +41,7 @@ def test_export_reads_real_line_items_with_bounded_query_and_preserves_details(
 ):
     row = cost_row("1.2")
     row["BilledCost"] = Decimal(row["BilledCost"])
-    row["ChargePeriodStart"] = datetime(2026, 11, 12, 12, tzinfo=timezone.utc)
+    row["ChargePeriodStart"] = datetime(2026, 11, 12, 12, tzinfo=UTC)
     row["x_Credits"] = [{"Amount": Decimal("-0.001234567890123"), "Type": "PROMOTION"}]
     row["x_CostType"] = "regular"
     client = query_client([row, row])
@@ -61,8 +62,8 @@ def test_export_reads_real_line_items_with_bounded_query_and_preserves_details(
     config = client.query.call_args.kwargs["job_config"]
     assert config.maximum_bytes_billed == 123456
     assert [parameter.value for parameter in config.query_parameters] == [
-        datetime(2026, 11, 1, tzinfo=timezone.utc),
-        datetime(2026, 12, 1, tzinfo=timezone.utc),
+        datetime(2026, 11, 1, tzinfo=UTC),
+        datetime(2026, 12, 1, tzinfo=UTC),
         "project-123",
     ]
     assert validate_focus_data(output.read_bytes(), "1.2").ok
@@ -119,7 +120,7 @@ def test_december_billing_window_advances_year(tmp_path, provenance_run):
         TABLE, "2026-12", tmp_path / "december.csv", provenance_run=provenance_run, client=client
     )
     parameters = client.query.call_args.kwargs["job_config"].query_parameters
-    assert parameters[1].value == datetime(2027, 1, 1, tzinfo=timezone.utc)
+    assert parameters[1].value == datetime(2027, 1, 1, tzinfo=UTC)
 
 
 def test_partial_metadata_failure_removes_only_this_exports_artifacts(
@@ -258,7 +259,7 @@ def test_a_failed_download_is_recorded_as_a_failure_event(tmp_path, provenance_r
 def test_landing_path_names_the_provider_billing_period_and_download_time(
     tmp_path, provenance_run
 ):
-    downloaded_at = datetime(2026, 11, 17, 18, 5, 29, tzinfo=timezone.utc)
+    downloaded_at = datetime(2026, 11, 17, 18, 5, 29, tzinfo=UTC)
 
     assert landing_path(tmp_path, "2026-11", downloaded_at) == (
         tmp_path / "gcp" / "2026-11" / "gcp-focus_2026-11_20261117T180529Z.csv"

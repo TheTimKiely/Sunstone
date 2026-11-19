@@ -11,9 +11,9 @@ import re
 import sys
 import time
 import uuid
-from dataclasses import dataclass, replace
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -45,7 +45,8 @@ USAGE_COLUMNS = [
     "metadata_json",
 ]
 MOCK_DOCUMENTS = (
-    "Fictional complaint: My bank charged the same monthly account fee twice. Please investigate and refund the duplicate charge.",
+    "Fictional complaint: My bank charged the same monthly account fee twice. Please investigate "
+    "and refund the duplicate charge.",
     "Fictional complaint: A loan that is not mine appears on my credit report. Please review the disputed entry.",
     "Fictional complaint: I cannot access my account after changing my phone. The recovery code never arrives.",
     "Fictional complaint: My payment was debited but the recipient has not received it. Please trace the payment.",
@@ -145,8 +146,8 @@ def load_documents(input_dir: Path | None, count: int) -> list[Document]:
 def create_clients(config: WorkloadConfig) -> CloudClients:
     try:
         from google import genai
-        from google.genai import types
         from google.cloud import bigquery, pubsub_v1, storage
+        from google.genai import types
     except ImportError as exc:
         raise RuntimeError('Install GCP dependencies with: pip install -e ".[gcp]"') from exc
     vertex = genai.Client(
@@ -168,7 +169,7 @@ def create_clients(config: WorkloadConfig) -> CloudClients:
 
 
 def _utc() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _usage_row(event: dict) -> dict:
@@ -276,9 +277,7 @@ def run_workload(
             raise ValueError("Document IDs must be short letters, digits, underscores or dashes")
         if not doc.text.strip() or len(doc.text.encode("utf-8")) > MAX_INPUT_BYTES:
             raise ValueError("Documents must be nonempty and at most 32 KiB UTF-8")
-    run_id = (
-        "r" + datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz") + "-" + uuid.uuid4().hex[:8]
-    )
+    run_id = "r" + datetime.now(UTC).strftime("%Y%m%dt%H%M%Sz") + "-" + uuid.uuid4().hex[:8]
     directory = output_dir / run_id
     directory.mkdir(parents=True, exist_ok=False)
     labels = {"application": "sunstone", "workload": "document-triage", "run_id": run_id}
@@ -650,7 +649,7 @@ def run_workload(
             ):
                 try:
                     getattr(client, method)()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - best-effort cleanup; warning printed
                     print(f"WARNING: {method} during client cleanup: {exc}", file=sys.stderr)
 
 
@@ -740,7 +739,7 @@ def main(argv: list[str] | None = None) -> int:
             label_tasks=args.label_tasks,
         )
         return 0
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - parser.exit(1) reports it
         parser.exit(1, f"ERROR: {exc}\n")
 
 

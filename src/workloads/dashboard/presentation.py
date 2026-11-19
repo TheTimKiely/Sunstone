@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -15,7 +15,7 @@ def when(value) -> str:
     try:
         return (
             datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-            .astimezone(timezone.utc)
+            .astimezone(UTC)
             .strftime("%d %b, %H:%M UTC")
         )
     except ValueError:
@@ -55,7 +55,7 @@ def frame(rows: list[dict]) -> pd.DataFrame:
 
 
 def kpis(values: list[tuple[str, str, str]]) -> None:
-    for col, (label, value, help_text) in zip(st.columns(len(values)), values):
+    for col, (label, value, help_text) in zip(st.columns(len(values)), values, strict=True):
         col.metric(label, value, border=True, help=help_text)
 
 

@@ -1,16 +1,15 @@
 """On-demand estimates, visibly separate from reported financial totals."""
 
-from pathlib import Path
 import os
-from sunstone.pricing import timestamp
+from pathlib import Path
 
 import streamlit as st
 
 from sunstone.estimates import provider_estimates, token_estimates
-from sunstone.pricing import PRICE_ROOT, load_catalog, read_catalog
+from sunstone.pricing import PRICE_ROOT, load_catalog, read_catalog, timestamp
 from workloads.dashboard import economics_data as data
-from workloads.dashboard.presentation import amount, chart, compact_number, frame, kpis, when
 from workloads.dashboard.data_labels import ESTIMATED_COST, data_label, latest
+from workloads.dashboard.presentation import amount, chart, compact_number, frame, kpis
 
 
 @st.cache_data(ttl=60, max_entries=8)
@@ -50,14 +49,15 @@ def estimates_panel(
             os.getenv("SUNSTONE_PRICE_DIR", str(PRICE_ROOT)),
             snapshot["source"],
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
         data_label(ESTIMATED_COST, activity_at=activity_at)
         st.error(str(exc), title="Could not verify price evidence")
         return
     data_label(ESTIMATED_COST, activity_at=activity_at, prices_at=catalog.get("retrieved_at"))
     if not catalog:
         st.info(
-            "No dated price catalog is stored for this month and currency. Retrieve prices with the command below; missing prices are not zero cost."
+            "No dated price catalog is stored for this month and currency. Retrieve prices with "
+            "the command below; missing prices are not zero cost."
         )
         st.code(
             f"sunstone pricing sync-gcp --period {period} --currency {currency}",
@@ -109,7 +109,8 @@ def estimates_panel(
         )
     if len(known) != len(rated):
         st.warning(
-            "Partial estimate: unpriced records are excluded from the known total and charts. Inspect the calculation details for reasons."
+            "Partial estimate: unpriced records are excluded from the known total and charts. "
+            "Inspect the calculation details for reasons."
         )
     if known:
         with st.sidebar:
@@ -182,16 +183,23 @@ def estimates_panel(
         with details:
             st.write(f"Exact known total: {amount(total, currency)}")
             st.caption(
-                "Quantity × price / base-unit conversion factor, rounded to 12 currency decimal places per component. Each price applies only inside its saved effective interval. Token estimates require both input and output prices and measurements."
+                "Quantity × price / base-unit conversion factor, rounded to 12 currency decimal "
+                "places per component. Each price applies only inside its saved effective "
+                "interval. Token estimates require both input and output prices and measurements."
             )
             if tokens:
                 st.caption(
-                    "Configured standard global text on-demand calls. Older telemetry without cache/modality measurements assumes uncached text. Known cached-content, non-text, tool-use, batch/provisioned, or location variants remain unpriced."
+                    "Configured standard global text on-demand calls. Older telemetry without "
+                    "cache/modality measurements assumes uncached text. Known cached-content, "
+                    "non-text, tool-use, batch/provisioned, or location variants remain unpriced."
                 )
             st.dataframe(
                 frame(rated),
                 hide_index=True,
-                alt="Per-record estimates, missing-price reasons, component quantities, rates and price-version identities",
+                alt=(
+                    "Per-record estimates, missing-price reasons, component quantities, rates and "
+                    "price-version identities"
+                ),
             )
             st.dataframe(
                 frame(
@@ -218,7 +226,8 @@ def estimates_panel(
                 alt="Dated public price versions with pricing-unit conversion and tiers",
             )
             st.caption(
-                f"Catalog ID: {catalog['catalog_id']}. Stored prices and source evidence only; calculated estimates are not persisted."
+                f"Catalog ID: {catalog['catalog_id']}. Stored prices and source evidence only; "
+                f"calculated estimates are not persisted."
             )
             for error in catalog.get("errors", []):
                 st.warning(error)

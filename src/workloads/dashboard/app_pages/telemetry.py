@@ -1,5 +1,6 @@
 import streamlit as st
-from workloads.dashboard.economics_view import settings, add_data, telemetry_panel, audit_panel
+
+from workloads.dashboard.economics_view import add_data, audit_panel, settings, telemetry_panel
 
 st.title("Telemetry & audits")
 project, period, audits = settings("telemetry")

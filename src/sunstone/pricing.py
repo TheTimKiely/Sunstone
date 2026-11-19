@@ -6,10 +6,10 @@ import csv
 import hashlib
 import json
 import re
-from typing import Any
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -26,11 +26,11 @@ def timestamp(value) -> datetime:
     result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     if result.tzinfo is None:
         raise ValueError("Pricing and usage timestamps must include a timezone")
-    return result.astimezone(timezone.utc)
+    return result.astimezone(UTC)
 
 
 def iso(value: datetime) -> str:
-    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def token_bindings() -> dict:
@@ -84,7 +84,7 @@ def monthly_windows(start: datetime, end: datetime):
                 month=local.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0
             )
         )
-        stop = min(end, boundary.astimezone(timezone.utc))
+        stop = min(end, boundary.astimezone(UTC))
         yield start, stop
         start = stop
 
@@ -157,9 +157,7 @@ def retrieve(
 ) -> dict:
     start, end = period_bounds(period)
     # Avoid provider clock skew/future-time rejection; do not extrapolate prices beyond evidence.
-    end = min(
-        end, (now or datetime.now(timezone.utc)).replace(microsecond=0) - timedelta(minutes=5)
-    )
+    end = min(end, (now or datetime.now(UTC)).replace(microsecond=0) - timedelta(minutes=5))
     if start >= end or max_pages < 1 or not re.fullmatch(r"[A-Z]{3}", currency):
         raise ValueError("Choose a started month, ISO currency, and positive page limit")
     if not wanted or any(
@@ -182,7 +180,7 @@ def retrieve(
         "project": project,
         "period": period,
         "currency": currency,
-        "retrieved_at": (now or datetime.now(timezone.utc)).isoformat(),
+        "retrieved_at": (now or datetime.now(UTC)).isoformat(),
         "source_url": "https://cloudbilling.googleapis.com/v1/services/*/skus",
         "basis": "PUBLIC_LIST",
         "rates": [],
@@ -215,9 +213,10 @@ def retrieve(
                             }
                         )
                         if response.status_code != 200:
-                            raise RuntimeError(
-                                f"HTTP {response.status_code}: {payload.get('error', {}).get('message', 'Pricing request failed')}"
+                            error_message = payload.get("error", {}).get(
+                                "message", "Pricing request failed"
                             )
+                            raise RuntimeError(f"HTTP {response.status_code}: {error_message}")
                         for sku in payload.get("skus", []):
                             if sku["skuId"] in needed:
                                 result["rates"].extend(
@@ -234,7 +233,7 @@ def retrieve(
                         params["pageToken"] = token
                     else:
                         raise RuntimeError(f"Price catalog page limit ({max_pages}) reached")
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - recorded in the catalog errors; status is not COMPLETE
                     result["errors"].append(f"{service}: {exc}")
                 for sku in sorted(needed - found):
                     result["missing"].append(

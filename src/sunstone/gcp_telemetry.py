@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 # Units remain in provider form: CPU utilization is a fraction, not percent.
@@ -61,7 +61,7 @@ def collect_monitoring(
     A bounded page count prevents an unexpectedly large telemetry download.
     Incomplete or inaccessible metrics are reported explicitly, never as zero.
     """
-    end = min(end, now or datetime.now(timezone.utc))
+    end = min(end, now or datetime.now(UTC))
     result: dict[str, Any] = {
         "project": project,
         "start": start.isoformat(),
@@ -136,7 +136,7 @@ def collect_monitoring(
                 entry["point_count"] = sum(
                     len(series.get("points", [])) for series in entry["time_series"]
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - recorded in the result, which ends PARTIAL or ERROR
                 entry.setdefault("status", "ERROR")
                 entry["error"] = str(exc)
                 result["errors"].append(f"{metric}: {exc}")
@@ -147,7 +147,7 @@ def collect_monitoring(
             if any(item["time_series"] for item in result["metrics"])
             else "EMPTY"
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - recorded in the result, which ends PARTIAL or ERROR
         result.update(status="ERROR")
         result["errors"].append(str(exc))
     finally:

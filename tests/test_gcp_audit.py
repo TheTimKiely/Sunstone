@@ -1,7 +1,6 @@
 import csv
-import io
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +9,7 @@ import pytest
 pytest.importorskip("google.cloud.bigquery")
 
 from focus_fixtures import cost_row
+
 from sunstone.billing.gcp_audit import USAGE_COLUMNS, local_usage, merge_usage, sync_gcp
 
 PROJECT = "project-test"
@@ -87,7 +87,7 @@ class AuditClient:
             table_id=table.split(".")[-1],
             location="US",
             num_rows=self.billing_rows,
-            modified=datetime.now(timezone.utc),
+            modified=datetime.now(UTC),
         )
 
     def list_datasets(self, **kwargs):
@@ -108,7 +108,7 @@ class AuditClient:
         if "lab_ai_requests" in sql:
             row = {
                 **usage_row(),
-                "occurred_at": datetime(2026, 11, 13, 21, tzinfo=timezone.utc),
+                "occurred_at": datetime(2026, 11, 13, 21, tzinfo=UTC),
                 "successful": True,
             }
             result = Rows([row] if self.cloud_usage else [])
@@ -306,6 +306,7 @@ def test_rejects_invalid_inputs_before_any_query(audit_setup):
 
 def test_cli_local_check_is_usable_without_placeholder_paths(audit_setup):
     from typer.testing import CliRunner
+
     from sunstone.cli import app
 
     args = [
@@ -331,8 +332,9 @@ def test_cli_local_check_is_usable_without_placeholder_paths(audit_setup):
 
 def test_cli_partial_audit_has_nonzero_exit_code(audit_setup, monkeypatch):
     from typer.testing import CliRunner
-    from sunstone.cli import app
+
     import sunstone.billing.gcp_audit as module
+    from sunstone.cli import app
 
     original = module.sync_gcp
 
@@ -365,6 +367,7 @@ def test_standalone_download_prints_a_complete_import_command_with_the_sidecar(
     tmp_path, monkeypatch
 ):
     from typer.testing import CliRunner
+
     from sunstone.cli import app
 
     output = tmp_path / "my export.csv"
@@ -403,6 +406,7 @@ def test_download_takes_missing_options_from_config_toml_and_lands_under_raw_dat
     tmp_path, monkeypatch
 ):
     from typer.testing import CliRunner
+
     from sunstone.cli import app
 
     config = tmp_path / "config.toml"
@@ -444,6 +448,7 @@ def test_download_takes_missing_options_from_config_toml_and_lands_under_raw_dat
 
 def test_download_without_a_table_or_config_file_fails_with_exit_code_1(tmp_path):
     from typer.testing import CliRunner
+
     from sunstone.cli import app
 
     result = CliRunner().invoke(
@@ -463,7 +468,7 @@ def test_download_without_a_table_or_config_file_fails_with_exit_code_1(tmp_path
 
 @pytest.mark.parametrize("domain", ["usage", "billing"])
 def test_default_commands_do_not_read_any_telemetry_source(audit_setup, monkeypatch, domain):
-    from sunstone.billing.gcp_audit import sync_usage_gcp, sync_billing_gcp
+    from sunstone.billing.gcp_audit import sync_billing_gcp, sync_usage_gcp
 
     def forbidden(*args, **kwargs):
         raise AssertionError("Telemetry must not be accessed without --telemetry")
@@ -531,6 +536,7 @@ def test_telemetry_flag_calls_monitoring_and_persists_raw_metrics(audit_setup):
 
 def test_billing_cli_rejects_telemetry_options():
     from typer.testing import CliRunner
+
     from sunstone.cli import app
 
     for option in ("--telemetry", "--local-only", "--usage-root"):
@@ -540,8 +546,9 @@ def test_billing_cli_rejects_telemetry_options():
 
 def test_cli_usage_defaults_to_no_telemetry(audit_setup, monkeypatch):
     from typer.testing import CliRunner
-    from sunstone.cli import app
+
     import sunstone.billing.gcp_audit as module
+    from sunstone.cli import app
 
     original = module.sync_gcp
 

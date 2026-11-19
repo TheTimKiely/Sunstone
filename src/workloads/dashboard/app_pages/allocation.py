@@ -1,7 +1,8 @@
 import streamlit as st
-from workloads.dashboard.economics_view import settings, load_data, add_data
-from workloads.dashboard.allocation_view import allocation_panel, sync_controls
+
 from workloads.dashboard.allocation_example import example
+from workloads.dashboard.allocation_view import allocation_panel, sync_controls
+from workloads.dashboard.economics_view import add_data, load_data, settings
 
 st.title("Cost allocation")
 with st.sidebar:
@@ -12,7 +13,8 @@ with st.sidebar:
     )
 if dataset == "Five-department example":
     st.warning(
-        "Synthetic learning example: $20 of illustrative charges and five distinct tasks. These records are separate from imported data and never enter the database."
+        "Synthetic learning example: $20 of illustrative charges and five distinct tasks. These "
+        "records are separate from imported data and never enter the database."
     )
     snapshot = example()
     allocation_panel(snapshot)

@@ -10,7 +10,7 @@ import hashlib
 import io
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
@@ -159,7 +159,8 @@ def read_postgres(project: str, period: str) -> dict:
     def rows(conn, sql, params):
         cursor = conn.execute(sql, params)
         records = [
-            dict(zip([col.name for col in cursor.description], row)) for row in cursor.fetchall()
+            dict(zip([col.name for col in cursor.description], row, strict=True))
+            for row in cursor.fetchall()
         ]
         if len(records) > MAX_ROWS:
             raise ValueError(
@@ -204,7 +205,7 @@ def read_postgres(project: str, period: str) -> dict:
         "costs": costs,
         "usage": usage,
         "unattributed_usage": unknown,
-        "loaded_at": datetime.now(timezone.utc).isoformat(),
+        "loaded_at": datetime.now(UTC).isoformat(),
     }
 
 

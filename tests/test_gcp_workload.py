@@ -10,8 +10,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from workloads.gcp import gcp_ai_workload as workload
 from sunstone.validation import validate_csv
+from workloads.gcp import gcp_ai_workload as workload
 
 
 @pytest.fixture

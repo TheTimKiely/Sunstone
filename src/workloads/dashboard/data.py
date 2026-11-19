@@ -11,11 +11,10 @@ import json
 import math
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
-
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_RUNS_ROOT = REPO_ROOT / "data/local/gcp-workloads"
@@ -50,7 +49,7 @@ def run_label(run: RunSnapshot) -> str:
         )
         if started.tzinfo is None:
             raise ValueError("Timestamp has no timezone")
-        label_time = started.astimezone(timezone.utc).strftime("%d %b %H:%M")
+        label_time = started.astimezone(UTC).strftime("%d %b %H:%M")
     except (ValueError, TypeError, OverflowError):
         label_time = "Unknown time"
     # Typographic spaces remain visible in Markdown radio labels, unlike repeated ASCII spaces.

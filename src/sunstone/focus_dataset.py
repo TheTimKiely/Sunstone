@@ -16,7 +16,7 @@ import json
 import re
 import sys
 from collections.abc import Iterable
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import cache
 from importlib.resources import files
@@ -285,5 +285,5 @@ def plain_decimal_text(value: float) -> str:
 def utc_text(moment: datetime) -> str:
     """ISO 8601 in UTC, ending in Z. A time without a zone is taken to be UTC, as FOCUS requires."""
     if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
-    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")

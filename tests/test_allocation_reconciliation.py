@@ -1,10 +1,9 @@
 import copy
-import json
 from decimal import Decimal
 
 from sunstone.allocation import allocate, reconcile_requests
-from workloads.dashboard.allocation_example import example
 from workloads.dashboard.allocation_data import allocation_rows, cost_label, freshness
+from workloads.dashboard.allocation_example import example
 
 
 def single_request():

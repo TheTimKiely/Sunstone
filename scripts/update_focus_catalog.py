@@ -33,7 +33,11 @@ def constraint(text: str, name: str) -> str:
 
 def main() -> None:
     catalog = {
-        "attribution": "Derived from the FinOps Open Cost and Usage Specification, Joint Development Foundation Projects, LLC, CC BY 4.0. Column constraints abridged for ingestion; not a conformance certification.",
+        "attribution": (
+            "Derived from the FinOps Open Cost and Usage Specification, Joint Development "
+            "Foundation Projects, LLC, CC BY 4.0. Column constraints abridged for ingestion; not "
+            "a conformance certification."
+        ),
         "license": "https://creativecommons.org/licenses/by/4.0/",
         "versions": {},
     }

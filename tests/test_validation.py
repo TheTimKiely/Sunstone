@@ -6,7 +6,6 @@ from pathlib import Path
 from sunstone.config import REPO_ROOT
 from sunstone.validation import infer_domain, validate_csv
 
-
 SAMPLE = REPO_ROOT / "data" / "sample"
 
 

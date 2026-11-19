@@ -1,5 +1,6 @@
 import streamlit as st
-from workloads.dashboard.economics_view import settings, load_data, add_data, provider_panel
+
+from workloads.dashboard.economics_view import add_data, load_data, provider_panel, settings
 from workloads.dashboard.pricing_view import estimates_panel
 
 st.title("Billing")

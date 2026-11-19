@@ -5,8 +5,8 @@ import json
 from decimal import Decimal
 
 import pytest
-
 from focus_fixtures import cost_row
+
 from sunstone.billing.gcp_audit import USAGE_COLUMNS
 from workloads.dashboard import economics_data as data
 

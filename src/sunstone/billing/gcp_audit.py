@@ -10,13 +10,14 @@ import hashlib
 import io
 import json
 import re
+from collections.abc import Callable
+from datetime import UTC, datetime
 from decimal import Decimal, localcontext
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
-from sunstone.config import REPO_ROOT, Settings
+from sunstone.config import GCP_CONFIG_PATH, REPO_ROOT, Settings
 from sunstone.focus_dataset import (
     GCP_NATIVE_PROFILE,
     focus_csv_text,
@@ -25,16 +26,21 @@ from sunstone.focus_dataset import (
 )
 from sunstone.provenance import ProvenanceRun
 from sunstone.validation import validate_csv_data
+
 from .gcp_focus import download_gcp_focus_export
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config/gcp_config.json"
-USAGE_COLUMNS = "usage_id use_case_id workload_id task_id experiment_id occurred_at provider model_id operation_name input_tokens output_tokens latency_ms successful error_code tool_calls evidence_class source_system source_record_id metadata_json".split()
+DEFAULT_CONFIG = GCP_CONFIG_PATH
+USAGE_COLUMNS = (
+    "usage_id use_case_id workload_id task_id experiment_id occurred_at provider model_id "
+    "operation_name input_tokens output_tokens latency_ms successful error_code tool_calls "
+    "evidence_class source_system source_record_id metadata_json"
+).split()
 
 
 def period_bounds(period: str) -> tuple[datetime, datetime]:
     if not re.fullmatch(r"\d{4}-\d{2}", period):
         raise ValueError("Billing period must be YYYY-MM")
-    start = datetime.strptime(period, "%Y-%m").replace(tzinfo=timezone.utc)
+    start = datetime.strptime(period, "%Y-%m").replace(tzinfo=UTC)
     end = (
         start.replace(year=start.year + 1, month=1)
         if start.month == 12
@@ -49,7 +55,7 @@ def _usage_key(row: dict) -> dict:
     if normalized["occurred_at"]:
         normalized["occurred_at"] = (
             datetime.fromisoformat(normalized["occurred_at"].replace("Z", "+00:00"))
-            .astimezone(timezone.utc)
+            .astimezone(UTC)
             .isoformat()
         )
     for name in ("input_tokens", "output_tokens", "latency_ms", "tool_calls"):
@@ -215,7 +221,7 @@ def summarize_provider_usage(path: Path) -> dict:
         currencies.setdefault(row["BillingCurrency"], []).append(row)
     meters = []
     for key, records in sorted(grouped.items()):
-        meter = dict(zip(dimensions, key))
+        meter = dict(zip(dimensions, key, strict=True))
         meter["records"] = len(records)
         for field in ("ConsumedQuantity", "PricingQuantity", "BilledCost", "EffectiveCost"):
             values = [record.get(field) or "" for record in records]
@@ -332,7 +338,7 @@ def sync_gcp(
         raise ValueError("--local-only cannot be combined with --ingest")
     if maximum_bytes_billed < 10 * 1024 * 1024:
         raise ValueError("Query budget must be at least 10 MiB")
-    period = period or datetime.now(timezone.utc).strftime("%Y-%m")
+    period = period or datetime.now(UTC).strftime("%Y-%m")
     start, end = period_bounds(period)
     config = json.loads(config_path.read_text(encoding="utf-8-sig"))
     project = config["gcp_project"]
@@ -350,9 +356,7 @@ def sync_gcp(
         r"[A-Za-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_focus_[A-Za-z0-9_-]+", focus_table
     ):
         raise ValueError("Invalid fully qualified FOCUS table identifier")
-    directory = output_root / (
-        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8]
-    )
+    directory = output_root / (datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
     directory.mkdir(parents=True, exist_ok=False)
     report: dict[str, Any] = {
         "command": domain,
@@ -360,7 +364,7 @@ def sync_gcp(
         "project": project,
         "billing_project": billing_project or project,
         "billing_period": period,
-        "started_at": datetime.now(timezone.utc).isoformat(),
+        "started_at": datetime.now(UTC).isoformat(),
         "directory": str(directory.resolve()),
         "queries": [],
         "errors": [],
@@ -381,8 +385,10 @@ def sync_gcp(
             usage_safe = not report["local_usage"]["errors"]
             emit(
                 f"Local usage: {len(rows)} attempts; {report['local_usage']['successful']} successful; "
-                f"known input tokens={report['local_usage']['input_tokens']['known_total']} (missing={report['local_usage']['input_tokens']['missing_count']}); "
-                f"known output tokens={report['local_usage']['output_tokens']['known_total']} (missing={report['local_usage']['output_tokens']['missing_count']})"
+                f"known input tokens={report['local_usage']['input_tokens']['known_total']} "
+                f"(missing={report['local_usage']['input_tokens']['missing_count']}); "
+                f"known output tokens={report['local_usage']['output_tokens']['known_total']} "
+                f"(missing={report['local_usage']['output_tokens']['missing_count']})"
             )
         if not local_only:
             from google.cloud import bigquery
@@ -407,7 +413,8 @@ def sync_gcp(
                     cloud_rows = _query(
                         budget,
                         f"SELECT {', '.join(USAGE_COLUMNS)} FROM `{telemetry_table}` "
-                        "WHERE occurred_at >= @start AND occurred_at < @end AND source_system = 'gcp-vertex-ai' AND evidence_class = 'OBSERVED'",
+                        "WHERE occurred_at >= @start AND occurred_at < @end AND source_system = "
+                        "'gcp-vertex-ai' AND evidence_class = 'OBSERVED'",
                         params[1:],
                         table.location,
                     )
@@ -423,7 +430,7 @@ def sync_gcp(
                     emit(
                         f"BigQuery usage: {len(unique_cloud)} unique requests; local/cloud combined: {len(rows)}"
                     )
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - recorded in the audit report, which ends PARTIAL or ERROR
                     report["cloud_usage"] = {"status": "ERROR", "error": str(exc)}
                     report["errors"].append(f"Telemetry check: {exc}")
                     if isinstance(exc, ValueError):
@@ -445,7 +452,7 @@ def sync_gcp(
             discovery_complete = True
             try:
                 datasets = list(client.list_datasets(project=billing_project or project))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - recorded in the audit report, which ends PARTIAL or ERROR
                 datasets = []
                 discovery_complete = False
                 report["errors"].append(f"Dataset discovery (not proof of no billing): {exc}")
@@ -462,7 +469,7 @@ def sync_gcp(
                         ):
                             full_name = f"{item.project}.{item.dataset_id}.{name}"
                             discovered[full_name] = client.get_table(full_name)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - recorded in the audit report, which ends PARTIAL or ERROR
                     discovery_complete = False
                     report["errors"].append(f"Table discovery in {item.dataset_id}: {exc}")
             if focus_table and focus_table not in discovered:
@@ -502,9 +509,23 @@ def sync_gcp(
                         )
                 try:
                     if kind == "focus":
-                        sql = f"SELECT COUNT(*) AS project_rows, COUNTIF(BillingPeriodStart >= @start AND BillingPeriodStart < @end) AS period_rows, MIN(BillingPeriodStart) AS first_billing_period, MAX(BillingPeriodStart) AS last_billing_period, MIN(ChargePeriodStart) AS first_usage, MAX(ChargePeriodEnd) AS last_usage FROM `{name}` WHERE SubAccountId = @project"
+                        sql = (
+                            f"SELECT COUNT(*) AS project_rows, COUNTIF(BillingPeriodStart >= "
+                            f"@start AND BillingPeriodStart < @end) AS period_rows, "
+                            f"MIN(BillingPeriodStart) AS first_billing_period, "
+                            f"MAX(BillingPeriodStart) AS last_billing_period, "
+                            f"MIN(ChargePeriodStart) AS first_usage, MAX(ChargePeriodEnd) AS "
+                            f"last_usage FROM `{name}` WHERE SubAccountId = @project"
+                        )
                     else:
-                        sql = f"SELECT COUNT(*) AS project_rows, COUNTIF(invoice.month = @invoice) AS period_rows, COUNTIF(usage_start_time >= @start AND usage_start_time < @end) AS usage_period_rows, MIN(usage_start_time) AS first_usage, MAX(usage_end_time) AS last_usage, MAX(export_time) AS latest_provider_export FROM `{name}` WHERE project.id = @project"
+                        sql = (
+                            f"SELECT COUNT(*) AS project_rows, COUNTIF(invoice.month = @invoice) "
+                            f"AS period_rows, COUNTIF(usage_start_time >= @start AND "
+                            f"usage_start_time < @end) AS usage_period_rows, "
+                            f"MIN(usage_start_time) AS first_usage, MAX(usage_end_time) AS "
+                            f"last_usage, MAX(export_time) AS latest_provider_export FROM "
+                            f"`{name}` WHERE project.id = @project"
+                        )
                     query_params = (
                         params
                         if kind == "focus"
@@ -524,9 +545,10 @@ def sync_gcp(
                         else "EMPTY"
                     )
                     emit(
-                        f"Billing {kind}: {state['period_rows']} selected invoice-month rows; {state['project_rows']} project rows overall ({name})"
+                        f"Billing {kind}: {state['period_rows']} selected invoice-month rows; "
+                        f"{state['project_rows']} project rows overall ({name})"
                     )
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - recorded in the audit report, which ends PARTIAL or ERROR
                     state.update(status="ERROR", error=str(exc))
                     report["errors"].append(f"Billing query {name}: {exc}")
             eligible = [
@@ -538,7 +560,9 @@ def sync_gcp(
                     "status": "NO_VISIBLE_EXPORT" if discovery_complete else "DISCOVERY_INCOMPLETE"
                 }
                 report["diagnoses"].append(
-                    "No accessible native FOCUS export found. Standard/detailed exports are separate; check Cloud Billing FOCUS export configuration and billing-project permissions."
+                    "No accessible native FOCUS export found. Standard/detailed exports are "
+                    "separate; check Cloud Billing FOCUS export configuration and billing-project "
+                    "permissions."
                 )
             elif len(eligible) != 1:
                 report["focus"] = {"status": "AMBIGUOUS", "candidates": eligible}
@@ -582,16 +606,18 @@ def sync_gcp(
                             "ProviderConformanceWarnings", []
                         )
                         report["diagnoses"].extend(meta.get("ProviderConformanceWarnings", []))
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001 - recorded in the audit report, which ends PARTIAL or ERROR
                         report["focus"].update(status="EXPORT_ERROR", error=str(exc))
                         report["errors"].append(f"FOCUS download: {exc}")
                 elif selected["status"] == "EMPTY":
                     report["diagnoses"].append(
-                        "The FOCUS export exists but has no provider cost-and-usage rows for this project. This does not establish whether operational activity occurred."
+                        "The FOCUS export exists but has no provider cost-and-usage rows for this "
+                        "project. This does not establish whether operational activity occurred."
                     )
                 elif selected["status"] == "OTHER_PERIOD":
                     report["diagnoses"].append(
-                        "Billing rows exist in other invoice periods. Compare first/last billing periods and usage times; rerun with the appropriate --billing-period."
+                        "Billing rows exist in other invoice periods. Compare first/last billing "
+                        "periods and usage times; rerun with the appropriate --billing-period."
                     )
         if telemetry:
             rows = project_usage(rows, project)
@@ -607,11 +633,15 @@ def sync_gcp(
                 )
                 if not focus_paths:
                     report["diagnoses"].append(
-                        "Measured usage exists. No provider cost file was imported; do not interpret missing billing as no usage or estimate a financial charge from tokens."
+                        "Measured usage exists. No provider cost file was imported; do not "
+                        "interpret missing billing as no usage or estimate a financial charge "
+                        "from tokens."
                     )
             else:
                 report["diagnoses"].append(
-                    "No usage evidence found in the selected UTC month in accessible sources. Check project, usage root, telemetry permissions, and period; provider billing may still exist."
+                    "No usage evidence found in the selected UTC month in accessible sources. "
+                    "Check project, usage root, telemetry permissions, and period; provider "
+                    "billing may still exist."
                 )
         if telemetry:
             report["application_usage"] = report.pop("usage")
@@ -634,7 +664,8 @@ def sync_gcp(
                 }
             for cost in provider["cost_totals"]:
                 emit(
-                    f"Provider costs: billed={cost['billed_cost']} effective={cost['effective_cost']} {cost['currency']}"
+                    f"Provider costs: billed={cost['billed_cost']} "
+                    f"effective={cost['effective_cost']} {cost['currency']}"
                 )
         else:
             report["provider_usage" if domain == "usage" else "billing_summary"] = {
@@ -708,7 +739,7 @@ def sync_gcp(
             if domain == "usage"
             else "BILLING_UNAVAILABLE"
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - recorded in the audit report, which ends PARTIAL or ERROR
         report["errors"].append(str(exc))
         report["status"] = "ERROR"
     finally:
@@ -726,7 +757,7 @@ def sync_gcp(
                 report["application_usage"]["sha256"] = hashlib.sha256(
                     fallback.read_bytes()
                 ).hexdigest()
-        report["finished_at"] = datetime.now(timezone.utc).isoformat()
+        report["finished_at"] = datetime.now(UTC).isoformat()
         report["maximum_bytes_billed"] = maximum_bytes_billed
         report["query_bytes_billed"] = budget.used if budget else 0
         report["report_path"] = str((directory / "audit.json").resolve())

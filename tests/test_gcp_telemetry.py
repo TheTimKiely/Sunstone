@@ -1,11 +1,11 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from sunstone.gcp_telemetry import METRICS, collect_monitoring
 
-START = datetime(2026, 11, 1, tzinfo=timezone.utc)
-END = datetime(2026, 12, 1, tzinfo=timezone.utc)
-NOW = datetime(2026, 11, 14, tzinfo=timezone.utc)
+START = datetime(2026, 11, 1, tzinfo=UTC)
+END = datetime(2026, 12, 1, tzinfo=UTC)
+NOW = datetime(2026, 11, 14, tzinfo=UTC)
 
 
 class Session:

@@ -15,16 +15,15 @@ from uuid import uuid4
 import pytest
 
 psycopg = pytest.importorskip("psycopg")
-from psycopg import sql
-from psycopg.conninfo import make_conninfo
-from psycopg.rows import dict_row
-from typer.testing import CliRunner
+from psycopg import sql  # noqa: E402 - imported after the setup above, on purpose
+from psycopg.conninfo import make_conninfo  # noqa: E402 - imported after the setup above, on purpose
+from psycopg.rows import dict_row  # noqa: E402 - imported after the setup above, on purpose
+from typer.testing import CliRunner  # noqa: E402 - imported after the setup above, on purpose
 
-from sunstone import cli
-from sunstone.config import REPO_ROOT, Settings
-from sunstone.db import initialize_database
-from sunstone.ingestion import ingest_cost, ingest_labor, ingest_usage
-
+from sunstone import cli  # noqa: E402 - imported after the setup above, on purpose
+from sunstone.config import REPO_ROOT, Settings  # noqa: E402 - imported after the setup above, on purpose
+from sunstone.db import initialize_database  # noqa: E402 - imported after the setup above, on purpose
+from sunstone.ingestion import ingest_cost, ingest_labor, ingest_usage  # noqa: E402 - imported after the setup above, on purpose
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("SUNSTONE_TEST_DATABASE_URL"),

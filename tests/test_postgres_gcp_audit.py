@@ -3,9 +3,11 @@
 import os
 from contextlib import contextmanager
 from decimal import Decimal
+
 import pytest
 from test_gcp_audit import audit_setup
 from test_postgres_provenance import database_settings, initialized_settings, psycopg
+
 from sunstone.db import initialize_database
 
 pytestmark = pytest.mark.skipif(
@@ -18,9 +20,10 @@ def test_full_audit_download_ingestion_is_idempotent_and_empty_billing_keeps_cos
     initialized_settings, audit_setup, billing_rows
 ):
     from test_gcp_audit import AuditClient
+
     from sunstone.billing.gcp_audit import sync_gcp
-    from sunstone.ingestion import ingest_cost
     from sunstone.config import REPO_ROOT
+    from sunstone.ingestion import ingest_cost
 
     with psycopg.connect(initialized_settings.database_url) as conn:
         ingest_cost(conn, REPO_ROOT / "data/sample/focus_cost.csv")
@@ -58,6 +61,7 @@ def test_native_google_preview_import_keeps_unknown_invoice_fields_null(
     initialized_settings, audit_setup
 ):
     from test_gcp_audit import GooglePreviewClient
+
     from sunstone.billing.gcp_audit import sync_gcp
 
     @contextmanager
@@ -88,7 +92,8 @@ def test_both_default_commands_ingest_one_shared_cost_snapshot_without_touching_
     initialized_settings, audit_setup
 ):
     from test_gcp_audit import GooglePreviewClient
-    from sunstone.billing.gcp_audit import sync_usage_gcp, sync_billing_gcp
+
+    from sunstone.billing.gcp_audit import sync_billing_gcp, sync_usage_gcp
 
     class CostConnection:
         def __init__(self, conn):

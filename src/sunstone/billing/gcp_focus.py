@@ -17,7 +17,7 @@ import json
 import logging
 import re
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +44,7 @@ TABLE_ID_PATTERN = re.compile(
 
 def landing_path(raw_data_dir: Path, billing_period: str, downloaded_at: datetime) -> Path:
     """Where a download lands: <raw data>/gcp/<billing period>/gcp-focus_<billing period>_<download time>.csv."""
-    download_time = downloaded_at.astimezone(timezone.utc).strftime(DOWNLOAD_TIME_FORMAT)
+    download_time = downloaded_at.astimezone(UTC).strftime(DOWNLOAD_TIME_FORMAT)
     return (
         raw_data_dir
         / PROVIDER
@@ -85,7 +85,7 @@ def download_gcp_focus_export(
         raise ValueError("Expected a fully qualified native Google FOCUS billing table ID")
     if not BILLING_PERIOD_PATTERN.fullmatch(billing_period):
         raise ValueError("billing_period must be YYYY-MM")
-    start = datetime.strptime(billing_period, "%Y-%m").replace(tzinfo=timezone.utc)
+    start = datetime.strptime(billing_period, "%Y-%m").replace(tzinfo=UTC)
     end = (
         start.replace(year=start.year + 1, month=1)
         if start.month == 12
@@ -172,7 +172,7 @@ def download_gcp_focus_export(
             "BillingPeriod": billing_period,
             "SubAccountId": sub_account,
             "PeriodSelection": "provider-period-start-in-calendar-month",
-            "ExportedAt": datetime.now(timezone.utc).isoformat(),
+            "ExportedAt": datetime.now(UTC).isoformat(),
             "QueryJobId": job.job_id,
             "QueryLocation": location,
             "QuerySha256": hashlib.sha256(query.encode()).hexdigest(),

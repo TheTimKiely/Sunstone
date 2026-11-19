@@ -4,14 +4,14 @@ import csv
 import hashlib
 import io
 import json
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any
 from uuid import UUID, uuid4
 
-from .validation import validate_csv_data
 from .bulk import bulk_upsert
-
+from .validation import validate_csv_data
 
 # Bump a domain's version when its CSV-to-fact transformation changes.
 TRANSFORMATION_VERSIONS = {

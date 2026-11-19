@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,6 +13,15 @@ import pandas as pd
 import streamlit as st
 
 from workloads.dashboard import economics_data as data
+from workloads.dashboard.data_labels import (
+    APPLICATION_USAGE,
+    PROVIDER_COST,
+    PROVIDER_TELEMETRY,
+    PROVIDER_USAGE,
+    data_label,
+    latest,
+    snapshot_label,
+)
 from workloads.dashboard.presentation import (
     amount,
     chart,
@@ -21,15 +30,6 @@ from workloads.dashboard.presentation import (
     kpis,
     quantity_text,
     when,
-)
-from workloads.dashboard.data_labels import (
-    APPLICATION_USAGE,
-    PROVIDER_COST,
-    PROVIDER_USAGE,
-    PROVIDER_TELEMETRY,
-    data_label,
-    latest,
-    snapshot_label,
 )
 
 
@@ -53,7 +53,7 @@ def settings(page: str) -> tuple[str, str, list[data.Audit]]:
         project = st.text_input("GCP project", default_project, key=page + ":project")
         period = st.text_input(
             "Month",
-            datetime.now(timezone.utc).strftime("%Y-%m"),
+            datetime.now(UTC).strftime("%Y-%m"),
             key=page + ":period",
             help="Provider records use invoice month. Application and monitoring data use UTC activity time.",
         )
@@ -107,7 +107,7 @@ def load_data(page: str, project: str, period: str, audits: list[data.Audit]) ->
                 if source == "PostgreSQL imports"
                 else data.downloaded_data(audits)
             )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
         st.error(str(exc), title="Could not read this data source")
         st.caption(
             "Check DATABASE_URL and run sunstone db init for PostgreSQL. Refresh after correcting the source."
@@ -123,7 +123,8 @@ def load_data(page: str, project: str, period: str, audits: list[data.Audit]) ->
     )
     if result.get("unattributed_usage"):
         st.warning(
-            f"{result['unattributed_usage']} older GCP application record(s) have no project ID and are excluded. Reimport through usage sync-gcp --telemetry --ingest."
+            f"{result['unattributed_usage']} older GCP application record(s) have no project ID "
+            f"and are excluded. Reimport through usage sync-gcp --telemetry --ingest."
         )
     result.update(project=project, period=period)
     return result
@@ -146,7 +147,9 @@ def add_data(page: str, period: str) -> None:
         )
         st.code(command, language="powershell")
         st.caption(
-            "The CLI uses the project in gcp_config.json. Downloads are saved locally; --ingest also writes PostgreSQL. Viewing this dashboard does not collect new cloud data or run workloads."
+            "The CLI uses the project in gcp_config.json. Downloads are saved locally; --ingest "
+            "also writes PostgreSQL. Viewing this dashboard does not collect new cloud data or "
+            "run workloads."
         )
 
 
@@ -193,7 +196,8 @@ def provider_panel(snapshot: dict, page: str) -> None:
             ]
         )
         st.info(
-            "No provider charges are available for this month and source. Missing billing data does not mean zero cost.",
+            "No provider charges are available for this month and source. Missing billing data "
+            "does not mean zero cost.",
             title="Provider costs unavailable",
         )
         return
@@ -218,7 +222,10 @@ def provider_panel(snapshot: dict, page: str) -> None:
                 description + f" Exact total: {amount(value, currency)}.",
             )
             for name, value, description in zip(
-                ("Billed cost", "Effective cost", "List cost"), cost_totals, descriptions
+                ("Billed cost", "Effective cost", "List cost"),
+                cost_totals,
+                descriptions,
+                strict=True,
             )
         ]
         + [
@@ -300,10 +307,13 @@ def provider_panel(snapshot: dict, page: str) -> None:
     st.dataframe(totals, hide_index=True, alt="Exact billed and effective totals for each service")
     with st.expander("What do these costs mean?", expanded=False):
         st.write(
-            "Billed cost follows invoicing; effective cost attributes the expense to the usage it covers. Prepaid commitments can make them differ. Neither is a payment receipt."
+            "Billed cost follows invoicing; effective cost attributes the expense to the usage it "
+            "covers. Prepaid commitments can make them differ. Neither is a payment receipt."
         )
         st.write(
-            "Google's native export currently maps both to cost plus credits. Sunstone displays those supplied values without inventing amortization or allocating them to individual runs."
+            "Google's native export currently maps both to cost plus credits. Sunstone displays "
+            "those supplied values without inventing amortization or allocating them to "
+            "individual runs."
         )
     source_records(selected, "Provider records and ingestion provenance", page + ":records")
     st.caption(f"{len(selected):,} provider records · Invoice month · No per-run allocation")
@@ -331,7 +341,10 @@ def usage_panel(snapshot: dict) -> None:
     snapshot_label(
         PROVIDER_USAGE,
         snapshot,
-        description="Provider-reported resource consumption. Application requests come from separate workload telemetry.",
+        description=(
+            "Provider-reported resource consumption. Application requests come from separate "
+            "workload telemetry."
+        ),
     )
     groups = meter_groups(rows)
     services = sorted({key[0] for key in groups})
@@ -341,28 +354,33 @@ def usage_panel(snapshot: dict) -> None:
             (
                 "Cloud services",
                 str(len(services)),
-                "Distinct service names in the provider cost-and-usage export, such as Compute Engine or Cloud Storage.",
+                "Distinct service names in the provider cost-and-usage export, such as Compute "
+                "Engine or Cloud Storage.",
             ),
             (
                 "SKUs reported",
                 str(len(skus)),
-                "Distinct provider SKU IDs. A SKU identifies a specific product offering within a service; for example, model input and output tokens have different SKUs.",
+                "Distinct provider SKU IDs. A SKU identifies a specific product offering within a "
+                "service; for example, model input and output tokens have different SKUs.",
             ),
             (
                 "Cost and usage line items",
                 str(len(rows)),
-                "Rows in the provider export, including charges, credits and adjustments. This is not a count of requests or a consumption quantity.",
+                "Rows in the provider export, including charges, credits and adjustments. This is "
+                "not a count of requests or a consumption quantity.",
             ),
             (
                 "Application requests",
                 str(len(snapshot["usage"])) if snapshot["usage"] else "Not available",
-                "Observed AI application attempts from workload telemetry; collected independently of the provider export.",
+                "Observed AI application attempts from workload telemetry; collected "
+                "independently of the provider export.",
             ),
         ]
     )
     if not rows:
         st.info(
-            "No provider usage records in this source. Application or Cloud Monitoring evidence may still be available below."
+            "No provider usage records in this source. Application or Cloud Monitoring evidence "
+            "may still be available below."
         )
         return
     left, right = st.columns([1, 1.2])
@@ -389,7 +407,8 @@ def usage_panel(snapshot: dict) -> None:
             horizontal=True,
         )
         st.caption(
-            "A line item is one row of the provider export. These counts describe the dataset; they do not measure resource consumption or application requests."
+            "A line item is one row of the provider export. These counts describe the dataset; "
+            "they do not measure resource consumption or application requests."
         )
     with right, st.container(border=True):
         st.subheader("Consumed quantity by service and SKU", anchor=False)
@@ -431,7 +450,9 @@ def usage_panel(snapshot: dict) -> None:
             alt="FOCUS consumed quantities separated by service name, SKU ID and consumed unit",
         )
         st.caption(
-            "Consumed quantity means how much was used, in the consumed unit—for example, bytes, seconds or tokens. Each service/SKU/unit combination stays separate. Quantity can be absent or inapplicable to a charge; Rows without quantity counts those line items."
+            "Consumed quantity means how much was used, in the consumed unit—for example, bytes, "
+            "seconds or tokens. Each service/SKU/unit combination stays separate. Quantity can be "
+            "absent or inapplicable to a charge; Rows without quantity counts those line items."
         )
     st.subheader("Consumption over time", anchor=False)
     service = st.selectbox("Service name", services, key="usage:service-filter")
@@ -455,7 +476,8 @@ def application_panel(snapshot: dict) -> None:
     rows = snapshot["usage"]
     if not rows:
         st.info(
-            "No application request telemetry in this source. This does not mean there was no provider usage. Collect with usage sync-gcp --telemetry."
+            "No application request telemetry in this source. This does not mean there was no "
+            "provider usage. Collect with usage sync-gcp --telemetry."
         )
         return
     df = pd.DataFrame(rows)
@@ -506,7 +528,9 @@ def application_panel(snapshot: dict) -> None:
         time=True,
     )
     st.caption(
-        f"Unknown input counts: {df['input_tokens'].isna().sum()} · Unknown output counts: {df['output_tokens'].isna().sum()} · Unknown latency: {df['latency_ms'].isna().sum()}. Application observations are not provider charges."
+        f"Unknown input counts: {df['input_tokens'].isna().sum()} · Unknown output counts: "
+        f"{df['output_tokens'].isna().sum()} · Unknown latency: {df['latency_ms'].isna().sum()}. "
+        f"Application observations are not provider charges."
     )
     details = st.expander(
         "Latency and request records", expanded=False, key="usage:requests", on_change="rerun"
@@ -612,12 +636,14 @@ def telemetry_panel(audits: list[data.Audit], *, compact: bool = False) -> None:
                 (
                     "Collection issues",
                     str(issue_count),
-                    "Failed or truncated metrics and collection errors. No points and not collected are separate states.",
+                    "Failed or truncated metrics and collection errors. No points and not "
+                    "collected are separate states.",
                 ),
             ]
         )
     st.caption(
-        f"Monitoring snapshot · {when(audit.report.get('finished_at'))} · {payload.get('status', 'Unknown status')} · Independent of the provider data source"
+        f"Monitoring snapshot · {when(audit.report.get('finished_at'))} · "
+        f"{payload.get('status', 'Unknown status')} · Independent of the provider data source"
     )
     service_summary = []
     for service in services:
@@ -675,7 +701,8 @@ def telemetry_panel(audits: list[data.Audit], *, compact: bool = False) -> None:
         )
     if not points:
         st.info(
-            "No returned monitoring points. Empty results do not establish no usage; collection errors and uncollected metrics remain distinct."
+            "No returned monitoring points. Empty results do not establish no usage; collection "
+            "errors and uncollected metrics remain distinct."
         )
     else:
         service = (
@@ -699,7 +726,7 @@ def telemetry_panel(audits: list[data.Audit], *, compact: bool = False) -> None:
                 "No measured points for this service in the selected snapshot. See coverage details below."
             )
         for index in range(0, len(metrics), 2):
-            for col, metric in zip(st.columns(2), metrics[index : index + 2]):
+            for col, metric in zip(st.columns(2), metrics[index : index + 2], strict=False):
                 values = [point for point in points if point["Metric"] == metric]
                 names = list(dict.fromkeys(point["Series"] for point in values))
                 with col, st.container(border=True):
@@ -716,7 +743,8 @@ def telemetry_panel(audits: list[data.Audit], *, compact: bool = False) -> None:
                                 key="telemetry:series:" + metric,
                             )
                             st.caption(
-                                "Each resource/label series is plotted separately. Select more to compare; no series are summed."
+                                "Each resource/label series is plotted separately. Select more to "
+                                "compare; no series are summed."
                             )
                     selected = pd.DataFrame([p for p in values if p["Series"] in chosen])
                     if selected.empty:
@@ -768,7 +796,9 @@ def telemetry_panel(audits: list[data.Audit], *, compact: bool = False) -> None:
                 coverage, hide_index=True, alt="Per-metric collection coverage and statuses"
             )
             st.caption(
-                "EMPTY: no points returned. NOT COLLECTED: not requested in this snapshot. Neither proves no usage. GAUGE samples, DELTA interval values, and CUMULATIVE counters are never summed across series."
+                "EMPTY: no points returned. NOT COLLECTED: not requested in this snapshot. "
+                "Neither proves no usage. GAUGE samples, DELTA interval values, and CUMULATIVE "
+                "counters are never summed across series."
             )
             for error in payload.get("errors", []):
                 st.warning(str(error))
@@ -820,7 +850,8 @@ def audit_panel(audits: list[data.Audit]) -> None:
             "Inspect audit",
             audits,
             format_func=lambda value: (
-                f"{when(value.report.get('started_at'))} · {value.report.get('command', 'audit')} · {value.report.get('status')}"
+                f"{when(value.report.get('started_at'))} · {value.report.get('command', 'audit')} "
+                f"· {value.report.get('status')}"
             ),
             key="telemetry:audit",
         )

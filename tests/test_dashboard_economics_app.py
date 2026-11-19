@@ -1,7 +1,7 @@
-import json
 import csv
 import hashlib
 import io
+import json
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -9,8 +9,9 @@ import pytest
 
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
-from sunstone.config import REPO_ROOT
 from test_dashboard_economics import economics_audit
+
+from sunstone.config import REPO_ROOT
 from workloads.dashboard import economics_data
 
 APP = REPO_ROOT / "src/workloads/dashboard/app.py"
@@ -135,7 +136,10 @@ def test_usage_exposes_all_service_meters_without_mixing_units(monkeypatch, econ
     meters = next(item.value for item in app.dataframe if "Consumed quantity" in item.value)
     assert set(meters["Consumed unit"]) == {"Tokens", "Bytes"}
     assert len(meters) == 2
-    assert dict(zip(meters["Consumed unit"], meters["Consumed quantity"]))["Bytes"] == "2,048"
+    assert (
+        dict(zip(meters["Consumed unit"], meters["Consumed quantity"], strict=True))["Bytes"]
+        == "2,048"
+    )
     assert {"Service name", "SKU ID", "Consumed quantity", "Consumed unit"}.issubset(
         meters.columns
     )

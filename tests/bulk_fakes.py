@@ -39,7 +39,7 @@ def mapped_inserts(conn, table):
         for copied in conn.copies:
             if f"FROM {copied['stage']} " in statement:
                 for row in copied["rows"]:
-                    values = dict(zip(copied["columns"], row))
+                    values = dict(zip(copied["columns"], row, strict=True))
                     values.pop("_source_row_number")
                     result.append((statement, values))
     return result

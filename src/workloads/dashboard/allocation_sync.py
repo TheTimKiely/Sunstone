@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from sunstone.billing.gcp_audit import DEFAULT_CONFIG, sync_usage_gcp
 from sunstone.config import REPO_ROOT

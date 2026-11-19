@@ -1,12 +1,13 @@
 import hashlib
 import json
 from decimal import Decimal
-from bulk_fakes import RecordingConnection as Mock, mapped_inserts
 
 import pytest
+from bulk_fakes import RecordingConnection as Mock
+from bulk_fakes import mapped_inserts
+from focus_fixtures import FOCUS_14_COLUMNS, cost_row, csv_bytes, supplemental_row, write_csv
 from typer.testing import CliRunner
 
-from focus_fixtures import FOCUS_14_COLUMNS, cost_row, csv_bytes, supplemental_row, write_csv
 from sunstone import cli
 from sunstone.focus_dataset import columns, validate_focus_data
 from sunstone.provider_billing import TRANSFORMATION_VERSION, ingest_focus

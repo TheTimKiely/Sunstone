@@ -26,7 +26,7 @@ import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -78,7 +78,7 @@ class ProvenanceRun:
     @classmethod
     def start(cls, events_path: Path) -> ProvenanceRun:
         # A readable run ID that sorts by start time, such as 20261117T180529Z-1a2b3c4d.
-        run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
+        run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
         logger.info(
             "Started provenance run %s; its events will be appended to %s.", run_id, events_path
         )
@@ -120,7 +120,7 @@ class ProvenanceRun:
         event = ProvenanceEvent(
             event_id=str(uuid.uuid4()),
             run_id=self.run_id,
-            event_time_utc=datetime.now(timezone.utc)
+            event_time_utc=datetime.now(UTC)
             .isoformat(timespec="milliseconds")
             .replace("+00:00", "Z"),
             event_type=event_type,

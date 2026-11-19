@@ -2,7 +2,6 @@
 
 import csv
 import io
-import json
 
 from sunstone.focus_dataset import columns
 
@@ -52,7 +51,10 @@ def cost_row(version="1.4"):
             "CommitmentProgramEligibilityDetails": '{"CommitmentPrograms":[{"ProgramType":"TestPlan"}]}',
             "ConsumedQuantity": "1000.12345678901234567890",
             "ConsumedUnit": "Tokens",
-            "ContractApplied": '{"Elements":[{"ContractId":"contract-1","ContractCommitmentId":"commit-1","ContractCommitmentAppliedCost":0.01}]}',
+            "ContractApplied": (
+                '{"Elements":[{"ContractId":"contract-1","ContractCommitmentId":"commit-1",'
+                '"ContractCommitmentAppliedCost":0.01}]}'
+            ),
             "ContractedUnitPrice": "0.00000000001234567890",
             "ListUnitPrice": "0.00002",
             "PricingCategory": "Standard",

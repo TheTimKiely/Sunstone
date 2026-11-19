@@ -3,11 +3,11 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -145,7 +145,7 @@ def main():
             )
         else:
             generate(lab, args.count, args.aws_profile)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - printed; the script exits with 1
         print(f"Stopped: {exc}", file=sys.stderr)
         print(
             "Earlier operations may have completed. Check access and dependencies before retrying.",

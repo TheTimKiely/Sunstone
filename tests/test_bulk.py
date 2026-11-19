@@ -1,8 +1,6 @@
-from unittest.mock import Mock
-
 import pytest
-
 from bulk_fakes import RecordingConnection
+
 from sunstone.bulk import bulk_upsert
 
 

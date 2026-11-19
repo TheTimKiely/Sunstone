@@ -5,14 +5,14 @@ import json
 import os
 
 import pytest
-
 from test_postgres_provenance import (
+    DOMAINS,
+    SAMPLE,
     database_settings,
     initialized_settings,
     psycopg,
-    DOMAINS,
-    SAMPLE,
 )
+
 from sunstone.ingestion import ingest_usage
 
 pytestmark = pytest.mark.skipif(
@@ -53,7 +53,8 @@ def test_5000_row_import_and_refresh_preserve_counts_and_special_values(
             # Temp stages are gone after the import's commit.
             assert (
                 conn.execute(
-                    "SELECT count(*) FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND relname LIKE 'sunstone_stage_%'"
+                    "SELECT count(*) FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND "
+                    "relname LIKE 'sunstone_stage_%'"
                 ).fetchone()[0]
                 == 0
             )

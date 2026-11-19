@@ -1,7 +1,6 @@
 """Behavioral checks for the read-only workload inspector; no cloud requests."""
 
 import json
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -11,7 +10,6 @@ from streamlit.testing.v1 import AppTest
 
 from sunstone.config import REPO_ROOT
 from workloads.dashboard import data
-
 
 APP = REPO_ROOT / "src/workloads/dashboard/app.py"
 

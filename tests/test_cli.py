@@ -1,5 +1,5 @@
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID
@@ -9,10 +9,9 @@ from typer.testing import CliRunner
 
 from sunstone import cli
 
-
 runner = CliRunner()
 USE_CASE = "UC-PROVENANCE"
-INGESTED_AT = datetime(2026, 11, 11, 12, 30, tzinfo=timezone.utc)
+INGESTED_AT = datetime(2026, 11, 11, 12, 30, tzinfo=UTC)
 
 
 class RecordCursor:

@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import logging
 import traceback
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import typer
 
 from sunstone.config import (
+    GCP_CONFIG_PATH,
     PROVIDER_CONFIG_PATH,
     REPO_ROOT,
     Settings,
@@ -69,7 +70,7 @@ def pricing_sync_gcp(
         help="Usage month YYYY-MM; retrieves historical rates, not current prices retroactively.",
     ),
     currency: str = typer.Option("USD", "--currency"),
-    source: Optional[Path] = typer.Option(
+    source: Path | None = typer.Option(
         None,
         "--source",
         exists=True,
@@ -80,10 +81,11 @@ def pricing_sync_gcp(
 ) -> None:
     """Retrieve observed SKU and configured model prices; retain evidence locally and in PostgreSQL."""
     import json
+
     from sunstone.pricing import requested_skus, retrieve, save_catalog, store_catalog
 
     try:
-        config = json.loads((REPO_ROOT / "src/sunstone/config/gcp_config.json").read_text())
+        config = json.loads(GCP_CONFIG_PATH.read_text())
         project = config["gcp_project"]
         catalog = retrieve(
             project,
@@ -97,7 +99,8 @@ def pricing_sync_gcp(
         with connection() as conn:
             count = store_catalog(conn, path)
         typer.echo(
-            f"Stored {count} dated price versions; status={catalog['status']}; missing SKU/windows={len(catalog['missing'])}"
+            f"Stored {count} dated price versions; status={catalog['status']}; missing "
+            f"SKU/windows={len(catalog['missing'])}"
         )
         typer.echo(f"Price evidence: {path}")
         typer.echo(
@@ -114,7 +117,7 @@ def pricing_sync_gcp(
             raise typer.Exit(code=2)
     except typer.Exit:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
 
@@ -133,7 +136,7 @@ def db_init() -> None:
             typer.echo("Applied: " + ", ".join(applied))
         else:
             typer.echo("Database is already initialized; no migrations applied.")
-    except Exception as exc:  # pragma: no cover - requires external DB
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1  # pragma: no cover - requires external DB
         _fail(exc)
 
 
@@ -144,7 +147,7 @@ def _ingest(path: Path, domain: str) -> None:
                 conn, path
             )
         typer.echo(f"Ingested {count} {domain} row(s) from {path}")
-    except Exception as exc:  # pragma: no cover - requires external DB
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1  # pragma: no cover - requires external DB
         _fail(exc)
 
 
@@ -156,18 +159,18 @@ def ingest_usage_command(path: Path = typer.Argument(..., exists=True, dir_okay=
 @ingest_app.command("cost")
 def ingest_cost_command(
     path: Path = typer.Argument(..., exists=True, dir_okay=False),
-    focus_version: Optional[str] = typer.Option(
+    focus_version: str | None = typer.Option(
         None,
         "--focus-version",
         help="Provider FOCUS version, 1.0–1.4. Omit only for legacy Sunstone CSVs.",
     ),
-    source_system: Optional[str] = typer.Option(None, "--source-system"),
-    snapshot_key: Optional[str] = typer.Option(
+    source_system: str | None = typer.Option(None, "--source-system"),
+    snapshot_key: str | None = typer.Option(
         None, "--snapshot-key", help="Stable name of a complete, nonoverlapping billing scope."
     ),
-    use_case: Optional[str] = typer.Option(None, "--use-case"),
-    workload: Optional[str] = typer.Option(None, "--workload"),
-    metadata: Optional[Path] = typer.Option(None, "--metadata", exists=True, dir_okay=False),
+    use_case: str | None = typer.Option(None, "--use-case"),
+    workload: str | None = typer.Option(None, "--workload"),
+    metadata: Path | None = typer.Option(None, "--metadata", exists=True, dir_okay=False),
     allow_empty: bool = typer.Option(False, "--allow-empty"),
 ) -> None:
     if focus_version:
@@ -214,7 +217,7 @@ def _ingest_focus(
             typer.echo(
                 "Charges without explicit Sunstone attribution are held under UC-UNALLOCATED."
             )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
 
@@ -229,9 +232,9 @@ def ingest_focus_command(
         "--dataset",
         help="cost-and-usage, billing-period, contract-commitment, invoice-detail",
     ),
-    use_case: Optional[str] = typer.Option(None, "--use-case"),
-    workload: Optional[str] = typer.Option(None, "--workload"),
-    metadata: Optional[Path] = typer.Option(None, "--metadata", exists=True, dir_okay=False),
+    use_case: str | None = typer.Option(None, "--use-case"),
+    workload: str | None = typer.Option(None, "--workload"),
+    metadata: Path | None = typer.Option(None, "--metadata", exists=True, dir_okay=False),
     allow_empty: bool = typer.Option(False, "--allow-empty"),
 ) -> None:
     """Import a complete provider FOCUS dataset without Sunstone-specific columns."""
@@ -273,17 +276,17 @@ def focus_validate(
             raise typer.Exit(code=2)
     except typer.Exit:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
 
-def _check_billing_period(value: Optional[str]) -> Optional[str]:
+def _check_billing_period(value: str | None) -> str | None:
     if value is not None and not BILLING_PERIOD_PATTERN.fullmatch(value):
         raise typer.BadParameter(f"{value!r} is not a billing month in the form YYYY-MM")
     return value
 
 
-def _check_billing_periods(values: Optional[list[str]]) -> Optional[list[str]]:
+def _check_billing_periods(values: list[str] | None) -> list[str] | None:
     for value in values or []:
         _check_billing_period(value)
     return values
@@ -303,29 +306,29 @@ def download_gcp_focus_command(
         metavar="YYYY-MM",
         help="Invoice billing month.",
     ),
-    table: Optional[str] = typer.Option(
+    table: str | None = typer.Option(
         None,
         "--table",
         help="Full project.dataset.gcp_billing_export_focus_ACCOUNT table ID. Default: table in config.toml.",
     ),
-    project: Optional[str] = typer.Option(
+    project: str | None = typer.Option(
         None,
         "--query-project",
         help="Project billed for the query. Default: query_project in config.toml.",
     ),
-    maximum_bytes_billed: Optional[int] = typer.Option(
+    maximum_bytes_billed: int | None = typer.Option(
         None,
         "--maximum-bytes-billed",
         min=1,
         help="Refuse a query that would bill more bytes than this. Default: maximum_bytes_billed in config.toml.",
     ),
-    sub_account: Optional[str] = typer.Option(
+    sub_account: str | None = typer.Option(
         None, "--sub-account", help="Optional exact FOCUS SubAccountId filter."
     ),
     location: str = typer.Option(
         "US", "--location", help="BigQuery location of the billing export dataset."
     ),
-    output: Optional[Path] = typer.Option(
+    output: Path | None = typer.Option(
         None,
         "--output",
         help="New landing CSV; existing files are never overwritten. "
@@ -359,9 +362,7 @@ def download_gcp_focus_command(
             project = project or gcp_settings.query_project
             maximum_bytes_billed = maximum_bytes_billed or gcp_settings.maximum_bytes_billed
         settings = Settings.from_env()
-        output = output or landing_path(
-            settings.raw_data_dir, billing_period, datetime.now(timezone.utc)
-        )
+        output = output or landing_path(settings.raw_data_dir, billing_period, datetime.now(UTC))
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
         csv_path, metadata_path = download_gcp_focus_export(
             table,
@@ -373,9 +374,9 @@ def download_gcp_focus_command(
             location=location,
             maximum_bytes_billed=maximum_bytes_billed,
         )
-    except Exception:
+    except Exception as err:
         logger.exception("Downloading the Google Cloud FOCUS export failed.")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from err
 
     typer.echo(f"Saved provider charges: {csv_path}\nSaved export metadata: {metadata_path}")
     typer.echo("Load it with (PowerShell):")
@@ -390,7 +391,7 @@ def download_gcp_focus_command(
 
 @billing_app.command("download-aws-focus")
 def download_aws_focus_command(
-    billing_periods: Optional[list[str]] = typer.Option(
+    billing_periods: list[str] | None = typer.Option(
         None,
         "--billing-period",
         callback=_check_billing_periods,
@@ -422,9 +423,9 @@ def download_aws_focus_command(
         from sunstone.billing import (
             aws_focus,
         )  # imported here because it needs the optional 'aws' extra
-    except ImportError:
+    except ImportError as err:
         logger.exception('AWS support is not installed. Run: pip install -e ".[aws]"')
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from err
     try:
         export_settings = load_aws_data_export_settings(config)
         settings = Settings.from_env()
@@ -439,9 +440,9 @@ def download_aws_focus_command(
             force=force,
             dry_run=dry_run,
         )
-    except Exception:
+    except Exception as err:
         logger.exception("Downloading the AWS FOCUS export failed.")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from err
 
     for billing_period in result.unchanged_billing_periods:
         typer.echo(f"Unchanged since the last download: billing period {billing_period}")
@@ -484,7 +485,8 @@ def _run_gcp_sync_command(domain: str, **kwargs) -> None:
             typer.echo(f"Application telemetry CSV: {report['application_usage']['csv']}")
         if report.get("cloud_monitoring"):
             typer.echo(
-                f"Cloud Monitoring telemetry: {report['cloud_monitoring']['status']}; {report['cloud_monitoring']['path']}"
+                f"Cloud Monitoring telemetry: {report['cloud_monitoring']['status']}; "
+                f"{report['cloud_monitoring']['path']}"
             )
         typer.echo(f"Database: provider cost rows ingested={report['database']['cost_ingested']}")
         if kwargs.get("telemetry"):
@@ -495,24 +497,24 @@ def _run_gcp_sync_command(domain: str, **kwargs) -> None:
             raise typer.Exit(code=3)
     except typer.Exit:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
 
 @billing_app.command("sync-gcp")
 def sync_gcp_billing_command(
     config: Path = typer.Option(
-        Path(__file__).resolve().parent / "config/gcp_config.json",
+        GCP_CONFIG_PATH,
         "--config",
         exists=True,
         dir_okay=False,
     ),
-    billing_period: Optional[str] = typer.Option(
+    billing_period: str | None = typer.Option(
         None, "--billing-period", help="UTC invoice month YYYY-MM; defaults to the current month."
     ),
     output_dir: Path = typer.Option(REPO_ROOT / "data/local/billing-audits", "--output-dir"),
-    billing_project: Optional[str] = typer.Option(None, "--billing-project"),
-    focus_table: Optional[str] = typer.Option(None, "--focus-table"),
+    billing_project: str | None = typer.Option(None, "--billing-project"),
+    focus_table: str | None = typer.Option(None, "--focus-table"),
     maximum_bytes_billed: int = typer.Option(
         1_000_000_000, "--maximum-bytes-billed", min=10485760
     ),
@@ -536,12 +538,12 @@ def sync_gcp_billing_command(
 @usage_app.command("sync-gcp")
 def sync_gcp_usage_command(
     config: Path = typer.Option(
-        Path(__file__).resolve().parent / "config/gcp_config.json",
+        GCP_CONFIG_PATH,
         "--config",
         exists=True,
         dir_okay=False,
     ),
-    period: Optional[str] = typer.Option(
+    period: str | None = typer.Option(
         None,
         "--period",
         help="Provider export month YYYY-MM; telemetry, if requested, uses the same UTC month.",
@@ -557,10 +559,10 @@ def sync_gcp_usage_command(
         help="Local application evidence, read only with --telemetry.",
     ),
     output_dir: Path = typer.Option(REPO_ROOT / "data/local/usage-audits", "--output-dir"),
-    billing_project: Optional[str] = typer.Option(
+    billing_project: str | None = typer.Option(
         None, "--billing-project", help="Project hosting provider cost-and-usage exports."
     ),
-    focus_table: Optional[str] = typer.Option(None, "--focus-table"),
+    focus_table: str | None = typer.Option(None, "--focus-table"),
     maximum_bytes_billed: int = typer.Option(
         1_000_000_000, "--maximum-bytes-billed", min=10485760
     ),
@@ -599,7 +601,7 @@ def ingest_labor_command(path: Path = typer.Argument(..., exists=True, dir_okay=
 @app.command("validate")
 def validate_command(
     target: str = typer.Argument(..., help="CSV file path or one of: usage, cost, labor."),
-    domain: Optional[str] = typer.Option(
+    domain: str | None = typer.Option(
         None, "--domain", "-d", help="Required when filename does not identify the domain."
     ),
 ) -> None:
@@ -625,12 +627,12 @@ def validate_command(
             raise typer.Exit(code=2)
     except typer.Exit:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
 
 @metrics_app.command("summarize")
-def metrics_summarize(use_case: Optional[str] = typer.Option(None, "--use-case")) -> None:
+def metrics_summarize(use_case: str | None = typer.Option(None, "--use-case")) -> None:
     """Show a thin-slice operational and financial summary from PostgreSQL."""
     try:
         with connection() as conn:
@@ -661,7 +663,7 @@ def metrics_summarize(use_case: Optional[str] = typer.Option(None, "--use-case")
                 f"  {row[0]} {row[2]} | cost={row[3]} realized={row[4]} "
                 f"residual_expected_loss={row[5]} risk_adjusted_net={row[6]}"
             )
-    except Exception as exc:  # pragma: no cover - requires external DB
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1  # pragma: no cover - requires external DB
         _fail(exc)
 
 
@@ -685,11 +687,11 @@ def focus_convert(
     data_path: Path = typer.Argument(..., exists=True),
     export_path: Path = typer.Argument(...),
     data_format: str = typer.Option("csv", "--data-format"),
-    parquet_data_format: Optional[str] = typer.Option(None, "--parquet-data-format"),
+    parquet_data_format: str | None = typer.Option(None, "--parquet-data-format"),
 ) -> None:
     try:
         convert_to_focus(provider, data_path, export_path, data_format, parquet_data_format)
-    except Exception as exc:  # pragma: no cover - external tool
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1  # pragma: no cover - external tool
         _fail(exc)
 
 
@@ -699,11 +701,11 @@ def sample_load() -> None:
     try:
         sample_dir = REPO_ROOT / "data" / "sample"
         with connection() as conn:
-            u = ingest_usage(conn, sample_dir / "ai_usage.csv")
-            c = ingest_cost(conn, sample_dir / "focus_cost.csv")
-            l = ingest_labor(conn, sample_dir / "labor.csv")
-        typer.echo(f"Loaded sample data: usage={u}, cost={c}, labor={l}")
-    except Exception as exc:  # pragma: no cover - requires external DB
+            usage_rows = ingest_usage(conn, sample_dir / "ai_usage.csv")
+            cost_rows = ingest_cost(conn, sample_dir / "focus_cost.csv")
+            labor_rows = ingest_labor(conn, sample_dir / "labor.csv")
+        typer.echo(f"Loaded sample data: usage={usage_rows}, cost={cost_rows}, labor={labor_rows}")
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1  # pragma: no cover - requires external DB
         _fail(exc)
 
 
@@ -724,7 +726,7 @@ def metrics_explain(
     def records(conn, sql: str, params: tuple) -> list[dict]:
         cursor = conn.execute(sql, params)
         columns = [column.name for column in cursor.description]
-        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+        return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
     def provenance(rows: list[dict], id_field: str) -> None:
         if not rows:
@@ -1107,7 +1109,7 @@ def metrics_explain(
 
     except typer.Exit:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
 

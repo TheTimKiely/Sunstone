@@ -29,7 +29,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -672,7 +672,7 @@ def _join_parquet_files(landed_files: list[LandedFile]) -> pyarrow.Table:
     """Read the Parquet files and join them in part order; every file must have the same columns."""
     tables = [pyarrow.parquet.read_table(landed.path) for landed in landed_files]
     first_schema = tables[0].schema
-    for landed, table in zip(landed_files[1:], tables[1:]):
+    for landed, table in zip(landed_files[1:], tables[1:], strict=True):
         if not table.schema.equals(first_schema):
             raise ValueError(
                 f"{landed.path.name} has different columns or column types from {landed_files[0].path.name}"
@@ -748,7 +748,7 @@ def _log_missing_key_values(
 
 def _utc_now() -> datetime:
     """The current time in UTC. The tests replace this to get predictable download times."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _display_amount(amount: Decimal) -> str:

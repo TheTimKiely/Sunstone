@@ -1,21 +1,21 @@
+import copy
 import hashlib
 import json
-import copy
 from decimal import Decimal
 from unittest.mock import Mock
 
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+from sunstone.allocation import allocate
 from sunstone.config import REPO_ROOT
-from workloads.dashboard.allocation_example import example
 from workloads.dashboard.allocation_data import (
     allocation_rows,
     destination_series,
     money,
     unallocated_percentage,
 )
-from sunstone.allocation import allocate
+from workloads.dashboard.allocation_example import example
 from workloads.dashboard.allocation_view import recent_local_usage
 
 
@@ -126,7 +126,9 @@ def test_method_selector_compares_both_and_retains_unallocated_cost(tmp_path, mo
         assert metric_amounts(app) == [20, 20, 0]
         summary = app.dataframe[0].value
         assert (
-            dict(zip(summary["Department"], summary["Reported cost assigned (USD)"]))["Operations"]
+            dict(zip(summary["Department"], summary["Reported cost assigned (USD)"], strict=True))[
+                "Operations"
+            ]
             == "$3.00"
         )
         app.selectbox(key="allocation:department").set_value("finance").run()
@@ -201,13 +203,17 @@ def test_department_override_is_session_only_and_does_not_rewrite_provider_label
         assert any("Experiment active" in str(w.value) for w in app.warning)
         primary = app.dataframe[0].value
         assert (
-            dict(zip(primary["Department"], primary["Reported cost assigned (USD)"]))["Finance"]
+            dict(zip(primary["Department"], primary["Reported cost assigned (USD)"], strict=True))[
+                "Finance"
+            ]
             == "$8.00"
         )
         app.selectbox(key="allocation:method").set_value("Usage proportions").run()
         primary = app.dataframe[0].value
         assert (
-            dict(zip(primary["Department"], primary["Reported cost assigned (USD)"]))["Research"]
+            dict(zip(primary["Department"], primary["Reported cost assigned (USD)"], strict=True))[
+                "Research"
+            ]
             == "$8.00"
         )
         app.session_state["allocation:assignment-editor"] = True

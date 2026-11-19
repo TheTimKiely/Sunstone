@@ -17,19 +17,20 @@ import csv
 import hashlib
 import io
 import json
-import logging
-from datetime import datetime, timezone
+from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
 
-pyarrow = pytest.importorskip("pyarrow")  # part of the optional 'aws' extra
+pytest.importorskip("pyarrow")  # part of the optional 'aws' extra; skip these tests without it
+import pyarrow  # noqa: E402
 import pyarrow.parquet  # noqa: E402
-
 from focus_fixtures import cost_row  # noqa: E402
+
 from sunstone.billing import aws_focus  # noqa: E402
 from sunstone.cli import app  # noqa: E402
 from sunstone.config import AwsDataExportSettings  # noqa: E402
@@ -48,8 +49,8 @@ DATA_PREFIX = "focus/focus-export/data/"
 NOVEMBER_PART_1 = DATA_PREFIX + "BILLING_PERIOD=2026-11/focus-export-00001.snappy.parquet"
 NOVEMBER_PART_2 = DATA_PREFIX + "BILLING_PERIOD=2026-11/focus-export-00002.snappy.parquet"
 OCTOBER_PART_1 = DATA_PREFIX + "BILLING_PERIOD=2026-10/focus-export-00001.snappy.parquet"
-S3_LAST_MODIFIED = datetime(2026, 11, 17, 6, 0, tzinfo=timezone.utc)
-FIRST_DOWNLOAD_TIME = datetime(2026, 11, 17, 18, 5, 29, tzinfo=timezone.utc)
+S3_LAST_MODIFIED = datetime(2026, 11, 17, 6, 0, tzinfo=UTC)
+FIRST_DOWNLOAD_TIME = datetime(2026, 11, 17, 18, 5, 29, tzinfo=UTC)
 # AWS writes some timestamps without a time zone; these columns exercise reading them as UTC.
 TIMESTAMP_COLUMNS_WITHOUT_ZONE = {"BillingPeriodStart", "BillingPeriodEnd"}
 
@@ -150,7 +151,7 @@ class FakeS3Client:
         self.fail_listing = fail_listing
         self.downloaded_keys: list[str] = []
 
-    def get_paginator(self, operation_name: str) -> "FakeS3Client":
+    def get_paginator(self, operation_name: str) -> FakeS3Client:
         assert operation_name == "list_objects_v2"
         return self
 

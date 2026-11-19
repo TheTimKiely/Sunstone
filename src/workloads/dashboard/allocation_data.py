@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 import json
+from decimal import Decimal
 from pathlib import Path
 
-from sunstone.allocation import LEVELS, canonical, object_value, provider_labels, precise
+from sunstone.allocation import LEVELS, canonical, object_value, precise, provider_labels
 from sunstone.pricing import timestamp
 from workloads.dashboard.economics_data import total
 

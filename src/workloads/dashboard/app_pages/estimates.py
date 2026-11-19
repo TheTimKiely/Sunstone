@@ -1,5 +1,6 @@
 import streamlit as st
-from workloads.dashboard.economics_view import settings, load_data
+
+from workloads.dashboard.economics_view import load_data, settings
 from workloads.dashboard.pricing_view import estimates_panel
 
 st.title("Cost estimates")
@@ -16,5 +17,6 @@ estimates_panel(snapshot, project, period, "estimates", tokens=scope == "AI mode
 with st.expander("Retrieve or refresh prices", expanded=False):
     st.code(f"sunstone pricing sync-gcp --period {period}", language="powershell")
     st.caption(
-        "Public GCP rates, not account-specific negotiated prices. After retrieval, click Refresh data. Tiered meters needing account-level aggregation remain unpriced."
+        "Public GCP rates, not account-specific negotiated prices. After retrieval, click Refresh "
+        "data. Tiered meters needing account-level aggregation remain unpriced."
     )

@@ -1,10 +1,11 @@
 from uuid import uuid4
+
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
-
 from test_dashboard_economics import economics_audit
-from test_pricing import rate, SKU
+from test_pricing import SKU, rate
+
 from sunstone.config import REPO_ROOT
 from sunstone.pricing import save_catalog
 
@@ -12,7 +13,8 @@ from sunstone.pricing import save_catalog
 def test_estimates_import_without_helpers_in_a_cached_economics_view(monkeypatch):
     """A long-running Streamlit process may still hold the older page module."""
     import importlib
-    from workloads.dashboard import economics_view, pricing_view, presentation
+
+    from workloads.dashboard import economics_view, presentation, pricing_view
 
     for name in ("amount", "chart", "compact_number", "frame", "kpis", "when"):
         monkeypatch.delattr(economics_view, name)

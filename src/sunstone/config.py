@@ -23,7 +23,6 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOG_DIR = REPO_ROOT / "logs"
 DEFAULT_PROVENANCE_EVENTS_PATH = REPO_ROOT / "data" / "provenance" / "events.jsonl"
@@ -34,6 +33,9 @@ DEFAULT_PREPARED_DATA_DIR = REPO_ROOT / "data" / "prepared"
 # The UTC download time as it appears in raw file and folder names, such as 20261117T180529Z.
 DOWNLOAD_TIME_FORMAT = "%Y%m%dT%H%M%SZ"
 PROVIDER_CONFIG_PATH = REPO_ROOT / "config.toml"
+# Google Cloud project, Pub/Sub, storage and model settings for the GCP workload,
+# the sync-gcp commands and the pricing command. Bundled with the package.
+GCP_CONFIG_PATH = Path(__file__).resolve().parent / "config" / "gcp_config.json"
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +50,7 @@ class Settings:
     prepared_data_dir: Path = DEFAULT_PREPARED_DATA_DIR
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         """Read settings from the environment and .env.
 
         The SUNSTONE_* folder settings exist mainly so tests can send files to

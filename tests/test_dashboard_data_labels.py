@@ -3,10 +3,10 @@ from unittest.mock import Mock
 
 import streamlit as st
 from streamlit.testing.v1 import AppTest
+from test_dashboard_economics import economics_audit
 
 from sunstone.config import REPO_ROOT
 from workloads.dashboard.data_labels import APPLICATION_USAGE, PROVIDER_COST, snapshot_times
-from test_dashboard_economics import economics_audit
 
 
 def text(app):

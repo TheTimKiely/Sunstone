@@ -10,13 +10,16 @@ def aws_client_email():
             "subject": "I need a refund urgently",
             "email_content": "Hi, I ordered a laptop 3 days ago and it arrived completely broken. I need a full refund immediately. This is unacceptable and I am very frustrated."
             }'
-    """
+    """  # noqa: E501 - the sample request is quoted verbatim
     url = "https://002fibh7cg.execute-api.us-east-2.amazonaws.com/emails"
     url = "https://002fibh7cg.execute-api.us-east-2.amazonaws.com/dev/emails"
     payload = {
         "customer_id": "cust-001",
         "subject": "I need a refund urgently",
-        "email_content": "Hi, I ordered a laptop 3 days ago and it arrived completely broken. I need a full refund immediately. This is unacceptable and I am very frustrated.",
+        "email_content": (
+            "Hi, I ordered a laptop 3 days ago and it arrived completely broken. "
+            "I need a full refund immediately. This is unacceptable and I am very frustrated."
+        ),
     }
     headers = {"Content-Type": "application/json"}
 

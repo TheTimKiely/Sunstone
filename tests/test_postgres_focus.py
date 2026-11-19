@@ -7,11 +7,10 @@ from contextlib import contextmanager
 from decimal import Decimal
 
 import pytest
-from typer.testing import CliRunner
-
 from focus_fixtures import cost_row, supplemental_row, write_csv
-from test_postgres_provenance import database_settings, initialized_settings, psycopg
 from psycopg.rows import dict_row
+from test_postgres_provenance import database_settings, initialized_settings, psycopg
+from typer.testing import CliRunner
 
 from sunstone import cli
 from sunstone.config import Settings
@@ -224,8 +223,8 @@ def test_upgrade_preserves_view_permissions_and_existing_billing(database_settin
         (old_dir / name).write_bytes((database_settings.sql_dir / name).read_bytes())
     initialize_database(Settings(database_settings.database_url, old_dir))
     with psycopg.connect(database_settings.database_url) as conn:
-        from sunstone.ingestion import ingest_cost
         from sunstone.config import REPO_ROOT
+        from sunstone.ingestion import ingest_cost
 
         ingest_cost(conn, REPO_ROOT / "data/sample/focus_cost.csv")
         before = conn.execute(

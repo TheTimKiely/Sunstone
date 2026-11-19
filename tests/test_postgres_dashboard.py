@@ -3,10 +3,10 @@ import os
 from contextlib import contextmanager
 
 import pytest
-
-from test_postgres_provenance import database_settings, initialized_settings, psycopg
-from test_dashboard_economics import usage_row
 from focus_fixtures import cost_row, write_csv
+from test_dashboard_economics import usage_row
+from test_postgres_provenance import database_settings, initialized_settings, psycopg
+
 from sunstone.ingestion import ingest_usage
 from sunstone.provider_billing import ingest_focus
 from workloads.dashboard.economics_data import read_postgres
@@ -75,9 +75,10 @@ def test_dashboard_database_reader_filters_project_period_and_demo_data(
 def test_postgres_selection_executes_real_database_query(
     initialized_settings, tmp_path, monkeypatch
 ):
-    from streamlit.testing.v1 import AppTest
-    from sunstone.config import REPO_ROOT
     import streamlit as st
+    from streamlit.testing.v1 import AppTest
+
+    from sunstone.config import REPO_ROOT
 
     cost = cost_row("1.2")
     cost.update(

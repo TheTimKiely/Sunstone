@@ -13,9 +13,9 @@ import streamlit as st
 from sunstone.estimates import provider_estimates, token_estimates
 from sunstone.pricing import PRICE_ROOT, timestamp
 from workloads.dashboard import economics_data as data
+from workloads.dashboard.data_labels import ESTIMATED_COST, data_label, latest
 from workloads.dashboard.presentation import amount, frame, when
 from workloads.dashboard.pricing_view import catalog_data
-from workloads.dashboard.data_labels import ESTIMATED_COST, data_label, latest
 
 
 def paired_usage(rows: list[dict], rated: list[dict], *, tokens: bool) -> list[dict]:
@@ -79,7 +79,7 @@ def usage_cost_chart(
                 os.getenv("SUNSTONE_PRICE_DIR", str(PRICE_ROOT)),
                 snapshot["source"],
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
             st.warning(f"Cost estimate unavailable: {exc}. Measured usage is still shown.")
     data_label(
         ESTIMATED_COST,
@@ -121,7 +121,7 @@ def usage_cost_chart(
             "itemStyle": {"color": color},
             "barMaxWidth": 32,
         }
-        for name, color in zip(quantities, ["#0072B2", "#009E73"])
+        for name, color in zip(quantities, ["#0072B2", "#009E73"], strict=False)
     ]
     plotted_cost = any(record["Estimated cost"] is not None for record in records)
     if plotted_cost:
@@ -193,16 +193,19 @@ def usage_cost_chart(
         + f" UTC {'hours' if tokens else 'days'}."
     )
     st.caption(
-        f"Known estimate: {amount(known, currency)} · Priced records: {priced}/{len(rated)} · Public list prices, before credits/discounts; never added to reported costs."
+        f"Known estimate: {amount(known, currency)} · Priced records: {priced}/{len(rated)} · "
+        f"Public list prices, before credits/discounts; never added to reported costs."
         + (f" 1 micro-{currency} = {currency} 0.000001." if micro else "")
     )
     if priced != len(rated):
         st.warning(
-            "Some usage is unpriced. All measured quantities remain visible; the estimate has a gap for any time bucket containing an unpriced record."
+            "Some usage is unpriced. All measured quantities remain visible; the estimate has a "
+            "gap for any time bucket containing an unpriced record."
         )
     if tokens:
         st.caption(
-            "Output includes recorded thinking tokens. Pricing assumes the configured uncached text basis where older telemetry lacks variant details."
+            "Output includes recorded thinking tokens. Pricing assumes the configured uncached "
+            "text basis where older telemetry lacks variant details."
         )
     details = st.expander(
         "Usage and estimate calculations", expanded=False, key=key + ":details", on_change="rerun"

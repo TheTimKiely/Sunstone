@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -26,7 +26,7 @@ class BigQueryLikeRecord:
         pytest.param(Decimal("0.000033000"), "0.000033000", id="decimal kept exactly"),
         pytest.param(Decimal("1E-7"), "0.0000001", id="decimal never scientific"),
         pytest.param(
-            datetime(2026, 11, 1, 7, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 1, 7, 0, tzinfo=UTC),
             "2026-11-01T07:00:00Z",
             id="UTC timestamp",
         ),

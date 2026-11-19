@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
+from .bulk import bulk_upsert
 from .focus_dataset import (
     DATASETS,
     all_columns,
@@ -19,7 +20,6 @@ from .focus_dataset import (
     sql_column,
     validate_focus_data,
 )
-from .bulk import bulk_upsert
 
 TRANSFORMATION_VERSION = "focus-provider-snapshot-v1"
 UNALLOCATED_USE_CASE = "UC-UNALLOCATED"

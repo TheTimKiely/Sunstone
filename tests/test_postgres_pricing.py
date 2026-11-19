@@ -1,12 +1,13 @@
 import os
 from uuid import uuid4
-import pytest
 
+import pytest
+from focus_fixtures import cost_row, write_csv
 from test_postgres_provenance import database_settings, initialized_settings, psycopg
 from test_pricing import rate
-from sunstone.pricing import save_catalog, store_catalog, read_catalog
+
+from sunstone.pricing import read_catalog, save_catalog, store_catalog
 from sunstone.provider_billing import ingest_focus
-from focus_fixtures import cost_row, write_csv
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("SUNSTONE_TEST_DATABASE_URL"), reason="Requires disposable PostgreSQL"

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timezone
 import os
+from datetime import UTC
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -43,7 +43,7 @@ def format_time(value) -> str:
     try:
         display_zone = ZoneInfo(zone)
     except ZoneInfoNotFoundError:
-        display_zone = timezone.utc
+        display_zone = UTC
     return timestamp(value).astimezone(display_zone).strftime("%d %b, %I:%M %p %Z")
 
 

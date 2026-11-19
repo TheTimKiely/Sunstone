@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -17,20 +16,14 @@ SRC_ROOT = Path(__file__).resolve().parents[2]
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from workloads.dashboard import data as run_data
-from workloads.dashboard.data_labels import APPLICATION_USAGE, data_label, latest
-from workloads.dashboard.data import (
-    DEFAULT_RUNS_ROOT,
+from workloads.dashboard import data as run_data  # noqa: E402 - imported after the setup above, on purpose
+from workloads.dashboard.data import (  # noqa: E402 - imported after the setup above, on purpose
     console_links,
-    discover_runs,
-    fetch_bigquery_rows,
-    fetch_gcs_object,
     load_run,
     metrics,
     read_artifact,
-    run_label,
 )
-
+from workloads.dashboard.data_labels import APPLICATION_USAGE, data_label, latest  # noqa: E402 - imported after the setup above, on purpose
 
 STAGES = [
     ("input_upload", "Upload", "Cloud Storage"),
@@ -78,9 +71,7 @@ def timestamp(value: Any) -> str:
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         return (
-            parsed.astimezone(timezone.utc).strftime("%b %d, %H:%M:%S UTC")
-            if parsed.tzinfo
-            else str(value)
+            parsed.astimezone(UTC).strftime("%b %d, %H:%M:%S UTC") if parsed.tzinfo else str(value)
         )
     except ValueError:
         return str(value)
@@ -167,7 +158,9 @@ def display_task(directory: Path, manifest: dict, event: dict) -> None:
             show_payload(source if source is not None else (fetched or {}).get("text"))
             st.code(obj.get("uri") or "Storage URI not recorded", language=None, wrap_lines=True)
             st.caption(
-                f"Generation: {obj.get('generation', 'Not recorded')} · Uploaded: {byte_count(obj.get('bytes'))} · Downloaded: {byte_count(obj.get('downloaded_bytes'))}"
+                f"Generation: {obj.get('generation', 'Not recorded')} · Uploaded: "
+                f"{byte_count(obj.get('bytes'))} · Downloaded: "
+                f"{byte_count(obj.get('downloaded_bytes'))}"
             )
             if obj.get("sha256"):
                 st.caption("Uploaded SHA-256")
@@ -183,25 +176,32 @@ def display_task(directory: Path, manifest: dict, event: dict) -> None:
                             obj["uri"], obj.get("generation")
                         )
                         st.session_state["gcs:" + token_key]["fetched_at"] = datetime.now(
-                            timezone.utc
+                            UTC
                         ).isoformat()
                     st.rerun()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
                     st.session_state.pop("gcs:" + token_key, None)
                     fetched = None
                     st.error(str(exc), title="Cloud Storage read failed")
             if fetched:
                 st.caption(f"Cached cloud read: {timestamp(fetched.get('fetched_at'))}")
+                sha256_status = (
+                    "matches"
+                    if fetched["sha256"] == obj.get("sha256")
+                    else "differs or was not recorded"
+                )
                 st.caption(
-                    f"Read from GCP: {byte_count(fetched['bytes'])} · SHA-256 {'matches' if fetched['sha256'] == obj.get('sha256') else 'differs or was not recorded'}"
+                    f"Read from GCP: {byte_count(fetched['bytes'])} · SHA-256 {sha256_status}"
                 )
             st.caption("Cloud reads occur only when requested; refresh reads local records.")
     with right:
         with st.container(border=True):
             st.subheader("Gemini response", anchor=False)
-            st.caption(
-                f"{event.get('model', manifest.get('model', 'Unknown model'))} · {event.get('vertex_location', manifest.get('vertex_location', 'Unknown location'))}"
+            model_name = event.get("model", manifest.get("model", "Unknown model"))
+            model_location = event.get(
+                "vertex_location", manifest.get("vertex_location", "Unknown location")
             )
+            st.caption(f"{model_name} · {model_location}")
             response_text = event.get("response_text")
             try:
                 parsed = json.loads(response_text) if response_text else None
@@ -215,7 +215,8 @@ def display_task(directory: Path, manifest: dict, event: dict) -> None:
                 st.metric("Output tokens", number(event.get("output_tokens")))
                 st.metric("Model latency", duration(event.get("latency_ms")))
             st.caption(
-                f"Model version: {event.get('model_version') or 'Not returned'} · Finish reason: {', '.join(event.get('finish_reasons', [])) or 'Not returned'}"
+                f"Model version: {event.get('model_version') or 'Not returned'} · Finish reason: "
+                f"{', '.join(event.get('finish_reasons', [])) or 'Not returned'}"
             )
             if event.get("error_code") and event.get("inference_attempted") is False:
                 st.error(
@@ -238,7 +239,9 @@ def display_task(directory: Path, manifest: dict, event: dict) -> None:
         )
         show_payload(request, json_data=True, height=240)
         st.caption(
-            f"Prompt UTF-8: {byte_count(event.get('prompt_utf8_bytes'))} · Application JSON snapshot: {byte_count(event.get('request_payload_bytes'))}. These are not TLS/network byte measurements."
+            f"Prompt UTF-8: {byte_count(event.get('prompt_utf8_bytes'))} · Application JSON "
+            f"snapshot: {byte_count(event.get('request_payload_bytes'))}. These are not "
+            f"TLS/network byte measurements."
         )
 
     with st.container(border=True):
@@ -303,7 +306,8 @@ def display_bigquery(directory: Path, manifest: dict) -> None:
             )
         else:
             st.caption(
-                "Not recorded in this run. The manifest verification below contains the returned aggregate values, when available."
+                "Not recorded in this run. The manifest verification below contains the returned "
+                "aggregate values, when available."
             )
         if manifest.get("verification"):
             st.markdown("**Recorded verification result**")
@@ -316,10 +320,8 @@ def display_bigquery(directory: Path, manifest: dict) -> None:
                 try:
                     with st.spinner("Reading this run's rows from BigQuery…"):
                         st.session_state[cache_key] = run_data.fetch_bigquery_rows(manifest)
-                        st.session_state[cache_key]["fetched_at"] = datetime.now(
-                            timezone.utc
-                        ).isoformat()
-                except Exception as exc:
+                        st.session_state[cache_key]["fetched_at"] = datetime.now(UTC).isoformat()
+                except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
                     st.session_state.pop(cache_key, None)
                     st.error(str(exc), title="BigQuery read failed")
             st.caption(
@@ -336,7 +338,8 @@ def display_bigquery(directory: Path, manifest: dict) -> None:
                 f"Read job: {actual['job_id']} · Billed scan bytes: {byte_count(actual.get('total_bytes_billed'))}"
             )
         st.caption(
-            "Provider costs and import provenance are available in the Billing and Usage views. Project/month charges have not been allocated to individual runs."
+            "Provider costs and import provenance are available in the Billing and Usage views. "
+            "Project/month charges have not been allocated to individual runs."
         )
 
 
@@ -347,9 +350,7 @@ def render_run(directory: Path) -> None:
         return
     manifest = snapshot.manifest
     try:
-        saved_at = datetime.fromtimestamp(
-            (directory / "manifest.json").stat().st_mtime, timezone.utc
-        )
+        saved_at = datetime.fromtimestamp((directory / "manifest.json").stat().st_mtime, UTC)
     except OSError:
         saved_at = None
     data_label(
@@ -368,10 +369,14 @@ def render_run(directory: Path) -> None:
         st.caption(f"Finished {timestamp(manifest.get('finished_at'))}")
     st.subheader(snapshot.run_id, anchor=False)
     st.caption(
-        f"Project: {manifest.get('project', 'Not recorded')}  ·  Model: {manifest.get('model', 'Not recorded')}  ·  Endpoint: {manifest.get('vertex_location', 'Not recorded')}"
+        f"Project: {manifest.get('project', 'Not recorded')}  ·  Model: "
+        f"{manifest.get('model', 'Not recorded')}  ·  Endpoint: "
+        f"{manifest.get('vertex_location', 'Not recorded')}"
     )
     st.caption(
-        f"Documents recorded: {measured['task_count']} · Requested: {mapping(manifest.get('limits')).get('documents', 'Not recorded')} · Model attempts: {measured['inference_attempts']}"
+        f"Documents recorded: {measured['task_count']} · Requested: "
+        f"{mapping(manifest.get('limits')).get('documents', 'Not recorded')} · Model attempts: "
+        f"{measured['inference_attempts']}"
     )
     if manifest.get("error"):
         error = str(manifest["error"])
@@ -381,7 +386,8 @@ def render_run(directory: Path) -> None:
                 st.code(error, language=None, wrap_lines=True)
     if not isinstance(manifest.get("schema_version"), int) or manifest["schema_version"] < 2:
         st.info(
-            "This earlier run has no detailed operation timestamps or request snapshots. Existing measurements are shown; missing details are marked Not recorded."
+            "This earlier run has no detailed operation timestamps or request snapshots. Existing "
+            "measurements are shown; missing details are marked Not recorded."
         )
     with st.grid(3, min_column_width=210, gap="small"):
         for label, value in (
@@ -398,7 +404,9 @@ def render_run(directory: Path) -> None:
             st.metric(label, value, border=True, height="stretch")
     if measured["input_tokens_unknown"] or measured["output_tokens_unknown"]:
         st.caption(
-            f"Token totals sum known observations only; input unknown for {measured['input_tokens_unknown']} attempt(s), output unknown for {measured['output_tokens_unknown']} attempt(s)."
+            f"Token totals sum known observations only; input unknown for "
+            f"{measured['input_tokens_unknown']} attempt(s), output unknown for "
+            f"{measured['output_tokens_unknown']} attempt(s)."
         )
 
     events = [event for event in manifest.get("requests", []) if isinstance(event, dict)]
@@ -446,7 +454,8 @@ def render_run(directory: Path) -> None:
         display_task(directory, manifest, event)
     else:
         st.info(
-            "No task records have been captured yet. Resource setup may still be running or may have failed before document processing."
+            "No task records have been captured yet. Resource setup may still be running or may "
+            "have failed before document processing."
         )
         render_flow(manifest, {})
     display_bigquery(directory, manifest)
