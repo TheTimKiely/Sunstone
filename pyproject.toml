@@ -59,6 +59,8 @@ addopts = "-q"
 # Format to 99 characters, the most PEP 8 allows when a team agrees to it.
 line-length = 99
 target-version = "py311"
+# Markdown files are documentation: leave the code samples in them as written.
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = [
