@@ -15,7 +15,7 @@ Two guards keep spending bounded:
 
 Every email sent is written as one line to data/local/aws-workloads/<run id>/requests.jsonl.
 New usage reaches the AWS FOCUS export 24 to 48 hours later; then run
-`sunstone billing download aws --load` and `sunstone billing check`.
+`sunstone billing download aws` and `sunstone billing check`.
 """
 
 from __future__ import annotations
@@ -384,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
     logger.info(
         "Run %s finished in %.0f seconds: %d sent, %d succeeded, %d failed. Estimated usage "
         "cost %s USD before credits. It reaches the AWS FOCUS export in 24 to 48 hours; then "
-        "run: sunstone billing download aws --load",
+        "run: sunstone billing download aws",
         run_id,
         time.monotonic() - started,
         summary.attempted,

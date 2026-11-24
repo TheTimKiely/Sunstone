@@ -326,13 +326,13 @@ or pass them as `--table`, `--query-project` and `--maximum-bytes-billed`.
 The download first runs a free BigQuery dry run, logs how many bytes the query
 would scan, and refuses if that is more than the cap. It then creates
 `data/raw/gcp/2026-11/gcp-focus_2026-11_<download time>.csv` and its metadata
-sidecar, and prints a short `sunstone billing load <file>` command, or with
-`--load` loads the file itself. The metadata file records the source system and
+sidecar, and loads the file into PostgreSQL (with `--no-load`, it prints a
+short `sunstone billing load <file>` command instead). The metadata file records the source system and
 snapshot key, which stay the same every time a month is loaded, so that
 reloading replaces the month's rows instead of adding to them.
 
 ```powershell
-sunstone billing download gcp --billing-period 2026-11 --sub-account 'your-gcp-project-id' --load
+sunstone billing download gcp --billing-period 2026-11 --sub-account 'your-gcp-project-id'
 sunstone metrics explain UC-UNALLOCATED
 ```
 
@@ -411,7 +411,7 @@ A new export can take up to 24 hours to deliver its first files.
 sunstone billing download aws --dry-run                  # check the current month; save nothing
 sunstone billing download aws                            # the current month (UTC)
 sunstone billing download aws --billing-period 2026-11   # one chosen month
-sunstone billing download aws --load                     # download and load in one step
+sunstone billing download aws --no-load                  # download only, to inspect first
 ```
 
 Each run downloads one billing month, the current month (UTC) unless
@@ -453,11 +453,11 @@ downloads them again into a new folder. A period whose preparation failed
 also needs `--force` once the cause is fixed, because its download record
 already exists.
 
-Load each prepared file with `--load`, or with the printed `sunstone billing load
-<file>` command. The metadata file records the source system
+Each prepared file is loaded by default; after `--no-load`, load it with the
+printed `sunstone billing load <file>` command. The metadata file records the source system
 `aws-focus:<bucket>/<export_name>` and snapshot key `billing-month:YYYY-MM`; both
 stay stable, so that reloading a month replaces its rows instead of adding to
-them. With `--load`, an unchanged month loads its most recent prepared file again.
+them. An unchanged month loads its most recent prepared file again.
 
 Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet (Click also
 uses 2 for a mistyped command line).

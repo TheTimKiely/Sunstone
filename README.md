@@ -125,12 +125,12 @@ sunstone billing download aws --help
 | `ingest cost` | Load a Sunstone-format cost CSV (provider exports use `billing load`) | `sunstone ingest cost data/sample/focus_cost.csv` |
 | `ingest labor` | Load a Sunstone-format labor CSV | `sunstone ingest labor data/sample/labor.csv` |
 | `sample load` | Load all three sample files | `sunstone sample load` |
-| `billing download aws` | Download one billing month of the AWS Data Exports FOCUS export from S3; `--load` also loads it | `sunstone billing download aws --billing-period 2026-11 --load` |
-| `billing download gcp` | Download one billing month of Google Cloud's FOCUS billing export from BigQuery; `--load` also loads it | `sunstone billing download gcp --billing-period 2026-11 --load` |
+| `billing download aws` | Download one billing month of the AWS Data Exports FOCUS export from S3 and loads it into PostgreSQL | `sunstone billing download aws --billing-period 2026-11` |
+| `billing download gcp` | Download one billing month of Google Cloud's FOCUS billing export from BigQuery and loads it into PostgreSQL | `sunstone billing download gcp --billing-period 2026-11` |
 | `billing load` | Load one provider FOCUS file into PostgreSQL, replacing that month's earlier rows. For a downloaded file the name is enough; files from elsewhere need `--focus-version`, `--source-system` and `--snapshot-key` | `sunstone billing load <csv>` |
 | `billing check` | Check that each loaded billing month is current, complete and invoiced; prints BilledCost to compare with the provider's console | `sunstone billing check` |
 | `billing sync gcp` | Audit and download Google Cloud billing in one step; `--ingest` also loads it | `sunstone billing sync gcp --billing-period 2026-11 --ingest` |
-| `usage download aws` | Download one billing month of Amazon Bedrock usage (calls and tokens per model) from CloudWatch, available within minutes; `--load` loads it | `sunstone usage download aws --load` |
+| `usage download aws` | Download one billing month of Amazon Bedrock usage (calls and tokens per model) from CloudWatch, available within minutes, and loads it | `sunstone usage download aws` |
 | `usage sync gcp` | Google Cloud cost-and-usage for one month; `--telemetry` adds application and Cloud Monitoring evidence | `sunstone usage sync gcp --billing-period 2026-11 --telemetry` |
 | `pricing sync gcp` | Retrieve dated public Google Cloud prices for one month | `sunstone pricing sync gcp --billing-period 2026-11` |
 | `metrics summarize` | Operational and financial summary from PostgreSQL | `sunstone metrics summarize` |
@@ -147,7 +147,7 @@ source (and its own settings) differ:
 | `--billing-period YYYY-MM` | The one month to download. Left out, it is the current month (UTC) |
 | `--dry-run` | Only check what would be downloaded; save nothing |
 | `--force` | Save the month again even if it is unchanged since the last download |
-| `--load` | Also load the month into PostgreSQL. An unchanged month loads its most recent file again |
+| `--no-load` | Only save the files, to inspect them first. By default the month is also loaded into PostgreSQL; an unchanged month loads its most recent file again |
 | `--config` | The settings file (`config.toml`) with the `[aws]` or `[gcp]` section |
 
 Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
@@ -156,8 +156,7 @@ Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
 
 Sunstone downloads one billing month at a time from each provider's FOCUS
 billing export, keeps the files exactly as they arrived under
-`data/raw/<provider>/`, and prints the `sunstone billing load` command that
-loads them into PostgreSQL. Add `--load` to download and load in one step.
+`data/raw/<provider>/`, and loads them into PostgreSQL.
 
 1. Copy `config.example.toml` to `config.toml` and fill in the `[aws]` and
    `[gcp]` sections. `config.toml` is listed in `.gitignore`.
@@ -166,12 +165,14 @@ loads them into PostgreSQL. Add `--load` to download and load in one step.
 3. Download and load:
 
 ```powershell
-sunstone billing download aws --billing-period 2026-11 --load   # AWS Data Exports (FOCUS 1.2, Parquet) from S3
-sunstone billing download gcp --billing-period 2026-11 --load   # Google Cloud FOCUS export from BigQuery
+sunstone billing download aws --billing-period 2026-11   # AWS Data Exports (FOCUS 1.2, Parquet) from S3
+sunstone billing download gcp --billing-period 2026-11   # Google Cloud FOCUS export from BigQuery
 ```
 
-Without `--load`, each command saves the files and prints a short
+With `--no-load`, each command only saves the files and prints a short
 `sunstone billing load <file>` command, so you can inspect the files first.
+If the download succeeds but loading fails (for example, PostgreSQL is not
+running), the files stay saved and the command says how to load them later.
 
 Both commands log plain-sentence progress to the console and to
 `logs/sunstone.log`, and record provenance events (what was retrieved, from

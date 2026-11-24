@@ -575,7 +575,9 @@ def test_cost_totals_are_kept_per_currency() -> None:
 
 # --- The command: sunstone billing download aws -----------------------------
 
-COMMAND = ["billing", "download", "aws"]
+# --no-load keeps these tests away from any database; tests of loading add --load, which
+# wins because it comes later on the command line.
+COMMAND = ["billing", "download", "aws", "--no-load"]
 NOVEMBER = ["--billing-period", "2026-11"]
 CONFIG_TEXT = """
 [aws]
@@ -694,12 +696,20 @@ def test_load_with_an_unchanged_month_loads_its_most_recent_file_again(
     assert load["path"].name == "aws-focus_2026-11_20261117T180529Z.csv"
 
 
-def test_dry_run_and_load_cannot_be_combined(config_path: Path) -> None:
-    result = CliRunner().invoke(
-        app, [*COMMAND, *NOVEMBER, "--dry-run", "--load", "--config", str(config_path)]
-    )
+def test_loading_is_the_default_and_a_dry_run_never_loads(
+    config_path: Path, download_times: list[datetime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
+    loads = record_loads(monkeypatch)
+    default = ["billing", "download", "aws", *NOVEMBER, "--config", str(config_path)]
 
-    assert result.exit_code == 2
+    dry_run = CliRunner().invoke(app, [*default, "--dry-run"])
+    assert dry_run.exit_code == 0, dry_run.output
+    assert loads == []
+
+    result = CliRunner().invoke(app, default)
+    assert result.exit_code == 0, result.output
+    assert len(loads) == 1  # no --load needed
 
 
 def test_the_command_reports_an_unchanged_billing_period(

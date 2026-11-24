@@ -261,7 +261,7 @@ def newest_download_findings(
 
 def s3_export_findings(billing_period: str, listing: AwsExportListing) -> list[Finding]:
     """Has AWS delivered anything for this month that has not been downloaded?"""
-    download_and_load = f"sunstone billing download aws --billing-period {billing_period} --load"
+    download_and_load = f"sunstone billing download aws --billing-period {billing_period}"
     if billing_period not in listing.billing_periods:
         return [Finding(INFO, "The S3 export has no files for this month.")]
     if billing_period not in listing.downloaded:
@@ -358,7 +358,7 @@ def months_only_in_s3(
                 Finding(
                     ATTENTION,
                     "AWS has delivered this month to S3, but it is not loaded. Run: "
-                    f"sunstone billing download aws --billing-period {billing_period} --load",
+                    f"sunstone billing download aws --billing-period {billing_period}",
                 ),
             ),
         )
@@ -550,14 +550,14 @@ def load_command_for(provider: str, billing_period: str, csv_path: Path) -> str:
     """The command that loads a downloaded file.
 
     Files saved before the metadata recorded the source system need the
-    download command's --load instead, which supplies it.
+    download command instead, which supplies it when it loads.
     """
     metadata_path = metadata_path_for(csv_path)
     if metadata_path.exists() and "SourceSystem" in json.loads(
         metadata_path.read_text(encoding="utf-8")
     ):
         return f"sunstone billing load '{csv_path}'"
-    return f"sunstone billing download {provider} --billing-period {billing_period} --load"
+    return f"sunstone billing download {provider} --billing-period {billing_period}"
 
 
 def download_time_of(path: Path) -> datetime | None:

@@ -29,6 +29,11 @@ def test_estimate_charts_calculate_on_demand_and_do_not_change_reported_costs(
     from workloads.dashboard.pricing_view import catalog_data
 
     root, _, _ = economics_audit
+    # The Billing page starts on PostgreSQL; give it no imported charges instead of a database.
+    monkeypatch.setattr(
+        "workloads.dashboard.economics_data.read_postgres",
+        lambda *args: {"source": "PostgreSQL imports", "costs": [], "usage": []},
+    )
     monkeypatch.setenv("SUNSTONE_AUDIT_DIRS", str(root))
     monkeypatch.setenv("SUNSTONE_RUNS_DIR", str(tmp_path / "none"))
     monkeypatch.setenv("SUNSTONE_PRICE_DIR", str(tmp_path / "prices"))

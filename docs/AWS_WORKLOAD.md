@@ -68,7 +68,7 @@ usage, separate from its billing, so it is an independent check of the bill.
 
 ```powershell
 sunstone usage download aws --dry-run   # list the Bedrock models with metrics
-sunstone usage download aws --load      # this month's hourly totals, into PostgreSQL
+sunstone usage download aws            # this month's hourly totals, into PostgreSQL
 ```
 
 - The regions to read come from `[aws_usage]` in `config.toml`
@@ -80,7 +80,8 @@ sunstone usage download aws --load      # this month's hourly totals, into Postg
   table.
 - Each run saves CloudWatch's answers unchanged under
   `data/raw/aws-cloudwatch/<month>/`, with a metadata file, and records
-  `api_request`, `file_download` and (with `--load`) `file_load` provenance events.
+  `api_request`, `file_download` and `file_load` provenance events (`--no-load`
+  skips the load).
 - A run costs well under a tenth of a cent: CloudWatch charges $0.01 per 1,000
   metrics requested.
 - CloudWatch only lists metrics with data in the last two weeks, so for an older
@@ -91,7 +92,7 @@ sunstone usage download aws --load      # this month's hourly totals, into Postg
 New usage reaches the AWS FOCUS export 24 to 48 hours later. Then:
 
 ```powershell
-sunstone billing download aws --load
+sunstone billing download aws
 sunstone billing check
 ```
 

@@ -124,7 +124,8 @@ That is the lineage. The log has the before-and-after totals.
 
 ## Step 8: load into PostgreSQL
 
-Either add `--load` to the download command, or run the short command it prints:
+The download command loads the file itself by default. After `--no-load`, run the
+short command it prints:
 
 ```powershell
 sunstone billing load '<prepared or landed CSV>'

@@ -224,7 +224,7 @@ def add_data(page: str, period: str) -> None:
         if page == "billing":
             st.write("For AWS, download the FOCUS export and load it into PostgreSQL in one step.")
             st.code(
-                f"sunstone billing download aws --billing-period {period} --load",
+                f"sunstone billing download aws --billing-period {period}",
                 language="powershell",
             )
         st.caption(

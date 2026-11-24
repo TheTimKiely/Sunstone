@@ -366,7 +366,8 @@ def test_cli_partial_audit_has_nonzero_exit_code(audit_setup, monkeypatch):
     assert "not authorized" in result.output
 
 
-GCP_DOWNLOAD = ["billing", "download", "gcp"]
+# --no-load keeps these tests away from any database; the --load test adds --load later.
+GCP_DOWNLOAD = ["billing", "download", "gcp", "--no-load"]
 
 
 @pytest.fixture

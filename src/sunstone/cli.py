@@ -581,21 +581,17 @@ FORCE_OPTION = typer.Option(
     help="Save the month again even if it is unchanged since the last download.",
 )
 LOAD_OPTION = typer.Option(
-    False,
-    "--load",
-    help="Also load the month into PostgreSQL, as `sunstone billing load` does. "
-    "An unchanged month loads its most recent file again.",
+    True,
+    "--load/--no-load",
+    help="Load the month into PostgreSQL after saving it (the default), as `sunstone billing "
+    "load` does; an unchanged month loads its most recent file again. --no-load only saves "
+    "the files, to inspect them first.",
 )
 
 
 def current_billing_period() -> str:
     """The current billing month in UTC, as YYYY-MM: the default for downloads."""
     return datetime.now(UTC).strftime("%Y-%m")
-
-
-def _refuse_dry_run_with_load(dry_run: bool, load: bool) -> None:
-    if dry_run and load:
-        raise typer.BadParameter("--dry-run saves nothing, so it cannot be combined with --load.")
 
 
 def _echo_unchanged(billing_period: str) -> None:
@@ -612,34 +608,40 @@ def _echo_saved(billing_period: str, csv_path: Path, row_count: int) -> None:
 def _load_or_show_load_command(
     billing_period: str, csv_path: Path, focus_version: str, source_system: str, *, load: bool
 ) -> None:
-    """With --load, load the month's file into PostgreSQL; otherwise print the command that does.
+    """Load the month's file into PostgreSQL; with --no-load, print the command that does.
 
-    The command only needs the file name, because the file's metadata records
-    the rest. --load passes the values explicitly, so it also works for files
-    saved before the metadata recorded them.
+    The printed command only needs the file name, because the file's metadata
+    records the rest. Loading here passes the values explicitly, so it also
+    works for files saved before the metadata recorded them.
     """
+    load_command = f"sunstone billing load {_powershell_quote(csv_path)}"
     if not load:
-        typer.echo("Load it with (PowerShell), or add --load to the download next time:")
-        typer.echo(f"sunstone billing load {_powershell_quote(csv_path)}")
+        typer.echo("Not loaded (--no-load). Load it with (PowerShell):")
+        typer.echo(load_command)
         return
-    # DATA FLOW step 8 (both): with --load, the download command loads the file itself.
-    _load_focus_file(
-        csv_path,
-        focus_version,
-        source_system,
-        billing_month_snapshot_key(billing_period),
-        "cost-and-usage",
-        None,
-        None,
-        metadata_path_for(csv_path),
-        False,
-    )
+    # DATA FLOW step 8 (both): by default the download command loads the file itself.
+    try:
+        _load_focus_file(
+            csv_path,
+            focus_version,
+            source_system,
+            billing_month_snapshot_key(billing_period),
+            "cost-and-usage",
+            None,
+            None,
+            metadata_path_for(csv_path),
+            False,
+        )
+    except typer.Exit:
+        # The download itself succeeded; say so, and how to load it once the cause is fixed.
+        typer.echo(f"The download is saved but was not loaded. Load it later with: {load_command}")
+        raise
 
 
 def _load_unchanged_month(
     billing_period: str, latest_file: Path | None, focus_version: str, source_system: str
 ) -> None:
-    """With --load and an unchanged month, load the month's most recent file again.
+    """For an unchanged month, load the month's most recent file again (unless --no-load).
 
     Loading is repeatable: the month's rows are replaced, never added to.
     """
@@ -672,14 +674,13 @@ def download_aws_command(
     """Download one billing month of the AWS Data Exports FOCUS export from S3.
 
     Saves the month's Parquet files unchanged under data/raw/aws/, joins them
-    into one CSV under data/prepared/aws/, and prints the `sunstone billing
-    load` command, or with --load loads it into PostgreSQL. A month whose S3
+    into one CSV under data/prepared/aws/, and loads it into PostgreSQL
+    (--no-load only saves the files). A month whose S3
     files have not changed since the last download is skipped without
     downloading anything.
 
     Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
     """
-    _refuse_dry_run_with_load(dry_run, load)
     billing_period = billing_period or current_billing_period()
     try:
         from sunstone.billing import (
@@ -779,14 +780,13 @@ def download_gcp_command(
 
     Runs a free BigQuery dry run first, logs the bytes the query would scan,
     and refuses if that is over the cap. Saves the rows unchanged as a CSV
-    with a metadata file under data/raw/gcp/, and prints the `sunstone billing
-    load` command, or with --load loads it into PostgreSQL. A month whose rows
+    with a metadata file under data/raw/gcp/, and loads it into PostgreSQL
+    (--no-load only saves the files). A month whose rows
     match the last download is not saved again; BigQuery has no free way to
     tell, so the query still runs.
 
     Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
     """
-    _refuse_dry_run_with_load(dry_run, load)
     billing_period = billing_period or current_billing_period()
     try:
         from sunstone.billing import gcp_focus
@@ -866,7 +866,10 @@ def usage_download_aws_command(
         help="Only list the Bedrock models with metrics; read and save nothing.",
     ),
     load: bool = typer.Option(
-        False, "--load", help="Also load the month into sunstone.provider_usage_metric."
+        True,
+        "--load/--no-load",
+        help="Load the month into sunstone.provider_usage_metric after saving it (the "
+        "default). --no-load only saves the file, to inspect it first.",
     ),
     # The backslashes stop the help formatter from reading [aws] as a style tag and hiding it.
     config: Path = typer.Option(
@@ -881,14 +884,13 @@ def usage_download_aws_command(
     Reads hourly invocations and input and output token counts for every
     Bedrock model with metrics in the regions listed in the aws_usage section
     of config.toml, and saves
-    CloudWatch's answers unchanged under data/raw/aws-cloudwatch/. With --load
-    it loads them into sunstone.provider_usage_metric, replacing the month's
+    CloudWatch's answers unchanged under data/raw/aws-cloudwatch/. Then it
+    loads them into sunstone.provider_usage_metric, replacing the month's
     earlier rows. This is AWS's measured usage, available within minutes; the
     bill for the same usage arrives a day or two later.
 
     Exit codes: 0 success, 1 error, 2 no Bedrock metrics found.
     """
-    _refuse_dry_run_with_load(dry_run, load)
     billing_period = billing_period or current_billing_period()
     try:
         from sunstone.usage import aws_bedrock_metrics  # needs the optional 'aws' extra
@@ -932,7 +934,7 @@ def usage_download_aws_command(
     if load:
         _load_usage_metrics_file(download.json_path, download.metadata_path, billing_period)
     else:
-        typer.echo("Add --load to also load it into PostgreSQL.")
+        typer.echo("Not loaded (--no-load). Run the download again without --no-load to load it.")
 
 
 def _load_usage_metrics_file(path: Path, metadata_path: Path, billing_period: str) -> None:
