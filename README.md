@@ -179,6 +179,14 @@ where, to where, how many rows) in `data/provenance/events.jsonl`. See
 file layout, and refresh rules, and the [glossary](docs/glossary.md) for the
 FinOps terms used.
 
+## Real AWS workload
+
+The [AWS customer email workload](docs/AWS_WORKLOAD.md) sends synthetic customer emails
+through API Gateway, Lambda, Amazon Bedrock (Claude 3 Haiku) and SNS in your own AWS
+account, creating real AI usage. `src/workloads/aws/aws_email_workload.py --count N`
+shows a plan and its estimated cost; add `--execute` to send. It sends at most 500
+emails per run and refuses runs over the monthly budget in `config.toml`.
+
 ## Real GCP workload
 
 The [GCP document-triage workload](docs/GCP_WORKLOAD.md) makes real Vertex AI requests and exercises the existing Cloud Storage, Pub/Sub, and BigQuery resources. It records measured usage and provider response metadata, with a separate path to Google's billing export. Running it without `--execute` only shows a local plan.

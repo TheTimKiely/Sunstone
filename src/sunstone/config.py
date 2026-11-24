@@ -18,6 +18,7 @@ import logging
 import os
 import tomllib
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -158,6 +159,42 @@ def load_gcp_billing_export_settings(
         table=section["table"],
         maximum_bytes_billed=section["maximum_bytes_billed"],
     )
+
+
+@dataclass(frozen=True)
+class AwsWorkloadSettings:
+    """The deployed customer email workload that generated emails go to, from [aws_workload].
+
+    The workload is API Gateway -> Lambda -> Amazon Bedrock -> SNS, described in
+    src/workloads/Map Customer Email to Function/AWS Impl/. monthly_budget_usd caps the
+    estimated usage cost, before credits, of the emails generated in one calendar month.
+    """
+
+    api_url: str  # the API Gateway endpoint that receives one email per POST
+    monthly_budget_usd: Decimal
+
+
+def load_aws_workload_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> AwsWorkloadSettings:
+    """Read the [aws_workload] section of config.toml, failing fast on any invalid setting.
+
+    The budget is written as text, such as "5.00", so it is read as an exact Decimal.
+    """
+    section = _read_config_section(
+        config_path,
+        "aws_workload",
+        expected_types={"api_url": str, "monthly_budget_usd": str},
+    )
+    if not section["api_url"].startswith("https://"):
+        raise ValueError(f"{config_path} [aws_workload] api_url must start with https://.")
+    try:
+        budget = Decimal(section["monthly_budget_usd"])
+    except InvalidOperation as err:
+        raise ValueError(
+            f"{config_path} [aws_workload] monthly_budget_usd must be an amount such as \"5.00\"."
+        ) from err
+    if not budget.is_finite() or budget <= 0:
+        raise ValueError(f"{config_path} [aws_workload] monthly_budget_usd must be above zero.")
+    return AwsWorkloadSettings(api_url=section["api_url"], monthly_budget_usd=budget)
 
 
 def _read_config_section(

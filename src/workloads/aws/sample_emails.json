@@ -1,0 +1,105 @@
+{
+  "description": "Synthetic customer emails for the AWS customer email workload. Invented text, not real customers. Each is sent as one POST to the API; the Lambda asks Amazon Bedrock to classify it.",
+  "templates": [
+    {
+      "template_id": "refund-broken-laptop",
+      "subject": "I need a refund urgently",
+      "email_content": "Hi, I ordered a laptop 3 days ago and it arrived completely broken. I need a full refund immediately. This is unacceptable and I am very frustrated."
+    },
+    {
+      "template_id": "refund-double-charge",
+      "subject": "Charged twice for one order",
+      "email_content": "Hello, my card statement shows two charges of $89.99 for order 55120, but I only placed one order. Please refund the duplicate charge."
+    },
+    {
+      "template_id": "refund-late-delivery-long",
+      "subject": "Refund request for a gift that arrived after the birthday",
+      "email_content": "Good afternoon. I ordered a set of headphones on the 2nd as a birthday present, chose the guaranteed three-day delivery, and paid extra for it. The parcel only arrived on the 11th, four days after the birthday, and the box was dented on one corner. The headphones themselves seem to work, but the whole point of the order was the date. I would like a refund of the delivery fee at the very least, and I would like to know whether I can return the headphones for a full refund since I no longer need them. I have been a customer for six years and this is the first time something like this has gone wrong, so I hope it can be sorted out quickly."
+    },
+    {
+      "template_id": "return-wrong-size",
+      "subject": "Return: shoes too small",
+      "email_content": "The running shoes I bought are half a size too small. Can I return them and get the next size up instead?"
+    },
+    {
+      "template_id": "return-unopened",
+      "subject": "Returning an unopened blender",
+      "email_content": "I received a blender as a gift but already own one. It is still sealed in the box. How do I send it back?"
+    },
+    {
+      "template_id": "complaint-rude-agent",
+      "subject": "Complaint about your phone support",
+      "email_content": "I called your support line yesterday about a missing part and the agent was dismissive and hung up on me. I expect better from a company I have spent thousands with."
+    },
+    {
+      "template_id": "complaint-repeated-delays-long",
+      "subject": "Third delayed delivery this quarter",
+      "email_content": "This is now the third order in three months that has arrived late. In September the printer ink came a week after the promised date. In October the office chair was delayed twice and the tracking page said delivered when it had not been. This month the monitor I needed for a new starter is already five days late and nobody can tell me where it is. Each time I contact support I get a polite apology and a voucher, but nothing changes. I manage purchasing for a team of twelve and I am now considering moving our account to another supplier. Please escalate this to someone who can explain what is going wrong and what you will do differently."
+    },
+    {
+      "template_id": "praise-fast-delivery",
+      "subject": "Thank you!",
+      "email_content": "Just wanted to say the order arrived a day early and was beautifully packed. Great service, thank you."
+    },
+    {
+      "template_id": "praise-support-agent",
+      "subject": "Excellent help from Maria",
+      "email_content": "Maria on your chat team solved my account problem in five minutes after I had struggled for an hour. Please pass on my thanks."
+    },
+    {
+      "template_id": "inquiry-stock",
+      "subject": "When will the blue kettle be back in stock?",
+      "email_content": "Hi, the blue version of the electric kettle has been out of stock for weeks. Do you know when it will be available again?"
+    },
+    {
+      "template_id": "inquiry-bulk-pricing",
+      "subject": "Bulk pricing for 200 notebooks",
+      "email_content": "We are a school and would like to order 200 lined notebooks. Do you offer a discount for bulk orders, and how long would delivery take?"
+    },
+    {
+      "template_id": "inquiry-warranty-long",
+      "subject": "Question about the warranty on my coffee machine",
+      "email_content": "Hello. I bought one of your espresso machines about fourteen months ago. Recently it has started leaking a small amount of water from underneath after each use, and the pressure gauge no longer reaches the green zone. The manual says the warranty is two years, but the receipt I kept says one year, so I am not sure which applies. Could you tell me what the warranty covers, whether a repair or replacement would be free, and how I would send the machine in? I would also like to know if there is anything I can safely check myself before sending it, such as descaling or replacing a seal."
+    },
+    {
+      "template_id": "cancel-subscription",
+      "subject": "Cancel my subscription",
+      "email_content": "Please cancel my monthly coffee subscription from the end of this month. I am moving abroad."
+    },
+    {
+      "template_id": "cancel-order-before-shipping",
+      "subject": "Cancel order 77310",
+      "email_content": "I ordered the wrong colour of sofa cushions an hour ago. Can you cancel order 77310 before it ships?"
+    },
+    {
+      "template_id": "technical-app-login",
+      "subject": "Cannot log in to the app",
+      "email_content": "Since the latest app update I cannot log in. It says my password is wrong, but it works on the website. I have reinstalled the app twice."
+    },
+    {
+      "template_id": "technical-smart-thermostat-long",
+      "subject": "Smart thermostat keeps going offline",
+      "email_content": "My smart thermostat, bought from you in the spring, disconnects from the home Wi-Fi every evening at around nine o'clock and only reconnects if I restart it. Other devices on the same network stay connected. I have updated the firmware to the latest version shown in the app, moved the router closer, and changed the Wi-Fi channel, but none of that helped. The heating schedule still runs, but I cannot adjust anything remotely while it is offline, which defeats the purpose. Is this a known problem, and is there a fix or a replacement available?"
+    },
+    {
+      "template_id": "technical-invoice-download",
+      "subject": "Invoice download fails",
+      "email_content": "When I click Download invoice in my account, I get an error page. I need the invoice for my expenses claim by Friday."
+    },
+    {
+      "template_id": "other-address-change",
+      "subject": "Change of address",
+      "email_content": "Please update the delivery address on my account to my new flat. I will send the full address once you confirm how you would like to receive it."
+    },
+    {
+      "template_id": "other-partnership",
+      "subject": "Partnership proposal",
+      "email_content": "I run a small local bakery and would love to discuss stocking your reusable bags. Who should I speak to about a partnership?"
+    },
+    {
+      "template_id": "complaint-damaged-item-angry",
+      "subject": "Damaged again!!",
+      "email_content": "The replacement vase you sent is cracked exactly like the first one. Two broken vases in a row. I want this fixed today."
+    }
+  ]
+}

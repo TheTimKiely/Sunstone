@@ -37,3 +37,14 @@ table = "my-project-id.my_billing_dataset.gcp_billing_export_focus_XXXXXX_XXXXXX
 # would bill more than this many bytes. For example, 1_000_000_000 bytes is
 # 1 GB, the default of the --maximum-bytes-billed command-line option.
 maximum_bytes_billed = 1_000_000_000
+
+[aws_workload]
+# The deployed customer email workload (API Gateway -> Lambda -> Amazon Bedrock
+# -> SNS) that src/workloads/aws/aws_email_workload.py sends generated emails to.
+# See docs/AWS_WORKLOAD.md.
+
+# The API Gateway endpoint, ending in /emails.
+api_url = "https://your-api-id.execute-api.us-east-2.amazonaws.com/emails"
+# The most the generated emails may cost in one calendar month, estimated
+# before credits, in USD. Written as text so it is read as an exact amount.
+monthly_budget_usd = "5.00"
