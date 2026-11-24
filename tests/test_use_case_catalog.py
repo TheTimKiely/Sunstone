@@ -22,7 +22,9 @@ def generator_task_types() -> set[str]:
         for task_types in generate_synthetic_data.TASK_TYPES_BY_DIVISION.values()
         for task_type, _, _ in task_types
     }
-    return division_task_types | set(generate_synthetic_data.SALES_TASK_HOURS)
+    # Sales tasks come from deals, and lead qualification tasks one per lead.
+    lead_qualification = {"Lead qualification"}
+    return division_task_types | set(generate_synthetic_data.SALES_TASK_HOURS) | lead_qualification
 
 
 def test_every_task_type_belongs_to_exactly_one_use_case() -> None:
@@ -51,4 +53,8 @@ def test_the_committed_use_cases_file_matches_the_catalogue() -> None:
         METRICS_DASHBOARD_DIR / "data" / "use_cases.csv", keep_default_na=False
     )
 
-    pd.testing.assert_frame_equal(committed, use_cases_table(), check_dtype=False)
+    # realization_rate is drawn per seed by the generator, so it is not part of the fixed catalogue.
+    assert committed["realization_rate"].between(0, 1).all()
+    pd.testing.assert_frame_equal(
+        committed.drop(columns=["realization_rate"]), use_cases_table(), check_dtype=False
+    )

@@ -12,17 +12,22 @@ cases are defined once in `use_cases.py`, and their value rules are decided in
 | Baseline | November 2025 through April 2026 | No AI support |
 | AI period | May 2026 through October 2026 | AI support on about 80% of work; the other 20% is a holdout with no AI |
 
-## The four projects and the AI value each one is built to show
+## The ten use cases
 
-| Project | Divisions working on it | AI value tier | What the data shows |
-| --- | --- | --- | --- |
-| Support Desk (`PRJ-SUPPORT-01`) | Customer Support | Great | Much faster tickets, higher retention, less overtime and contractor spend, one planned hire not needed |
-| New Customer Acquisition (`PRJ-SALES-01`) | Sales and Marketing | Medium | Faster sales tasks, a higher win rate, slightly lower agency spend |
-| Month-End Close (`PRJ-FINOPS-01`) | Finance Operations | Low | Somewhat faster tasks, a small drop in overtime, value only just above the AI cost |
-| Customer Portal Rebuild (`PRJ-ENG-01`) | Engineering | Negative | No time saved, rework more than doubles, contractor spend and overtime rise, the highest AI bill |
+Each division has two AI use cases, and every task type belongs to one of them. The full
+definitions, value units and value rules are in `use_cases.py`, and the decisions behind them in
+`docs/decisions/use_cases_and_value_rules.md` at the repository root.
 
-The tier is not stored in any CSV file. It is set in `generate_synthetic_data.py`, in
-`AI_EFFECT_BY_PROJECT` and `OVERTIME_AND_CONTRACTOR_LEVELS_BY_DIVISION`.
+| Use case | What AI does | Value unit |
+| --- | --- | --- |
+| `UC-SUPPORT-01` / `-02` | Drafts ticket replies / prepares onboarding calls | Ticket resolved / onboarding completed |
+| `UC-SALES-01` / `-02` | Drafts proposals and quotes / prospect follow-ups | Proposal or quote delivered / follow-up sent |
+| `UC-MKT-01` / `-02` | Drafts campaign briefs and content / scores leads | Content asset published / qualified lead passed to Sales |
+| `UC-ENG-01` / `-02` | Writes code / reviews code | Code change shipped / code review completed |
+| `UC-FIN-01` / `-02` | Checks invoices and expenses / matches reconciliations | Invoice or expense processed correctly / account reconciled correctly |
+
+Which level (great, medium, low or negative) each use case reaches depends on the seed, and is
+recorded in `data/generation_summary.json`.
 
 ## Files in `data/`
 
@@ -38,6 +43,12 @@ The tier is not stored in any CSV file. It is set in `generate_synthetic_data.py
 | `overtime_and_contractor_spend.csv` | One division for one month |
 | `headcount_plan.csv` | One division for one month |
 | `ledger_monthly.csv` | One account category for one division for one month |
+| `use_cases.csv` | One AI use case |
+| `leads.csv` | One lead; qualified leads become deals |
+| `defects.csv` | One defect, linked to the code review that caught or missed it |
+| `payment_errors.csv` | One payment error in an invoice or expense report, caught or not |
+| `content_agency_prices.csv` | What an outside agency charges for one kind of content asset |
+| `generation_summary.json` | The seed used, the drivers drawn and each use case's level |
 
 ## Things worth knowing before charting
 
@@ -46,9 +57,11 @@ The tier is not stored in any CSV file. It is set in `generate_synthetic_data.py
 - About 10% of cloud charges have empty `Tags`. The ledger books those untagged charges to Engineering.
 - AI usage charges in `billing_charges.csv` equal the summed `usage_cost_usd` in `ai_usage_events.csv` each month.
 - Customer Support holds out whole customers, not single tickets, so retention can be compared between groups.
-- Other divisions pick holdout tasks at random within each task type, so both groups have the same mix of work.
-- 5% of AI-supported tasks did not actually use AI (`ai_was_used` is false). Holdout tasks never used AI.
-- 30 deals have a `created_date` in October 2025. They were already open when the data starts.
+- Other use cases pick holdout tasks at random within each task type and month (20%), so both groups have the same mix of work.
+- The three "deal won" use cases (lead qualification, proposals and quotes, follow-ups) each have their own 50% no-AI group per opportunity, drawn independently, so the eight on/off combinations are about equal in size.
+- Each use case's adoption rate decides how many AI-supported tasks actually used AI (`ai_was_used`). Holdout tasks never used AI.
+- Rework is a separate task row whose `rework_of_task_id` points to the original task. Its cost counts against the original task's month.
+- Leads and deals opened in October 2025 were already open when the data starts.
 - Lost and open deals name prospects that never appear in `customer_subscriptions.csv`.
 
 ## The dashboard
@@ -85,4 +98,9 @@ python generate_synthetic_data.py      # writes the CSV files to data/
 python validate_synthetic_data.py      # checks the files and prints the effect each project shows
 ```
 
-The generator uses a fixed random seed (`RANDOM_SEED`), so it produces the same files every time.
+No use case is given a value level. Each use case's value drivers are drawn at random from the
+ranges in `value_driver_settings.py`, and value follows from them. The generator tries seeds,
+starting at `FIRST_RANDOM_SEED`, until each of the four levels (great, medium, low, negative)
+appears at least twice in different divisions, then records the seed, the drivers and the
+levels in `data/generation_summary.json`. The same seed always produces the same files.
+The data is labelled "Synthetic: effects assigned at random."

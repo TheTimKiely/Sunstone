@@ -1,11 +1,11 @@
-use_case_id,name,division,project,ai_tool,value_unit,headline_value_rule,outcome_metric,outcome_margin_source,outcome_credit_group,evidence_level
-UC-SUPPORT-01,Ticket reply drafting,DIV-SUPPORT,PRJ-SUPPORT-01,Support reply assistant,Ticket resolved,cost_avoided,renewal_rate,customer_subscriptions.annual_margin_usd,customer_renewal,0.9
-UC-SUPPORT-02,Onboarding preparation and summaries,DIV-SUPPORT,PRJ-SUPPORT-01,Support reply assistant,Onboarding completed,cost_avoided,renewal_rate,customer_subscriptions.annual_margin_usd,customer_renewal,0.9
-UC-SALES-01,Proposal and quote drafting,DIV-SALES,PRJ-SALES-01,Sales writing assistant,Proposal or quote delivered,cost_avoided,win_rate,sales_deals.deal_margin_usd,deal_won,0.9
-UC-SALES-02,Prospect follow-up drafting,DIV-SALES,PRJ-SALES-01,Sales writing assistant,Follow-up sent,cost_avoided,win_rate,sales_deals.deal_margin_usd,deal_won,0.9
-UC-MKT-01,Campaign brief and content drafting,DIV-MKT,PRJ-SALES-01,Content writing assistant,Content asset published,agency_price,,,,0.9
-UC-MKT-02,Lead scoring and summaries,DIV-MKT,PRJ-SALES-01,Content writing assistant,Qualified lead passed to Sales,cost_avoided,lead_to_won_deal_rate,sales_deals.deal_margin_usd,deal_won,0.9
-UC-ENG-01,Code writing and editing,DIV-ENG,PRJ-ENG-01,Coding assistant,Code change shipped,cost_avoided_at_contractor_rate,,,,0.9
-UC-ENG-02,Code review,DIV-ENG,PRJ-ENG-01,Coding assistant,Code review completed,rework_cost_of_caught_defects,,,,0.9
-UC-FIN-01,Invoice and expense checking,DIV-FINOPS,PRJ-FINOPS-01,Document review assistant,Invoice or expense report processed correctly,cost_avoided_plus_payment_errors_caught,,,,0.9
-UC-FIN-02,Account reconciliation matching,DIV-FINOPS,PRJ-FINOPS-01,Document review assistant,Account reconciled correctly,cost_avoided,,,,0.9
+use_case_id,name,division,project,ai_tool,value_unit,headline_value_rule,outcome_metric,outcome_margin_source,outcome_credit_group,evidence_level,realization_rate
+UC-SUPPORT-01,Ticket reply drafting,DIV-SUPPORT,PRJ-SUPPORT-01,Support reply assistant,Ticket resolved,cost_avoided,renewal_rate,customer_subscriptions.annual_margin_usd,customer_renewal,0.9,0.575
+UC-SUPPORT-02,Onboarding preparation and summaries,DIV-SUPPORT,PRJ-SUPPORT-01,Support reply assistant,Onboarding completed,cost_avoided,renewal_rate,customer_subscriptions.annual_margin_usd,customer_renewal,0.9,0.266
+UC-SALES-01,Proposal and quote drafting,DIV-SALES,PRJ-SALES-01,Sales writing assistant,Proposal or quote delivered,cost_avoided,win_rate,sales_deals.deal_margin_usd,deal_won,0.9,0.638
+UC-SALES-02,Prospect follow-up drafting,DIV-SALES,PRJ-SALES-01,Sales writing assistant,Follow-up sent,cost_avoided,win_rate,sales_deals.deal_margin_usd,deal_won,0.9,0.705
+UC-MKT-01,Campaign brief and content drafting,DIV-MKT,PRJ-SALES-01,Content writing assistant,Content asset published,agency_price,,,,0.9,0.885
+UC-MKT-02,Lead scoring and summaries,DIV-MKT,PRJ-SALES-01,Content writing assistant,Qualified lead passed to Sales,cost_avoided,lead_to_won_deal_rate,sales_deals.deal_margin_usd,deal_won,0.9,0.317
+UC-ENG-01,Code writing and editing,DIV-ENG,PRJ-ENG-01,Coding assistant,Code change shipped,cost_avoided_at_contractor_rate,,,,0.9,0.618
+UC-ENG-02,Code review,DIV-ENG,PRJ-ENG-01,Coding assistant,Code review completed,rework_cost_of_caught_defects,,,,0.9,0.829
+UC-FIN-01,Invoice and expense checking,DIV-FINOPS,PRJ-FINOPS-01,Document review assistant,Invoice or expense report processed correctly,cost_avoided_plus_payment_errors_caught,,,,0.9,0.44
+UC-FIN-02,Account reconciliation matching,DIV-FINOPS,PRJ-FINOPS-01,Document review assistant,Account reconciled correctly,cost_avoided,,,,0.9,0.841

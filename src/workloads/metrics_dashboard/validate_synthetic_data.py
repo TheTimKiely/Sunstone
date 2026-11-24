@@ -1,6 +1,8 @@
-"""Check the synthetic CSV files and summarise the AI effect each project shows.
+"""Check the synthetic CSV files and summarise the AI effect each use case shows.
 
-Reads only the CSV files, so it is an independent check on the generator.
+Reads only the CSV files (and the generation summary), so it checks the generator from the
+outside: keys join, the no-AI groups have the intended size, the AI bill matches the usage log, and
+the value levels recomputed from the files match what the generator recorded.
 
 Usage:
     python validate_synthetic_data.py [data_directory]
@@ -14,10 +16,12 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+from value_calculations import SEAT_SPLIT_BY_REQUESTS, headline_values, levels_meet_the_rule
 
 logger = logging.getLogger("synthetic_data_validator")
 
 TABLE_NAMES = [
+    "use_cases",
     "divisions",
     "projects",
     "employees",
@@ -25,27 +29,30 @@ TABLE_NAMES = [
     "tasks",
     "ai_usage_events",
     "billing_charges",
+    "leads",
     "sales_deals",
     "customer_subscriptions",
+    "content_agency_prices",
+    "defects",
+    "payment_errors",
     "overtime_and_contractor_spend",
     "headcount_plan",
     "ledger_monthly",
 ]
 AI_PERIOD_START = pd.Timestamp("2026-05-01")
-AI_PERIOD_MONTHS = 6
-EXPECTED_VALUE_ORDER = [
-    "PRJ-SUPPORT-01",
-    "PRJ-SALES-01",
-    "PRJ-FINOPS-01",
-    "PRJ-ENG-01",
-]  # great to negative
+DEAL_WON_USE_CASES = {"UC-MKT-02", "UC-SALES-01", "UC-SALES-02"}
+# Expected no-AI share of AI-period tasks: about 20%, and about 50% for the three "deal won" use
+# cases. The ranges allow for sampling noise and for baseline deals still worked in the AI period.
+NO_AI_SHARE_RANGE = (0.12, 0.28)
+DEAL_WON_NO_AI_SHARE_RANGE = (0.35, 0.62)
+UNIT_STATUSES = {"first_time", "after_rework", "abandoned", "value_lost"}
 
 
 def load_tables(data_directory: Path) -> dict[str, pd.DataFrame]:
     tables = {}
     for table_name in TABLE_NAMES:
         source = data_directory / f"{table_name}.csv"
-        tables[table_name] = pd.read_csv(source, keep_default_na=True)
+        tables[table_name] = pd.read_csv(source, keep_default_na=False, na_values=[""])
         logger.info(
             "Read table %-30s <- %s (%d rows, %d columns, %d bytes)",
             table_name,
@@ -54,72 +61,112 @@ def load_tables(data_directory: Path) -> dict[str, pd.DataFrame]:
             len(tables[table_name].columns),
             source.stat().st_size,
         )
+    for table_name, column in [
+        ("tasks", "rework_of_task_id"),
+        ("tasks", "customer_id"),
+        ("tasks", "deal_id"),
+        ("tasks", "lead_id"),
+        ("leads", "deal_id"),
+    ]:
+        tables[table_name][column] = tables[table_name][column].fillna("")
     return tables
 
 
 def check_keys_join(tables: dict[str, pd.DataFrame]) -> None:
     employees, projects, divisions = tables["employees"], tables["projects"], tables["divisions"]
     tasks, events, deals = tables["tasks"], tables["ai_usage_events"], tables["sales_deals"]
-    subscriptions = tables["customer_subscriptions"]
+    subscriptions, leads = tables["customer_subscriptions"], tables["leads"]
 
     assert employees.groupby("division_id").size().eq(2).all(), (
         "every division should have 2 employees"
     )
     assert len(divisions) == 5 and len(projects) == 4 and len(employees) == 10
+    assert len(tables["use_cases"]) == 10
     for table_name in ["timesheet_entries", "tasks", "ai_usage_events", "sales_deals"]:
         assert tables[table_name]["employee_id"].isin(employees["employee_id"]).all(), table_name
     for table_name in ["timesheet_entries", "tasks", "sales_deals"]:
         assert tables[table_name]["project_id"].isin(projects["project_id"]).all(), table_name
     assert tasks["division_id"].isin(divisions["division_id"]).all()
-    assert (
-        tasks["task_id"].is_unique
-        and events["usage_event_id"].is_unique
-        and deals["deal_id"].is_unique
-    )
+    assert tasks["use_case_id"].isin(tables["use_cases"]["use_case_id"]).all()
+    for table, key in [
+        (tasks, "task_id"),
+        (events, "usage_event_id"),
+        (deals, "deal_id"),
+        (leads, "lead_id"),
+    ]:
+        assert table[key].is_unique, key
 
-    assert tasks["deal_id"].dropna().isin(deals["deal_id"]).all(), (
-        "every task deal_id should exist in sales_deals"
-    )
+    assert tasks.loc[tasks["deal_id"] != "", "deal_id"].isin(deals["deal_id"]).all()
+    assert tasks.loc[tasks["lead_id"] != "", "lead_id"].isin(leads["lead_id"]).all()
+    assert deals["lead_id"].isin(leads["lead_id"]).all(), "every deal should carry its lead ID"
+    assert leads.loc[leads["deal_id"] != "", "deal_id"].isin(deals["deal_id"]).all()
     support_tasks = tasks[tasks["division_id"] == "DIV-SUPPORT"]
     assert support_tasks["customer_id"].isin(subscriptions["customer_id"]).all()
 
+    rework = tasks[tasks["rework_of_task_id"] != ""]
+    originals = tasks[tasks["rework_of_task_id"] == ""].set_index("task_id")
+    assert rework["rework_of_task_id"].isin(originals.index).all(), (
+        "rework must point to an original task"
+    )
+    assert rework["quality_status"].isna().all(), "rework records are cost rows, not units"
+    assert (
+        rework["use_case_id"].values
+        == originals.loc[rework["rework_of_task_id"], "use_case_id"].values
+    ).all()
+    assert set(originals["quality_status"]) <= UNIT_STATUSES
+
+    assert (
+        tables["defects"]["code_review_task_id"]
+        .isin(tasks.loc[tasks["task_type"] == "Code review", "task_id"])
+        .all()
+    )
+    assert (
+        tables["payment_errors"]["task_id"]
+        .isin(tasks.loc[tasks["use_case_id"] == "UC-FIN-01", "task_id"])
+        .all()
+    )
+
     tasks_using_ai = tasks.loc[tasks["ai_was_used"], "task_id"]
     assert events["task_id"].isin(tasks_using_ai).all(), (
-        "AI usage events should only exist for tasks that used AI"
+        "AI usage events only for tasks that used AI"
     )
     assert tasks_using_ai.isin(events["task_id"]).all(), (
-        "every task that used AI should have a usage event"
+        "every task that used AI has a usage event"
     )
+    assert (
+        tasks["ai_request_count"]
+        == tasks["task_id"].map(events["task_id"].value_counts()).fillna(0)
+    ).all()
     assert not tasks.loc[tasks["assignment_group"] != "ai_supported", "ai_was_used"].any()
     logger.info(
-        "Keys join: employees, projects, divisions, deals, customers and AI usage events all match"
+        "Keys join: use cases, leads, deals, customers, rework, defects, payment errors and AI usage all match"
     )
 
 
-def check_task_periods(tasks: pd.DataFrame) -> None:
-    created_at, completed_at = (
-        pd.to_datetime(tasks["created_at"]),
-        pd.to_datetime(tasks["completed_at"]),
-    )
-    assert (completed_at >= created_at).all()
-    assert ((created_at < AI_PERIOD_START) == (tasks["measurement_period"] == "baseline")).all()
-    assert ((completed_at < AI_PERIOD_START) == (tasks["measurement_period"] == "baseline")).all()
+def check_no_ai_groups(tasks: pd.DataFrame) -> None:
+    originals = tasks[tasks["rework_of_task_id"] == ""]
+    created_at = pd.to_datetime(originals["created_at"])
     assert (
-        tasks.loc[tasks["measurement_period"] == "baseline", "assignment_group"]
+        (created_at < AI_PERIOD_START) == (originals["measurement_period"] == "baseline")
+    ).all()
+    assert (
+        originals.loc[originals["measurement_period"] == "baseline", "assignment_group"]
         == "not_applicable"
     ).all()
-    ai_period_tasks = tasks[tasks["measurement_period"] == "ai_period"]
-    holdout_share = (
-        (ai_period_tasks["assignment_group"] == "holdout")
-        .groupby(ai_period_tasks["project_id"])
-        .mean()
+    ai_period = originals[originals["measurement_period"] == "ai_period"]
+    no_ai_share = (
+        (ai_period["assignment_group"] == "holdout").groupby(ai_period["use_case_id"]).mean()
     )
     logger.info(
-        "Holdout share of AI-period tasks by project:\n%s", holdout_share.round(3).to_string()
+        "No-AI share of AI-period tasks by use case:\n%s", no_ai_share.round(3).to_string()
     )
-    assert holdout_share.between(0.15, 0.25).all(), (
-        "holdout share should be near 20% on every project"
-    )
+    for use_case_id, share in no_ai_share.items():
+        low, high = (
+            DEAL_WON_NO_AI_SHARE_RANGE if use_case_id in DEAL_WON_USE_CASES else NO_AI_SHARE_RANGE
+        )
+        assert low <= share <= high, (
+            f"{use_case_id}: no-AI share {share:.2f} is outside {low}-{high}"
+        )
 
 
 def check_ai_bill_matches_usage_log(tables: dict[str, pd.DataFrame]) -> None:
@@ -135,155 +182,53 @@ def check_ai_bill_matches_usage_log(tables: dict[str, pd.DataFrame]) -> None:
         comparison.round(2).to_string(),
     )
     assert (comparison["billed_usd"] - comparison["usage_log_usd"]).abs().max() < 0.001
-    untagged_share = (
-        charges.loc[charges["ServiceProviderName"] != "Example AI Vendor", "Tags"] == "{}"
-    ).mean()
-    logger.info("Untagged share of cloud charges: %.3f", untagged_share)
 
 
-def summarise_task_effects(tasks: pd.DataFrame) -> pd.DataFrame:
-    tasks = tasks.assign(
-        elapsed_hours=(
-            pd.to_datetime(tasks["completed_at"]) - pd.to_datetime(tasks["created_at"])
-        ).dt.total_seconds()
-        / 3600
+def summarise_task_effects(tasks: pd.DataFrame) -> None:
+    originals = tasks[
+        (tasks["rework_of_task_id"] == "") & (tasks["measurement_period"] == "ai_period")
+    ]
+    summary = originals.groupby(["use_case_id", "assignment_group"]).agg(
+        task_count=("task_id", "size"),
+        mean_hands_on_hours=("hands_on_hours", "mean"),
+        rework_rate=("needed_rework", "mean"),
+        mean_quality_score=("quality_score", "mean"),
     )
-    summary = (
-        tasks.groupby(["project_id", "assignment_group"])
-        .agg(
-            task_count=("task_id", "size"),
-            mean_hands_on_hours=("hands_on_hours", "mean"),
-            rework_rate=("needed_rework", "mean"),
-            mean_quality_score=("quality_score", "mean"),
-            mean_elapsed_hours=("elapsed_hours", "mean"),
-        )
-        .round(3)
-    )
-    logger.info("Task outcomes by project and group:\n%s", summary.to_string())
-    return summary
+    logger.info("AI-period task outcomes by use case and group:\n%s", summary.round(3).to_string())
 
 
-def estimate_monthly_net_value(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """A rough monthly value estimate per project for the AI period, built only from the CSV files."""
-    employees, deals = tables["employees"], tables["sales_deals"]
-    subscriptions, charges = tables["customer_subscriptions"], tables["billing_charges"]
-    spend, plan = tables["overtime_and_contractor_spend"], tables["headcount_plan"]
-    project_by_division = {
-        "DIV-SALES": "PRJ-SALES-01",
-        "DIV-MKT": "PRJ-SALES-01",
-        "DIV-SUPPORT": "PRJ-SUPPORT-01",
-        "DIV-ENG": "PRJ-ENG-01",
-        "DIV-FINOPS": "PRJ-FINOPS-01",
-    }
-    assert set(project_by_division) == set(employees["division_id"])
-
-    # Labor: fall in monthly overtime plus contractor cost, baseline average minus AI-period average.
-    spend = spend.assign(
-        project_id=spend["division_id"].map(project_by_division),
-        is_ai_period=pd.to_datetime(spend["month_start_date"]) >= AI_PERIOD_START,
-        extra_labor_cost_usd=spend["overtime_cost_usd"] + spend["contractor_cost_usd"],
-    )
-    monthly_extra_labor = (
-        spend.groupby(["project_id", "is_ai_period", "month_start_date"])["extra_labor_cost_usd"]
-        .sum()
-        .groupby(["project_id", "is_ai_period"])
-        .mean()
-        .unstack()
-    )
-    overtime_and_contractor_saving = monthly_extra_labor[False] - monthly_extra_labor[True]
-
-    plan = plan.assign(project_id=plan["division_id"].map(project_by_division))
-    avoided_hire_months = plan[plan["planned_headcount"] > plan["actual_headcount"]]
-    avoided_hire_saving = (avoided_hire_months["planned_hire_annual_cost_usd"] / 12).groupby(
-        avoided_hire_months["project_id"]
-    ).sum() / AI_PERIOD_MONTHS
-
-    # Sales: extra wins among AI-supported deals, against the holdout win rate.
-    closed = deals[deals["deal_outcome"].isin(["Won", "Lost"])]
-    win_rate = (closed["deal_outcome"] == "Won").groupby(closed["assignment_group"]).mean()
-    ai_supported_closed = closed[closed["assignment_group"] == "ai_supported"]
-    mean_won_margin = (
-        ai_supported_closed.loc[ai_supported_closed["deal_outcome"] == "Won", "deal_amount_usd"]
-        - ai_supported_closed.loc[
-            ai_supported_closed["deal_outcome"] == "Won", "cost_to_deliver_usd"
-        ]
-    ).mean()
-    extra_sales_margin = (
-        (win_rate["ai_supported"] - win_rate["holdout"])
-        * len(ai_supported_closed)
-        * mean_won_margin
-        / AI_PERIOD_MONTHS
-    )
-    logger.info("Win rate by group:\n%s", win_rate.round(3).to_string())
-
-    # Retention: extra renewals among AI-supported customers, against the holdout retention rate.
-    renewal_date = pd.to_datetime(subscriptions["renewal_date"])
-    decided = subscriptions[subscriptions["renewal_outcome"].isin(["Renewed", "Cancelled"])]
-    decided = decided.assign(
-        renewal_group=decided["assignment_group"].where(
-            renewal_date[decided.index] >= AI_PERIOD_START, "baseline"
-        )
-    )
-    retention_rate = (
-        (decided["renewal_outcome"] == "Renewed").groupby(decided["renewal_group"]).mean()
-    )
-    renewal_counts = decided.groupby("renewal_group").size()
-    ai_supported_renewals = decided[decided["renewal_group"] == "ai_supported"]
-    retained_annual_revenue = (
-        (retention_rate["ai_supported"] - retention_rate["holdout"])
-        * len(ai_supported_renewals)
-        * ai_supported_renewals["monthly_recurring_revenue_usd"].mean()
-        * 12
-        / AI_PERIOD_MONTHS
-    )
+def check_levels_match_the_generation_summary(
+    tables: dict[str, pd.DataFrame], data_directory: Path
+) -> None:
+    summary = json.loads((data_directory / "generation_summary.json").read_text(encoding="utf-8"))
+    headline = headline_values(tables, SEAT_SPLIT_BY_REQUESTS).set_index("use_case_id")
     logger.info(
-        "Retention rate by group (renewal counts):\n%s",
-        pd.DataFrame(
-            {"retention_rate": retention_rate.round(3), "renewals": renewal_counts}
-        ).to_string(),
+        "Headline return per dollar of AI cost (value view, seats split by requests), seed %d:\n%s",
+        summary["seed"],
+        headline[["division_id", "value_view_usd", "ai_cost_usd", "return_per_ai_dollar", "level"]]
+        .round(2)
+        .to_string(),
     )
-
-    # AI cost: seats plus usage, from the bill.
-    ai_charges = charges[charges["ServiceProviderName"] == "Example AI Vendor"]
-    ai_cost = (
-        ai_charges["BilledCost"]
-        .groupby(ai_charges["Tags"].map(lambda tags: json.loads(tags)["project"]))
-        .sum()
-        / AI_PERIOD_MONTHS
+    for use_case_id, recorded in summary["use_cases"].items():
+        assert headline.loc[use_case_id, "level"] == recorded["level"], (
+            f"{use_case_id}: level {headline.loc[use_case_id, 'level']} from the files, "
+            f"{recorded['level']} recorded by the generator"
+        )
+    assert levels_meet_the_rule(headline.reset_index()), (
+        "each level should appear twice, in different divisions"
     )
-
-    estimate = pd.DataFrame(
-        {
-            "overtime_and_contractor_saving": overtime_and_contractor_saving,
-            "avoided_hire_saving": avoided_hire_saving,
-            "extra_sales_margin": pd.Series({"PRJ-SALES-01": extra_sales_margin}),
-            "retained_annual_revenue": pd.Series({"PRJ-SUPPORT-01": retained_annual_revenue}),
-            "ai_cost": -ai_cost,
-        }
-    ).fillna(0.0)
-    estimate["net_monthly_value_usd"] = estimate.sum(axis=1)
-    estimate = estimate.loc[EXPECTED_VALUE_ORDER].round(0)
-    logger.info(
-        "Rough monthly value estimate per project in the AI period (USD):\n%s",
-        estimate.to_string(),
-    )
-    return estimate
 
 
 def validate_synthetic_data(data_directory: Path) -> None:
     tables = load_tables(data_directory)
     check_keys_join(tables)
-    check_task_periods(tables["tasks"])
+    check_no_ai_groups(tables["tasks"])
     check_ai_bill_matches_usage_log(tables)
     summarise_task_effects(tables["tasks"])
-    estimate = estimate_monthly_net_value(tables)
-
-    net_value = estimate["net_monthly_value_usd"]
-    assert net_value.is_monotonic_decreasing, "projects should rank great, medium, low, negative"
-    assert net_value["PRJ-FINOPS-01"] > 0 > net_value["PRJ-ENG-01"], (
-        "low should be positive and negative below zero"
+    check_levels_match_the_generation_summary(tables, data_directory)
+    logger.info(
+        "All checks passed: each value level appears at least twice, in different divisions"
     )
-    logger.info("All checks passed: the four projects rank great, medium, low, negative")
 
 
 if __name__ == "__main__":

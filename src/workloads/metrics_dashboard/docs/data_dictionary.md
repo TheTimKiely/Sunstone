@@ -13,8 +13,12 @@ projects; the mock company has 10 employees and 4 projects.
   `docs/decisions/use_cases_and_value_rules.md` at the repository root.
 - **Timeline:** a baseline from November 2025 to April 2026 with no AI, then an AI period from May
   to October 2026.
-- **No-AI groups:** in the AI period, a share of the work gets no AI support, so it can be compared
-  with AI-supported work done in the same months. See `assignment_group` on each table.
+- **No-AI groups:** in the AI period, part of the work gets no AI support, so it can be compared
+  with AI-supported work done in the same months: 20% of tasks within each task type and month, 20%
+  of customers for Customer Support, and, separately for each of the three "deal won" use cases,
+  50% of opportunities. See `assignment_group` and the `*_assignment_group` columns.
+- **Synthetic effects:** each use case's value drivers are drawn at random (see
+  `value_driver_settings.py`); the seed and the drivers are in `generation_summary.json`.
 - **Dates:** dates are `YYYY-MM-DD`, and times are `YYYY-MM-DD HH:MM:SS`, both in UTC. Money is in
   US dollars.
 
@@ -30,7 +34,11 @@ projects; the mock company has 10 employees and 4 projects.
 | Cost | `timesheet_entries` | Workday | One employee's hours for one week |
 | Operational | `tasks` | Jira, Zendesk and Salesforce | One task |
 | Operational | `ai_usage_events` | The AI vendor's usage log | One AI request |
+| Operational | `defects` | Jira | One defect, linked to the code review that caught or missed it |
+| Operational | `payment_errors` | NetSuite | One payment error in an invoice or expense report |
+| Value capture | `leads` | Salesforce | One lead |
 | Value capture | `sales_deals` | Salesforce | One sales deal |
+| Value capture | `content_agency_prices` | Agency rate cards | One kind of content asset |
 | Value capture | `customer_subscriptions` | Chargebee | One customer |
 | Value capture | `overtime_and_contractor_spend` | Workday | One division for one month |
 | Value capture | `headcount_plan` | Workday | One division for one month |
@@ -51,6 +59,7 @@ projects; the mock company has 10 employees and 4 projects.
 | `outcome_margin_source` | The table and column that give the margin per outcome | `customer_subscriptions.annual_margin_usd` |
 | `outcome_credit_group` | Use cases that share one outcome: `customer_renewal` (split equally) or `deal_won` (split by Shapley values) | `customer_renewal` |
 | `evidence_level` | The share of the outcome value's likely range that must clear zero before it changes the headline | 0.9 |
+| `realization_rate` | The share of saved hours that became money, used by the value view. Drawn at random by the generator; a real company would measure it from finance data. | 0.57 |
 
 ## `divisions` (5 rows)
 
@@ -115,9 +124,11 @@ One row per employee per week. Each employee works on one project.
 | `week_start_date` | The Monday that starts the week | 2026-06-15 |
 | `hours_worked` | Regular hours that week | 38.5 |
 
-## `tasks` (about 7,000 rows)
+## `tasks` (about 7,700 rows)
 
-One row per task, from all three work systems.
+One row per task, from all three work systems. A rework record is a row of its own: its
+`rework_of_task_id` points to the original task, it belongs to the original's use case, group and
+measurement period, and its cost counts against the original task's month.
 
 | Column | Meaning | Example |
 | --- | --- | --- |
@@ -135,15 +146,16 @@ One row per task, from all three work systems.
 | `measurement_period` | `baseline` or `ai_period` | `ai_period` |
 | `assignment_group` | `ai_supported` or `holdout` (the no-AI group) in the AI period; `not_applicable` in the baseline | `holdout` |
 | `ai_was_used` | Whether AI was actually used. The plan and what happened can differ. | False |
-| `customer_id`, `deal_id` | The customer or deal served, when there is one | `CUST-0231` |
-| `quality_status` | `first_time` (met the quality bar first time), `after_rework` (met it after rework), `abandoned` or `value_lost` (the customer left or the deal was lost). Only the first two count as units of value. | `first_time` |
+| `customer_id`, `deal_id`, `lead_id` | The customer, deal or lead served, when there is one | `CUST-0231` |
+| `quality_status` | `first_time` (met the quality bar first time), `after_rework` (met it after rework), `abandoned` (no unit produced, including a lead that did not qualify) or `value_lost` (a task on a lost deal, or a Support task for a customer who later cancelled). Only the first two count as units. Empty on rework records. | `first_time` |
 | `rework_of_task_id` | On a rework record, the original task it fixes | `TASK-003101` |
-| `ai_request_count` | AI requests the task made. 0 when AI was not used; empty only when unknown. | 3 |
+| `ai_request_count` | AI requests the task made, including regenerated output. 0 when AI was not used; empty only when unknown. | 3 |
+| `shipped_at` | When a bug fix or new feature shipped; empty for other tasks and abandoned work | 2026-06-20 10:15:00 |
 
 Measures: hands-on time per task, cycle time (`completed_at` minus `created_at`), throughput, and
 rework rate.
 
-## `ai_usage_events` (about 8,400 rows)
+## `ai_usage_events` (about 7,300 rows)
 
 One row per AI request, linked to its task. It is the only link between the AI bill and the work.
 
@@ -158,7 +170,9 @@ One row per AI request, linked to its task. It is the only link between the AI b
 | `input_tokens`, `output_tokens` | Tokens sent and received | 4200, 850 |
 | `usage_cost_usd` | Cost of this request | 0.0024 |
 
-## `sales_deals` (about 390 rows)
+## `sales_deals` (about 400 rows)
+
+Every deal comes from a qualified lead.
 
 | Column | Meaning | Example |
 | --- | --- | --- |
@@ -170,8 +184,13 @@ One row per AI request, linked to its task. It is the only link between the AI b
 | `deal_outcome` | Won, Lost or Open | Won |
 | `list_price_usd`, `discount_percent`, `deal_amount_usd` | Price before and after discount | 42000 |
 | `cost_to_deliver_usd` | Expected cost of delivering what was sold | 15500 |
+| `deal_margin_usd` | Deal amount minus cost to deliver: the margin a won deal brings | 26500 |
+| `lead_id` | The lead the deal came from | `LEAD-00412` |
 | `measurement_period` | `baseline` or `ai_period` | `ai_period` |
-| `assignment_group` | `ai_supported`, `holdout` or `not_applicable` | `ai_supported` |
+| `lead_qualification_assignment_group` | Whether lead qualification (`UC-MKT-02`) had AI for this opportunity | `holdout` |
+| `proposal_and_quote_assignment_group` | Whether proposals and quotes (`UC-SALES-01`) had AI | `ai_supported` |
+| `follow_up_assignment_group` | Whether follow-ups (`UC-SALES-02`) had AI | `ai_supported` |
+| `assignment_group` | `ai_supported` when all three had AI, `holdout` when none did, `mixed` otherwise; `not_applicable` in the baseline | `mixed` |
 
 ## `customer_subscriptions` (about 520 rows)
 
@@ -184,6 +203,7 @@ One row per AI request, linked to its task. It is the only link between the AI b
 | `renewal_outcome` | Renewed, Cancelled or Pending | Renewed |
 | `cancellation_date`, `cancellation_reason` | When and why the customer left; empty otherwise | Budget cut |
 | `assignment_group` | Whether all of the customer's support was `ai_supported` or `holdout` | `ai_supported` |
+| `annual_margin_usd` | Twelve months of revenue less the 36% cost of sales: the margin of keeping the customer a year | 6528 |
 
 ## `overtime_and_contractor_spend` (60 rows)
 
@@ -193,6 +213,9 @@ One row per AI request, linked to its task. It is the only link between the AI b
 | `overtime_hours`, `overtime_cost_usd` | Hours beyond the normal week, and their cost (1.5 times the loaded rate) | 42, 3900 |
 | `contractor_hours`, `contractor_cost_usd` | Hours bought from contractors, and their cost | 80, 9600 |
 
+In the AI period, the hours AI saved that became money (saved hours times the use case's
+realization rate) reduce overtime first, then contractor hours; extra hours add overtime.
+
 ## `headcount_plan` (60 rows)
 
 | Column | Meaning | Example |
@@ -201,7 +224,9 @@ One row per AI request, linked to its task. It is the only link between the AI b
 | `planned_headcount`, `actual_headcount` | Employees the budget assumed, and actually on staff | 3, 2 |
 | `planned_hire_annual_cost_usd` | Yearly loaded cost of a planned extra hire | 95000 |
 
-An avoided hire is a month where planned headcount is above actual headcount.
+An avoided hire is a month where planned headcount is above actual headcount. The budget plans a
+third Customer Support hire from July 2026; it is avoided only if Support's realized saved hours
+average at least 60 a month in the AI period.
 
 ## `ledger_monthly` (about 260 rows)
 
@@ -214,12 +239,60 @@ An avoided hire is a month where planned headcount is above actual headcount.
 Revenue and cost of sales appear under Sales only. Untagged cloud charges are booked to
 Engineering.
 
+## `leads` (about 580 rows)
+
+| Column | Meaning | Example |
+| --- | --- | --- |
+| `lead_id` | Unique code | `LEAD-00412` |
+| `created_at` | When the lead came in | 2026-06-02 10:20:00 |
+| `qualification_task_id` | The lead qualification task; empty for leads from before the data starts | `TASK-004301` |
+| `was_qualified` | Whether the lead was qualified and passed to Sales | True |
+| `deal_id` | The deal a qualified lead became | `DEAL-0233` |
+| `lead_qualification_assignment_group` | Whether lead qualification had AI | `holdout` |
+| `measurement_period` | `baseline` or `ai_period` | `ai_period` |
+
+## `content_agency_prices` (2 rows)
+
+| Column | Meaning | Example |
+| --- | --- | --- |
+| `asset_type` | Campaign brief or Content piece | Content piece |
+| `agency_price_usd` | What an outside agency charges for one asset | 1200 |
+| `price_basis` | Where the price comes from | Typical outside agency price for one asset |
+
+## `defects` (about 100 rows)
+
+| Column | Meaning | Example |
+| --- | --- | --- |
+| `defect_id` | Unique code | `DEF-00042` |
+| `code_review_task_id` | The code review that caught or missed the defect | `TASK-005120` |
+| `was_caught_in_review` | True if the review caught it | True |
+| `rework_hours_if_not_caught` | Hours it would take to fix after release | 6.2 |
+| `found_at` | When it was found: at the review if caught, otherwise 5 to 30 days later | 2026-07-14 11:00:00 |
+
+## `payment_errors` (about 70 rows)
+
+| Column | Meaning | Example |
+| --- | --- | --- |
+| `payment_error_id` | Unique code | `PAY-00017` |
+| `task_id` | The invoice or expense report check | `TASK-002210` |
+| `error_amount_usd` | The amount that would have been paid wrongly | 612.40 |
+| `was_caught` | True if the check caught it | False |
+| `found_at` | When it was found | 2026-08-30 15:00:00 |
+
+## `generation_summary.json`
+
+Not a table: what the generator's seed search found. It holds the label "Synthetic: effects
+assigned at random.", the seed used and every seed tried, the use case that improves over the six
+months and the one that declines, and for each use case its drawn drivers (including review minutes
+per unit), its headline return per dollar of AI cost, and its level.
+
 ## How the tables join
 
 | Link | Joins |
 | --- | --- |
 | `task_id` | `ai_usage_events` to `tasks`; a rework record's `rework_of_task_id` to its original task |
 | `use_case_id` | `tasks` to `use_cases` |
-| `customer_id`, `deal_id` | `tasks` to `customer_subscriptions` and `sales_deals` |
+| `customer_id`, `deal_id`, `lead_id` | `tasks` to `customer_subscriptions`, `sales_deals` and `leads`; `sales_deals` to `leads` |
+| `code_review_task_id`, `task_id` | `defects` and `payment_errors` to the task that caught or missed them |
 | `division_id`, `project_id`, `employee_id` | Every other table, directly or through `Tags` |
 | Dates | Monthly tables line up on `month_start_date`; tasks use `completed_at` |
