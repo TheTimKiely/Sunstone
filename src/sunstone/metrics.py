@@ -425,3 +425,71 @@ def ai_and_cloud_spend_by_group(
             }
         )
     return result
+
+
+# --------------------------------------------------------------------------------------------
+# Allocation coverage
+#
+# Rows from sunstone.v_cost_allocated (cost_allocation.read_allocated_charges): each charge
+# with provider_name, charge_category, billed_cost, effective_cost, billing_currency,
+# allocation_method (tag, rule or untagged) and is_shared_platform.
+# --------------------------------------------------------------------------------------------
+
+ALLOCATION_METHOD_LABELS = {
+    "tag": "Allocated by tag",
+    "rule": "Allocated by rule",
+    "untagged": "Untagged",
+}
+ALL_PROVIDERS = "All providers"
+
+
+def allocation_coverage(rows: list[dict], cost_basis: str) -> list[dict]:
+    """How much spend is allocated to a division, by tag or by rule, and how much is Untagged.
+
+    Allocation coverage is a FinOps data-quality figure: spend by division can be trusted
+    only as far as spend is allocated. Formula, per provider and for all providers: the cost
+    allocated by tag, by rule and left Untagged, each also as a share of the total. Shared
+    platform cost (rule-allocated tooling that serves the whole company) is shown separately
+    as part of the rule-allocated cost.
+
+    Cost type: cost_basis is COST_BASIS_BILLED (billed cost, as invoiced after credits) or
+    COST_BASIS_USAGE_BEFORE_CREDITS (effective cost of Usage charges).
+
+    Shares are None (not meaningful) unless the total is positive and every part is zero or
+    more. A share of a total that credits have netted to nearly nothing, or of parts that
+    include negative amounts (credits, or Google Cloud's free-tier discounts recorded as
+    negative Usage rows), can come out at thousands of percent, which says nothing.
+    """
+    _require_one_currency(rows)
+    if cost_basis == COST_BASIS_USAGE_BEFORE_CREDITS:
+        rows = [row for row in rows if row.get("charge_category") == CHARGE_CATEGORY_USAGE]
+        total = effective_cost_total
+    elif cost_basis == COST_BASIS_BILLED:
+        total = billed_cost_total
+    else:
+        raise ValueError(f"Unknown cost basis {cost_basis!r}")
+
+    groups = {ALL_PROVIDERS: rows}
+    for row in rows:
+        groups.setdefault(row["provider_name"], []).append(row)
+    result = []
+    for provider in [ALL_PROVIDERS, *sorted(name for name in groups if name != ALL_PROVIDERS)]:
+        group = groups[provider]
+        group_total = total(group) or ZERO
+        coverage = {"Provider": provider, "Total": group_total}
+        amounts = {
+            label: total([row for row in group if row["allocation_method"] == method]) or ZERO
+            for method, label in ALLOCATION_METHOD_LABELS.items()
+        }
+        shares_are_meaningful = group_total > ZERO and all(
+            amount >= ZERO for amount in amounts.values()
+        )
+        for label, amount in amounts.items():
+            coverage[label] = amount
+            coverage[f"{label} share"] = amount / group_total if shares_are_meaningful else None
+        coverage["Shared platform (part of rule)"] = (
+            total([row for row in group if row["is_shared_platform"]]) or ZERO
+        )
+        coverage["Records"] = len(group)
+        result.append(coverage)
+    return result

@@ -9,6 +9,27 @@ When code introduces a new FinOps term, add or update its entry here.
 
 ---
 
+**Allocation**
+Deciding which part of the organization a charge belongs to (here: a division,
+project and use case), so spend can be shown and questioned per team. Sunstone
+uses a charge's own tags first, then an allocation rule, and otherwise calls it
+Untagged. View: `sunstone.v_cost_allocated`. Code: `cost_allocation.py`.
+
+**Allocation coverage**
+The share of spend that is allocated to a division, split into allocated by tag,
+allocated by rule, and Untagged. A data-quality figure: spend by division can be
+trusted only as far as spend is allocated. Shown on billed cost and on usage cost
+before credits, because credits can cancel a month's billed cost. Code:
+`metrics.allocation_coverage`; command: `sunstone allocation coverage`.
+
+**Allocation rule**
+A rule that attributes charges without tags, matching on FOCUS `ProviderName`,
+`SubAccountId`, `ServiceName` and a pattern on `ResourceId`. The first matching
+rule, lowest priority number first, decides. Rules are kept in
+`src/sunstone/config/allocation_rules.toml` and loaded with
+`sunstone allocation load-rules`. A fallback for tags, not a replacement: see
+`docs/TAGGING_GUIDE.md`.
+
 **AWS Data Exports**
 The AWS Billing feature that writes billing data as files to an S3 bucket on a
 schedule. Sunstone uses its FOCUS 1.2 export in Parquet format. AWS rewrites the
@@ -186,6 +207,12 @@ loaded for a billing month matches what the provider's billing console or
 invoice shows. `sunstone billing check` prints `BilledCost` per currency for that
 comparison.
 
+**Shared platform**
+Cloud resources that serve the whole company rather than one division's work,
+such as the billing exports and the FinOps tooling that reads them. Sunstone
+allocates them to the division that runs them (Finance Operations) and marks them
+as shared platform, so they can be shown apart from that division's own spend.
+
 **Snapshot (complete-replacement snapshot)**
 A file that holds all the charges for one scope, such as one source system's
 billing month. Loading it replaces that scope's earlier rows rather than adding
@@ -215,3 +242,8 @@ The unit an AI language model reads and writes in: a word or part of a word.
 Bedrock bills input tokens (what is sent to the model) and output tokens (what it
 writes) at different prices. The AWS FOCUS export meters them in `ConsumedQuantity`
 with `ConsumedUnit` `1000 Tokens`; CloudWatch counts single tokens.
+
+**Untagged**
+A charge with no division tag and no matching allocation rule. Sunstone keeps it
+and shows it as Untagged, never spreading it over divisions, so the gap stays
+visible in allocation coverage.

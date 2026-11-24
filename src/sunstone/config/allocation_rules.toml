@@ -1,0 +1,205 @@
+# Allocation rules: how a charge without a division tag is attributed to the organization.
+#
+# Allocation means deciding which part of the company a charge belongs to. A charge's own
+# tags win (the division and project tags); a charge without them takes the first rule below
+# that matches it, lowest priority number first; a charge that matches nothing is Untagged.
+# Untagged spend is shown, never hidden: the share of spend allocated is a data-quality figure.
+#
+# Load or reload with:  sunstone allocation load-rules
+# Rules apply when the dashboard reads sunstone.v_cost_allocated, so changing a rule needs no
+# reload of billing data.
+#
+# Match fields (leave one out to match anything; a rule needs at least one):
+#   match_provider_name        FOCUS ProviderName, exactly, such as AWS or Google Cloud
+#   match_sub_account_id       FOCUS SubAccountId: an AWS account or Google Cloud project
+#   match_service_name         FOCUS ServiceName, exactly
+#   match_resource_id_pattern  a SQL LIKE pattern on FOCUS ResourceId: % matches any text,
+#                              _ matches one character, and \_ matches a real underscore
+# Rules match on names, not account numbers, so no account ID is written here.
+
+# Use cases that exist only for real resources, added beside the company's own ten.
+[[use_cases]]
+use_case_id = "UC-SUPPORT-03"
+name = "Complaint triage"
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+ai_tool = "Gemini through Vertex AI"
+value_unit = "Complaint classified and summarized"
+
+# --- AWS customer email workload: Customer Support, ticket reply drafting ------------------
+
+[[rules]]
+allocation_rule_id = "aws-email-lambda"
+priority = 10
+description = "The Lambda function that drafts replies to customer emails."
+match_provider_name = "AWS"
+match_service_name = "AWS Lambda"
+match_resource_id_pattern = '%:function:customer-email-processor'
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+use_case_id = "UC-SUPPORT-01"
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "aws-email-logs"
+priority = 11
+description = "CloudWatch logs written by the customer email Lambda function."
+match_provider_name = "AWS"
+match_service_name = "AmazonCloudWatch"
+match_resource_id_pattern = '%log-group:/aws/lambda/customer-email-processor%'
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+use_case_id = "UC-SUPPORT-01"
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "aws-email-events"
+priority = 12
+description = "The SNS topic the customer email workload publishes its results to."
+match_provider_name = "AWS"
+match_service_name = "Amazon Simple Notification Service"
+match_resource_id_pattern = '%:customer-email-events'
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+use_case_id = "UC-SUPPORT-01"
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "aws-email-api"
+priority = 13
+description = "The API Gateway API that receives customer emails."
+match_provider_name = "AWS"
+match_service_name = "Amazon API Gateway"
+match_resource_id_pattern = '%/apis/002fibh7cg/%'
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+use_case_id = "UC-SUPPORT-01"
+valid_from = 2026-11-01
+
+# --- Bedrock experiments: Engineering, no use case ----------------------------------------
+
+[[rules]]
+allocation_rule_id = "aws-bedrock-kimi-experiments"
+priority = 20
+description = "Trying the Kimi K3.1 model on Bedrock; not yet part of a use case."
+match_provider_name = "AWS"
+match_service_name = "Amazon Bedrock Service"
+match_resource_id_pattern = '%kimi-k3.1%'
+division_id = "DIV-ENG"
+valid_from = 2026-11-01
+
+# --- FinOps tooling: Finance Operations, shared platform -----------------------------------
+# The billing exports and the tools that read them serve the whole company, so they are
+# marked as shared platform cost rather than charged to Finance Operations' own work.
+
+[[rules]]
+allocation_rule_id = "aws-finops-export-bucket"
+priority = 30
+description = "The S3 bucket that AWS Data Exports writes the FOCUS export to."
+match_provider_name = "AWS"
+match_service_name = "Amazon Simple Storage Service"
+match_resource_id_pattern = '%usage-billing-focus-export'
+division_id = "DIV-FINOPS"
+is_shared_platform = true
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "aws-finops-glue"
+priority = 31
+description = "AWS Glue, used only to catalogue the billing export."
+match_provider_name = "AWS"
+match_service_name = "AWS Glue"
+division_id = "DIV-FINOPS"
+is_shared_platform = true
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "aws-finops-secrets"
+priority = 32
+description = "Secrets Manager, holding the FinOps tooling's credentials."
+match_provider_name = "AWS"
+match_service_name = "AWS Secrets Manager"
+division_id = "DIV-FINOPS"
+is_shared_platform = true
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "aws-finops-cloudshell"
+priority = 33
+description = "CloudShell, used to administer the billing export."
+match_provider_name = "AWS"
+match_service_name = "AWS CloudShell"
+division_id = "DIV-FINOPS"
+is_shared_platform = true
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "aws-finops-kms"
+priority = 34
+description = "KMS keys that encrypt the billing export and secrets."
+match_provider_name = "AWS"
+match_service_name = "AWS Key Management Service"
+division_id = "DIV-FINOPS"
+is_shared_platform = true
+valid_from = 2026-11-01
+
+# --- Google Cloud document triage: Customer Support, complaint triage ----------------------
+
+[[rules]]
+allocation_rule_id = "gcp-triage-vertex-ai"
+priority = 40
+description = "Gemini requests on Vertex AI that classify and summarize complaints."
+match_provider_name = "Google Cloud"
+match_service_name = "Vertex AI"
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+use_case_id = "UC-SUPPORT-03"
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "gcp-triage-bucket"
+priority = 41
+description = "The Cloud Storage bucket holding complaint documents and model responses."
+match_provider_name = "Google Cloud"
+match_service_name = "Cloud Storage"
+match_resource_id_pattern = '%/buckets/finops-bf733dab-gcp'
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+use_case_id = "UC-SUPPORT-03"
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "gcp-triage-topic"
+priority = 42
+description = "The Pub/Sub topic the triage workload publishes its results to."
+match_provider_name = "Google Cloud"
+match_service_name = "Cloud Pub/Sub"
+match_resource_id_pattern = '%/topics/finops-bf733dab'
+division_id = "DIV-SUPPORT"
+project_id = "PRJ-SUPPORT-01"
+use_case_id = "UC-SUPPORT-03"
+valid_from = 2026-11-01
+
+# --- Google Cloud FinOps tooling: Finance Operations, shared platform ----------------------
+
+[[rules]]
+allocation_rule_id = "gcp-finops-billing-dataset"
+priority = 50
+description = "The BigQuery dataset that Cloud Billing exports to."
+match_provider_name = "Google Cloud"
+match_service_name = "BigQuery"
+match_resource_id_pattern = '%/datasets/finops\_billing\_bf733dab'
+division_id = "DIV-FINOPS"
+is_shared_platform = true
+valid_from = 2026-11-01
+
+[[rules]]
+allocation_rule_id = "gcp-finops-billing-queries"
+priority = 51
+description = "BigQuery jobs run by `sunstone billing download gcp` (job names start sunstone_query_)."
+match_provider_name = "Google Cloud"
+match_service_name = "BigQuery"
+match_resource_id_pattern = '%/jobs/sunstone\_query\_%'
+division_id = "DIV-FINOPS"
+is_shared_platform = true
+valid_from = 2026-11-01

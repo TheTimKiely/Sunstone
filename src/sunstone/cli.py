@@ -113,6 +113,11 @@ example_app = typer.Typer(
     help="The example company: generate its operational data and load it into PostgreSQL.",
 )
 app.add_typer(example_app, name="example")
+allocation_app = typer.Typer(
+    no_args_is_help=True,
+    help="Cost allocation: which division, project and use case each charge belongs to.",
+)
+app.add_typer(allocation_app, name="allocation")
 
 
 @app.callback()
@@ -250,6 +255,76 @@ def example_load_command() -> None:
             f"sunstone.fact_cost ({charge_count:,} rows)"
         )
         typer.echo(f"Loaded the example company from {generation_directory}.")
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@allocation_app.command("load-rules")
+def allocation_load_rules_command() -> None:
+    """Load src/sunstone/config/allocation_rules.toml into sunstone.allocation_rule.
+
+    Repeatable: the table always ends up holding exactly the file's rules. Run it after
+    editing the file; the view sunstone.v_cost_allocated uses the new rules at once.
+    """
+    try:
+        from sunstone.cost_allocation import ALLOCATION_RULES_PATH, load_allocation_rules
+
+        with connection() as conn:
+            use_case_count, rule_count = load_allocation_rules(conn)
+        typer.echo(
+            f"Loaded {rule_count} allocation rules and {use_case_count} use cases from "
+            f"{ALLOCATION_RULES_PATH}."
+        )
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@allocation_app.command("coverage")
+def allocation_coverage_command(
+    first_month: str = typer.Option(..., "--from", help="First billing month, YYYY-MM."),
+    last_month: str = typer.Option(..., "--to", help="Last billing month, YYYY-MM, included."),
+) -> None:
+    """Show how much spend is allocated by tag, by rule, or left Untagged, per provider.
+
+    Shown twice: on billed cost (as invoiced, after credits) and on usage cost before
+    credits (effective cost of Usage charges), because credits can cancel billed cost.
+    """
+    try:
+        from sunstone.cost_allocation import read_allocated_charges
+        from sunstone.metrics import (
+            COST_BASIS_BILLED,
+            COST_BASIS_USAGE_BEFORE_CREDITS,
+            allocation_coverage,
+        )
+
+        for month in (first_month, last_month):
+            if not BILLING_PERIOD_PATTERN.fullmatch(month):
+                raise ValueError(f"A billing month must be YYYY-MM, not {month!r}")
+        range_start = datetime.strptime(first_month, "%Y-%m").date()
+        last_month_start = datetime.strptime(last_month, "%Y-%m").date()
+        # The range runs up to, not including, the first day after the last month.
+        if last_month_start.month == 12:
+            range_end = last_month_start.replace(year=last_month_start.year + 1, month=1)
+        else:
+            range_end = last_month_start.replace(month=last_month_start.month + 1)
+        with connection() as conn:
+            rows = read_allocated_charges(conn, range_start, range_end)
+        currency = rows[0]["billing_currency"] if rows else "no charges"
+        for cost_basis in (COST_BASIS_BILLED, COST_BASIS_USAGE_BEFORE_CREDITS):
+            typer.echo(
+                f"\nAllocation coverage, {cost_basis.lower()} ({currency}), billing periods "
+                f"{first_month} to {last_month}:"
+            )
+            for coverage in allocation_coverage(rows, cost_basis):
+                parts = [f"  {coverage['Provider']}: total {coverage['Total']:,.2f}"]
+                for label in ("Allocated by tag", "Allocated by rule", "Untagged"):
+                    share = coverage[f"{label} share"]
+                    share_text = f"{share:.1%}" if share is not None else "n/a"
+                    parts.append(f"{label.lower()} {coverage[label]:,.2f} ({share_text})")
+                parts.append(
+                    f"shared platform {coverage['Shared platform (part of rule)']:,.2f}"
+                )
+                typer.echo("; ".join(parts))
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
