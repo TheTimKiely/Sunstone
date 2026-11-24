@@ -112,6 +112,9 @@ pip install -r requirements.txt
 streamlit run ai_value_dashboard.py
 ```
 
+Or, from the repository root, `scriptsun_ai_value_explorer.bat`, which starts it on
+http://127.0.0.1:8504 with the repository's virtual environment.
+
 Four tabs show one panel each, and the "All four" tab shows them in a 2x2 grid. A panel is a bar
 chart by division or project, with a second chart to its right that shows the same numbers as a
 share of the total. A radio button under that chart switches it between pie, stacked bar and waterfall.

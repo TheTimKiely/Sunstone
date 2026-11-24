@@ -193,6 +193,11 @@ emails per run and refuses runs over the monthly budget in `config.toml`.
 
 The [GCP document-triage workload](docs/GCP_WORKLOAD.md) makes real Vertex AI requests and exercises the existing Cloud Storage, Pub/Sub, and BigQuery resources. It records measured usage and provider response metadata, with a separate path to Google's billing export. Running it without `--execute` only shows a local plan.
 
+The main dashboard is the **AI value explorer**: start it with `scriptsun_ai_value_explorer.bat`
+(http://127.0.0.1:8504). It shows a synthetic example company end to end, and your own
+cloud accounts' AI spend with a Data and evidence tab; see
+[its README](src/workloads/metrics_dashboard/README.md).
+
 Use [Workload Inspector](docs/DASHBOARD.md), the Streamlit dashboard under `src/workloads/dashboard`, to browse runs and inspect document flow, request/response payloads, recorded timings, telemetry, and BigQuery evidence together.
 
 Retrieve dated public GCP prices with `sunstone pricing sync gcp --billing-period 2026-11`, then open **Cost estimates** for on-demand charts by date and run/model or service. Prices are versioned separately; estimates never enter reported financial totals. See [Pricing and estimates](docs/PRICING.md).
