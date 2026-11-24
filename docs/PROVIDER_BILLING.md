@@ -24,13 +24,13 @@ files, queries `lab_ai_requests_v1`, calls Cloud Monitoring, or reads/writes
 Get provider cost-and-usage for an export month:
 
 ```powershell
-sunstone usage sync gcp --period 2026-11
+sunstone usage sync gcp --billing-period 2026-11
 ```
 
 Also retrieve operational telemetry:
 
 ```powershell
-sunstone usage sync gcp --period 2026-11 --telemetry
+sunstone usage sync gcp --billing-period 2026-11 --telemetry
 ```
 
 Retrieve provider billing data only:
@@ -44,7 +44,7 @@ provider charges into `fact_cost`. Application telemetry is ingested into
 `fact_ai_usage` only through the usage command with `--telemetry`:
 
 ```powershell
-sunstone usage sync gcp --period 2026-11 --telemetry --ingest
+sunstone usage sync gcp --billing-period 2026-11 --telemetry --ingest
 sunstone billing sync gcp --billing-period 2026-11 --ingest
 ```
 
@@ -93,7 +93,7 @@ To check only saved application evidence, without contacting cloud or database
 services, use the usage command with both explicit flags:
 
 ```powershell
-sunstone usage sync gcp --period 2026-11 --telemetry --local-only
+sunstone usage sync gcp --billing-period 2026-11 --telemetry --local-only
 ```
 
 `--local-only` requires `--telemetry` and cannot be combined with `--ingest`.

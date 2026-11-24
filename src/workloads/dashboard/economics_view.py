@@ -218,7 +218,7 @@ def add_data(page: str, period: str) -> None:
         command = (
             f"sunstone billing sync gcp --billing-period {period} --ingest"
             if page == "billing"
-            else f"sunstone usage sync gcp --period {period} --telemetry --ingest"
+            else f"sunstone usage sync gcp --billing-period {period} --telemetry --ingest"
         )
         st.code(command, language="powershell")
         if page == "billing":

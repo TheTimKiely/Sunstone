@@ -64,7 +64,7 @@ Optional `--label-tasks` adds task IDs to individual Gemini request labels. Use 
 After executing and after provider export arrives, collect the evidence as usual:
 
 ```powershell
-sunstone usage sync gcp --period 2026-11 --telemetry --ingest
+sunstone usage sync gcp --billing-period 2026-11 --telemetry --ingest
 ```
 
 Refresh the dashboard, select the appropriate source and month, and compare the methods. Older records without departments remain unidentified unless you explicitly apply session-only experimental assignments.

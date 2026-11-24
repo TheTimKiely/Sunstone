@@ -106,7 +106,7 @@ This gives the local CSV an ingestion batch, hash, and transformation version. T
 
 ## Verify Google's billing evidence
 
-Use `sunstone usage sync gcp --period 2026-11` to retrieve provider cost-and-usage.
+Use `sunstone usage sync gcp --billing-period 2026-11` to retrieve provider cost-and-usage.
 Add `--telemetry` to include local/application evidence and Cloud Monitoring
 model-serving metrics. For provider billing data alone, use
 `sunstone billing sync gcp --billing-period 2026-11`. See

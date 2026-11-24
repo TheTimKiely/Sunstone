@@ -78,7 +78,7 @@ Top navigation includes Usage, Billing, and Telemetry & audits. Usage shows prov
 Choose downloaded audit snapshots (default) or read-only PostgreSQL imports. Project and month filters apply to both. Refresh reloads cached evidence. Repeated downloads are snapshots and are never added together. Legacy application imports without project identity are excluded with a warning; reimport with the command below to attach project identity.
 
 ```powershell
-sunstone usage sync gcp --period 2026-11 --telemetry --ingest
+sunstone usage sync gcp --billing-period 2026-11 --telemetry --ingest
 sunstone billing sync gcp --billing-period 2026-11 --ingest
 ```
 
@@ -103,7 +103,7 @@ Usage leads with all-service coverage and separate service/SKU/unit quantities, 
 
 ## Cost estimates
 
-The Cost estimates page calculates costs on demand using dated public prices, independently of billed/effective totals. Switch between AI model calls and provider-metered usage; these scopes are never summed. Charts show the known estimate over time and by run/model or service, with coverage counts and explicit unpriced records. Estimate sections also appear in Usage and Billing. Retrieve prices with `sunstone pricing sync gcp --period 2026-11`, then Refresh data. See [Pricing and estimates](PRICING.md) for historical coverage, assumptions, units, missing SKUs and tier limitations.
+The Cost estimates page calculates costs on demand using dated public prices, independently of billed/effective totals. Switch between AI model calls and provider-metered usage; these scopes are never summed. Charts show the known estimate over time and by run/model or service, with coverage counts and explicit unpriced records. Estimate sections also appear in Usage and Billing. Retrieve prices with `sunstone pricing sync gcp --billing-period 2026-11`, then Refresh data. See [Pricing and estimates](PRICING.md) for historical coverage, assumptions, units, missing SKUs and tier limitations.
 
 ## Department allocation
 

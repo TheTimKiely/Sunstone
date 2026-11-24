@@ -2,7 +2,7 @@
 
 ```powershell
 cd C:\code\FinOps\Sunstone
-.\.venv\Scripts\sunstone.exe pricing sync gcp --period 2026-11
+.\.venv\Scripts\sunstone.exe pricing sync gcp --billing-period 2026-11
 ```
 
 The command reads Google's Cloud Billing Catalog API using Application Default Credentials. The Cloud Billing API must be enabled in the configured project. It fetches historical public list prices for the service/SKU IDs in the most recent matching provider CSV, plus configured model token meters. Use `--source path/to/provider-focus.csv` to choose an explicit snapshot, `--currency EUR` for a different price currency, or `--max-pages 50` to bound pagination. No billing export or workload is executed by this command.

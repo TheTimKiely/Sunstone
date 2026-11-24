@@ -101,12 +101,22 @@ def configure_logging_for_command() -> None:
     configure_logging(Settings.from_env().log_dir)
 
 
+def _check_billing_period(value: str | None) -> str | None:
+    """Refuse a --billing-period that is not a month in the form YYYY-MM."""
+    if value is not None and not BILLING_PERIOD_PATTERN.fullmatch(value):
+        raise typer.BadParameter(f"{value!r} is not a billing month in the form YYYY-MM")
+    return value
+
+
 @pricing_sync_app.command("gcp")
 def pricing_sync_gcp(
-    period: str = typer.Option(
+    billing_period: str = typer.Option(
         ...,
-        "--period",
-        help="Usage month YYYY-MM; retrieves historical rates, not current prices retroactively.",
+        "--billing-period",
+        callback=_check_billing_period,
+        metavar="YYYY-MM",
+        help="The billing month whose SKUs to price; retrieves that month's historical rates, "
+        "not current prices.",
     ),
     currency: str = typer.Option("USD", "--currency"),
     source: Path | None = typer.Option(
@@ -128,8 +138,8 @@ def pricing_sync_gcp(
         project = config["gcp_project"]
         catalog = retrieve(
             project,
-            period,
-            requested_skus(project, period, source),
+            billing_period,
+            requested_skus(project, billing_period, source),
             currency=currency,
             max_pages=max_pages,
         )
@@ -358,12 +368,6 @@ def focus_validate(
         raise
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
-
-
-def _check_billing_period(value: str | None) -> str | None:
-    if value is not None and not BILLING_PERIOD_PATTERN.fullmatch(value):
-        raise typer.BadParameter(f"{value!r} is not a billing month in the form YYYY-MM")
-    return value
 
 
 def _powershell_quote(value: object) -> str:
@@ -653,7 +657,11 @@ def sync_gcp_billing_command(
         dir_okay=False,
     ),
     billing_period: str | None = typer.Option(
-        None, "--billing-period", help="UTC invoice month YYYY-MM; defaults to the current month."
+        None,
+        "--billing-period",
+        callback=_check_billing_period,
+        metavar="YYYY-MM",
+        help="The invoice billing month. Default: the current month (UTC).",
     ),
     output_dir: Path = typer.Option(REPO_ROOT / "data/local/billing-audits", "--output-dir"),
     billing_project: str | None = typer.Option(None, "--billing-project"),
@@ -686,10 +694,13 @@ def sync_gcp_usage_command(
         exists=True,
         dir_okay=False,
     ),
-    period: str | None = typer.Option(
+    billing_period: str | None = typer.Option(
         None,
-        "--period",
-        help="Provider export month YYYY-MM; telemetry, if requested, uses the same UTC month.",
+        "--billing-period",
+        callback=_check_billing_period,
+        metavar="YYYY-MM",
+        help="The billing month of the provider export. Default: the current month (UTC). "
+        "Telemetry, if requested, covers the same UTC calendar month.",
     ),
     telemetry: bool = typer.Option(
         False,
@@ -724,7 +735,7 @@ def sync_gcp_usage_command(
     _run_gcp_sync_command(
         "usage",
         config_path=config,
-        period=period,
+        period=billing_period,
         telemetry=telemetry,
         usage_root=usage_root,
         output_root=output_dir,

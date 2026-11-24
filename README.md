@@ -129,8 +129,8 @@ sunstone billing download aws --help
 | `billing download gcp` | Download one billing month of Google Cloud's FOCUS billing export from BigQuery | `sunstone billing download gcp --billing-period 2026-11` |
 | `billing load` | Load one provider FOCUS file into PostgreSQL, replacing that month's earlier rows. The download commands print the full command | `sunstone billing load <csv> --focus-version 1.2 --source-system <source> --snapshot-key billing-month:2026-11 --metadata <csv>.metadata.json` |
 | `billing sync gcp` | Audit and download Google Cloud billing in one step; `--ingest` also loads it | `sunstone billing sync gcp --billing-period 2026-11 --ingest` |
-| `usage sync gcp` | Google Cloud cost-and-usage for one month; `--telemetry` adds application and Cloud Monitoring evidence | `sunstone usage sync gcp --period 2026-11 --telemetry` |
-| `pricing sync gcp` | Retrieve dated public Google Cloud prices for one month | `sunstone pricing sync gcp --period 2026-11` |
+| `usage sync gcp` | Google Cloud cost-and-usage for one month; `--telemetry` adds application and Cloud Monitoring evidence | `sunstone usage sync gcp --billing-period 2026-11 --telemetry` |
+| `pricing sync gcp` | Retrieve dated public Google Cloud prices for one month | `sunstone pricing sync gcp --billing-period 2026-11` |
 | `metrics summarize` | Operational and financial summary from PostgreSQL | `sunstone metrics summarize` |
 | `metrics explain` | Explain a use case's metric calculations and record-level provenance | `sunstone metrics explain UC-COMPLAINT-TRIAGE` |
 | `focus validate` | Check a FOCUS file against Sunstone's versioned ingestion schema | `sunstone focus validate <csv> --focus-version 1.2` |
@@ -180,7 +180,7 @@ The [GCP document-triage workload](docs/GCP_WORKLOAD.md) makes real Vertex AI re
 
 Use [Workload Inspector](docs/DASHBOARD.md), the Streamlit dashboard under `src/workloads/dashboard`, to browse runs and inspect document flow, request/response payloads, recorded timings, telemetry, and BigQuery evidence together.
 
-Retrieve dated public GCP prices with `sunstone pricing sync gcp --period 2026-11`, then open **Cost estimates** for on-demand charts by date and run/model or service. Prices are versioned separately; estimates never enter reported financial totals. See [Pricing and estimates](docs/PRICING.md).
+Retrieve dated public GCP prices with `sunstone pricing sync gcp --billing-period 2026-11`, then open **Cost estimates** for on-demand charts by date and run/model or service. Prices are versioned separately; estimates never enter reported financial totals. See [Pricing and estimates](docs/PRICING.md).
 
 Open **Allocation** to compare provider-label attribution with usage proportions, retain unallocated charges, and experiment with five departments. See [Allocation experiments](docs/ALLOCATION.md) for department labels, policy controls and auditable exports.
 
@@ -195,8 +195,8 @@ and adds the FOCUS supporting datasets. Unassigned charges remain under
 Use separate commands for provider cost-and-usage and billing:
 
 ```powershell
-sunstone usage sync gcp --period 2026-11
-sunstone usage sync gcp --period 2026-11 --telemetry
+sunstone usage sync gcp --billing-period 2026-11
+sunstone usage sync gcp --billing-period 2026-11 --telemetry
 sunstone billing sync gcp --billing-period 2026-11
 ```
 

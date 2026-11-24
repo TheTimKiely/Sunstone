@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -315,7 +316,7 @@ def test_cli_local_check_is_usable_without_placeholder_paths(audit_setup):
         "gcp",
         "--telemetry",
         "--local-only",
-        "--period",
+        "--billing-period",
         "2026-11",
         "--config",
         str(audit_setup["config_path"]),
@@ -647,10 +648,26 @@ def test_cli_usage_defaults_to_no_telemetry(audit_setup, monkeypatch):
             str(audit_setup["config_path"]),
             "--output-dir",
             str(audit_setup["output_root"]),
-            "--period",
+            "--billing-period",
             "2026-11",
         ],
     )
     assert result.exit_code == 0, result.output
     assert "Operational telemetry: not requested" in result.output
     assert "Application telemetry CSV:" not in result.output
+
+
+@pytest.mark.parametrize(
+    "command",
+    [["billing", "sync", "gcp"], ["usage", "sync", "gcp"], ["pricing", "sync", "gcp"]],
+)
+def test_every_sync_command_takes_a_billing_period_and_refuses_a_malformed_one(command):
+    from typer.testing import CliRunner
+
+    from sunstone.cli import app
+
+    result = CliRunner().invoke(app, [*command, "--billing-period", "2026-13"])
+    assert result.exit_code == 2
+    without_colour = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    message_words = " ".join(re.sub(r"[─-╿]", " ", without_colour).split())
+    assert "'2026-13' is not a billing month in the form YYYY-MM" in message_words
