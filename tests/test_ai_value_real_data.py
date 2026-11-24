@@ -193,3 +193,57 @@ def test_the_explorer_shows_real_spend_and_explains_the_value_panels(monkeypatch
     assert amounts["group"].tolist() == ["AWS", "Google Cloud"]
     assert sum(real.NEEDS_BUSINESS_DATA == info.value for info in app.info) == 6
     st.cache_data.clear()
+
+
+def test_the_evidence_tab_shows_status_costs_and_bedrock_usage(monkeypatch):
+    from datetime import UTC, datetime
+
+    import streamlit as st
+
+    from sunstone import billing_status as bs
+
+    st.cache_data.clear()
+    status = bs.MonthStatus(
+        provider="aws",
+        billing_period="2026-11",
+        status=bs.OPEN,
+        data_through=datetime(2026, 11, 24, 8, tzinfo=UTC),
+        loaded_at=datetime(2026, 11, 24, 17, tzinfo=UTC),
+        loaded_file_name="aws-focus_2026-11.csv",
+        row_count=394,
+        billed_cost_by_currency={},
+        findings=(bs.Finding(bs.OK, "394 rows, as the load recorded."),),
+    )
+    usage = [
+        {
+            "region_id": "us-east-2",
+            "model_id": "anthropic.claude-3-haiku-20240307-v1:0",
+            "metric_name": name,
+            "metric_unit": "Count" if name == "Invocations" else "Tokens",
+            "period_start": datetime(2026, 11, 24, 17, tzinfo=UTC),
+            "metric_value": Decimal(value),
+        }
+        for name, value in (("Invocations", "11"), ("InputTokenCount", "2420"))
+    ]
+    monkeypatch.setattr(
+        reporting, "read_provider_charges", lambda period: [{**r, "provider": "aws"} for r in ROWS]
+    )
+    monkeypatch.setattr(reporting, "read_billing_status", lambda period, providers: [status])
+    monkeypatch.setattr(reporting, "read_provider_usage_metrics", lambda period: usage)
+    monkeypatch.chdir(METRICS_DASHBOARD_DIR)
+
+    app = AppTest.from_file(
+        str(METRICS_DASHBOARD_DIR / "ai_value_dashboard.py"), default_timeout=120
+    )
+    app.run()
+    app.sidebar.radio(key="data-source").set_value(real.DATA_REAL).run()
+
+    assert not app.exception
+    assert app.tabs[-1].label == "Data and evidence"
+    status_table = next(item.value for item in app.dataframe if "Needs attention" in item.value)
+    assert status_table["Status"].tolist() == ["Open (provisional)"]
+    categories = next(item.value for item in app.dataframe if "Charge category" in item.value)
+    assert "Credit" in categories["Charge category"].tolist()
+    bedrock = next(item.value for item in app.dataframe if "Model" in item.value)
+    assert bedrock[["Calls", "Input tokens"]].values.tolist() == [["11", "2,420"]]
+    st.cache_data.clear()

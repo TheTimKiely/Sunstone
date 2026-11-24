@@ -168,6 +168,17 @@ and Google Cloud leaves `ServiceCategory` empty. The figures come from
 `sunstone.metrics.ai_and_cloud_spend_by_group`; `real_data_panels.py` only shapes them
 for the charts.
 
+The real view also has a **Data and evidence** tab (`evidence_tab.py`), the details
+beneath the headline:
+
+- **Data status:** each provider's month, Open, Awaiting invoice or Invoiced, how recent
+  its charges are, which file was loaded and when, and the findings of
+  `sunstone billing check` (without its S3 listing).
+- **Cost by provider**, **cost by charge category** (what credits cancel) and **usage before
+  credits by service**.
+- **Amazon Bedrock calls and tokens from CloudWatch** per model, with daily input and
+  output tokens, from `sunstone usage download aws`: measured usage, separate from the bill.
+
 ## Regenerate or change the data
 
 ```

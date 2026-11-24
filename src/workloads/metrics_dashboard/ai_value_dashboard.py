@@ -46,6 +46,7 @@ from ai_value_metrics import (
     build_value_captured_panel,
     load_input_tables,
 )
+from evidence_tab import render_evidence_tab
 from real_data_panels import (
     COST_BASIS_OPTIONS,
     DATA_OPTIONS,
@@ -73,6 +74,7 @@ from sunstone import reporting
 DATA_DIRECTORY = Path(__file__).resolve().parent / "data"
 UNIT_ECONOMICS_TAB_LABEL = "Unit economics"
 OUTCOME_VALUE_TAB_LABEL = "Outcome value"
+EVIDENCE_TAB_LABEL = "Data and evidence"  # the real-data view's details, beneath the headline
 # Evidence levels offered in the outcome value tab; 0.90 is the default from use_cases.csv.
 EVIDENCE_LEVEL_OPTIONS = [0.80, 0.85, 0.90, 0.95, 0.99]
 DEFAULT_EVIDENCE_LEVEL = 0.90
@@ -381,13 +383,9 @@ def render_real_data_view() -> None:
         if len(currencies) == 1
         else st.sidebar.selectbox("Billing currency", currencies)
     )
+    currency_rows = [row for row in rows if row["billing_currency"] == currency]
     panel = build_real_spend_panel(
-        [row for row in rows if row["billing_currency"] == currency],
-        group_by,
-        cost_basis,
-        spend_scope,
-        billing_period,
-        currency,
+        currency_rows, group_by, cost_basis, spend_scope, billing_period, currency
     )
 
     tab_labels = [PANEL_TAB_LABELS[panel_id] for panel_id in PANEL_ORDER] + [
@@ -395,7 +393,9 @@ def render_real_data_view() -> None:
         UNIT_ECONOMICS_TAB_LABEL,
         OUTCOME_VALUE_TAB_LABEL,
     ]
-    spend_tab, *other_tabs = st.tabs(tab_labels)
+    spend_tab, *other_tabs, evidence_tab = st.tabs([*tab_labels, EVIDENCE_TAB_LABEL])
+    with evidence_tab:
+        render_evidence_tab(currency_rows, billing_period, currency)
     with spend_tab:
         render_panel(panel, location="real-tab", chart_height=SINGLE_PANEL_CHART_HEIGHT)
     for other_tab, label in zip(other_tabs, tab_labels[1:], strict=True):
