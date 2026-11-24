@@ -91,9 +91,14 @@ def test_overview_precedes_charts_and_instructions_stay_collapsed(
 def test_exact_source_records_are_loaded_when_details_open(monkeypatch, economics_audit):
     root, _, _ = economics_audit
     app = open_page(monkeypatch, root, "billing")
-    # Cost by provider and Service totals, not the full raw fact table.
-    assert len(app.dataframe) == 2
-    service_totals = next(item.value for item in app.dataframe if "Service" in item.value)
+    # Cost by provider, cost by charge category, usage before credits and Service totals,
+    # not the full raw fact table.
+    assert len(app.dataframe) == 4
+    service_totals = next(
+        item.value
+        for item in app.dataframe
+        if "Service" in item.value and "Billed cost" in item.value
+    )
     assert "USD 0.01234567890123456789" in service_totals["Billed cost"].tolist()
     app.session_state["billing:records"] = True
     app.run()

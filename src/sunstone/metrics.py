@@ -244,3 +244,65 @@ def effective_cost_by_service(rows: list[dict]) -> list[dict]:
         {"Service": service, "Effective cost": effective_cost_total(group)}
         for service, group in sorted(services.items())
     ]
+
+
+# FOCUS ChargeCategory for charges from consuming resources, such as tokens or storage.
+# The other categories are Purchase, Tax, Credit and Adjustment.
+CHARGE_CATEGORY_USAGE = "Usage"
+
+
+def cost_by_charge_category(rows: list[dict]) -> list[dict]:
+    """Billed cost, effective cost and record count per provider and ChargeCategory, in one currency.
+
+    Formula: billed_cost_total and effective_cost_total of each (provider, ChargeCategory)
+    group. FOCUS ChargeCategory says what kind of charge a row is: Usage, Purchase, Tax,
+    Credit (money given back, as negative amounts) or Adjustment. Splitting by it shows how
+    much credits offset usage: a bill near zero can hide real usage cost that credits cover,
+    and credits run out.
+    """
+    _require_one_currency(rows)
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        key = (row["provider"], row.get("charge_category") or NOT_REPORTED)
+        groups.setdefault(key, []).append(row)
+    return [
+        {
+            "Provider": provider,
+            "Charge category": charge_category,
+            "Billed cost": billed_cost_total(group),
+            "Effective cost": effective_cost_total(group),
+            "Records": len(group),
+        }
+        for (provider, charge_category), group in sorted(groups.items())
+    ]
+
+
+def usage_cost_by_service(rows: list[dict]) -> list[dict]:
+    """Effective cost and list cost of Usage charges per provider and ServiceName, in one currency.
+
+    Formula: effective_cost_total and list_cost_total of the rows whose ChargeCategory is
+    Usage. In FOCUS, credits are separate Credit rows, so leaving them out gives what each
+    service's usage costs before credits: the figure to watch for AI services, because it is
+    what they will cost once credits run out.
+
+    Caveat: Google Cloud records free-tier discounts as separate negative Usage rows (for
+    example "E2 Instance Ram running with free tier discount"), not as Credit rows, so its
+    usage here is already after those discounts. Negative Usage rows are kept, not guessed
+    away, because they can also be genuine corrections.
+    """
+    _require_one_currency(rows)
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        if row.get("charge_category") == CHARGE_CATEGORY_USAGE:
+            key = (row["provider"], row.get("service_name") or NOT_REPORTED)
+            groups.setdefault(key, []).append(row)
+    return [
+        {
+            "Provider": provider,
+            "Service": service,
+            "Effective cost": effective_cost_total(group),
+            "List cost": list_cost_total(group),
+            "Records": len(group),
+        }
+        for (provider, service), group in sorted(groups.items())
+    ]

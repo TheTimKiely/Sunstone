@@ -46,6 +46,12 @@ The month an invoice covers, written `YYYY-MM` in Sunstone (for example
 closes, and can be restated after that. FOCUS columns: `BillingPeriodStart`,
 `BillingPeriodEnd`.
 
+**Charge category (`ChargeCategory`)**
+What kind of charge a FOCUS row is: `Usage` (consuming resources, such as
+tokens or storage), `Purchase`, `Tax`, `Credit` or `Adjustment`. The Billing
+page's "Cost by charge category" table splits costs this way, and "Usage
+before credits" shows only `Usage` rows.
+
 **Charge period**
 The time span a single charge applies to, such as one hour of usage. Start is
 included, end is not. FOCUS columns: `ChargePeriodStart`, `ChargePeriodEnd`.
@@ -60,6 +66,15 @@ data quality characteristic in ISO/IEC 25012.
 **Contracted cost (`ContractedCost`)**
 The cost at prices negotiated with the provider, after negotiated discounts.
 Answers "what does our contract say this costs?".
+
+**Credit**
+Money a provider gives back, such as free-tier or promotional credits. In FOCUS
+a credit is its own row with `ChargeCategory` `Credit` and negative amounts, so
+totals that include credits can be near zero while the usage underneath has a
+real cost. Credits run out; usage before credits is what a workload will cost
+afterwards. AWS records credits this way. Google Cloud records free-tier
+discounts differently, as negative `Usage` rows, so its usage figures already
+include them.
 
 **Currentness**
 How up to date data is: ISO/IEC 25012's name for what the FinOps Principles call

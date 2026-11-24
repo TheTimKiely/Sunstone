@@ -218,6 +218,8 @@ formula, cost type and why it matters:
 | --- | --- |
 | Billed cost, Effective cost, List cost | `billed_cost_total`, `effective_cost_total`, `list_cost_total` |
 | Cost by provider | `cost_by_provider` |
+| Cost by charge category | `cost_by_charge_category` |
+| Usage before credits, by service | `usage_cost_by_service` |
 | Service totals | `cost_by_provider_and_service` |
 | Cost over time chart | `daily_billed_and_effective_cost` |
 | Cost by service chart | `effective_cost_by_service` |

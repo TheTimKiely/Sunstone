@@ -222,9 +222,7 @@ def add_data(page: str, period: str) -> None:
         )
         st.code(command, language="powershell")
         if page == "billing":
-            st.write(
-                "For AWS, download the FOCUS export and load it into PostgreSQL in one step."
-            )
+            st.write("For AWS, download the FOCUS export and load it into PostgreSQL in one step.")
             st.code(
                 f"sunstone billing download aws --billing-period {period} --load",
                 language="powershell",
@@ -251,6 +249,56 @@ def source_records(
             st.caption(
                 "Exact amounts and source details are retained. Charts use numeric values for display."
             )
+
+
+def credits_and_usage_panel(selected: list[dict], currency: str) -> None:
+    """Show what credits hide: cost by charge category, and usage cost before credits.
+
+    Credits are separate negative rows in FOCUS, so totals net of credits can be near
+    zero while the usage underneath has a real cost.
+    """
+    with st.container(border=True):
+        st.subheader(f"Cost by charge category · {currency}", anchor=False)
+        st.caption(
+            "FOCUS ChargeCategory: Usage, Purchase, Tax, Credit or Adjustment. Credits are "
+            "separate rows with negative amounts; the totals above are net of them."
+        )
+        st.dataframe(
+            [
+                {
+                    **row,
+                    "Billed cost": amount(row["Billed cost"], currency),
+                    "Effective cost": amount(row["Effective cost"], currency),
+                }
+                for row in metrics.cost_by_charge_category(selected)
+            ],
+            hide_index=True,
+            alt="Exact billed and effective cost for each provider and charge category",
+        )
+        st.subheader(f"Usage before credits, by service · {currency}", anchor=False)
+        st.caption(
+            "Effective cost and list cost of Usage charges only, before Credit rows are "
+            "subtracted: what each service costs once credits run out. Largest first. "
+            "Google Cloud records free-tier discounts as negative Usage rows, not Credit rows, "
+            "so its figures here are already after those discounts."
+        )
+        usage = sorted(
+            metrics.usage_cost_by_service(selected),
+            key=lambda row: row["Effective cost"] or 0,
+            reverse=True,
+        )
+        st.dataframe(
+            [
+                {
+                    **row,
+                    "Effective cost": amount(row["Effective cost"], currency),
+                    "List cost": amount(row["List cost"], currency),
+                }
+                for row in usage
+            ],
+            hide_index=True,
+            alt="Exact effective and list cost of usage before credits, for each service",
+        )
 
 
 def chart_number(value: Decimal | None) -> float | None:
@@ -345,6 +393,7 @@ def provider_panel(snapshot: dict, page: str) -> None:
         hide_index=True,
         alt="Exact billed and effective cost for each provider",
     )
+    credits_and_usage_panel(selected, currency)
     # Charts draw floats; the exact Decimal amounts are in the tables.
     daily = [
         {

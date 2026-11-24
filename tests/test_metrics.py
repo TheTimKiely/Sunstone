@@ -6,6 +6,7 @@ from sunstone.metrics import (
     billed_cost_total,
     capacity_hours_released,
     capacity_value,
+    cost_by_charge_category,
     cost_by_provider,
     cost_by_provider_and_service,
     cost_per_successful_outcome,
@@ -17,6 +18,7 @@ from sunstone.metrics import (
     list_cost_total,
     risk_adjusted_net_value,
     roi,
+    usage_cost_by_service,
 )
 
 
@@ -97,6 +99,8 @@ def test_billing_totals_are_not_available_rather_than_zero_when_nothing_is_repor
         cost_by_provider_and_service,
         daily_billed_and_effective_cost,
         effective_cost_by_service,
+        cost_by_charge_category,
+        usage_cost_by_service,
     ],
 )
 def test_every_billing_metric_refuses_to_add_different_currencies(metric):
@@ -159,4 +163,46 @@ def test_daily_cost_and_cost_by_service_add_charges_on_the_same_day_and_service(
     ]
     assert effective_cost_by_service(rows) == [
         {"Service": "Vertex AI", "Effective cost": Decimal("4.08")}
+    ]
+
+
+def test_cost_by_charge_category_shows_credits_offsetting_usage():
+    rows = [
+        charge("AWS", "0.036501", "0.036501", charge_category="Usage"),
+        charge("AWS", "-0.036501", "-0.036501", charge_category="Credit"),
+        charge("Google Cloud", "0.00004", "0.00004", charge_category="Usage"),
+    ]
+
+    assert [
+        (row["Provider"], row["Charge category"], row["Billed cost"])
+        for row in cost_by_charge_category(rows)
+    ] == [
+        ("AWS", "Credit", Decimal("-0.036501")),
+        ("AWS", "Usage", Decimal("0.036501")),
+        ("Google Cloud", "Usage", Decimal("0.00004")),
+    ]
+
+
+def test_usage_cost_by_service_leaves_out_credits():
+    rows = [
+        charge("AWS", "0.036501", "0.036501", charge_category="Usage", service_name="Bedrock"),
+        charge("AWS", "-0.036501", "-0.036501", charge_category="Credit", service_name="Bedrock"),
+        charge("AWS", "0.000688", "0.000688", charge_category="Usage", service_name="S3"),
+    ]
+
+    assert usage_cost_by_service(rows) == [
+        {
+            "Provider": "AWS",
+            "Service": "Bedrock",
+            "Effective cost": Decimal("0.036501"),
+            "List cost": Decimal("0.036501"),
+            "Records": 1,
+        },
+        {
+            "Provider": "AWS",
+            "Service": "S3",
+            "Effective cost": Decimal("0.000688"),
+            "List cost": Decimal("0.000688"),
+            "Records": 1,
+        },
     ]
