@@ -121,38 +121,6 @@ def test_absent_billing_stays_unknown_even_when_requests_exist(economics_audit):
     assert data.total(["0"]) == Decimal(0)
 
 
-def test_cost_charts_keep_currencies_credits_and_precision_separate():
-    rows = [
-        {
-            "billing_currency": "USD",
-            "billed_cost": "0.123456789012345678901234567890",
-            "effective_cost": "0.1",
-            "charge_period_start": "2026-11-13T00:00:00Z",
-            "service_name": "Vertex AI",
-        },
-        {
-            "billing_currency": "USD",
-            "billed_cost": "-0.02",
-            "effective_cost": "-0.02",
-            "charge_period_start": "2026-11-13T00:00:00Z",
-            "service_name": "Vertex AI",
-        },
-        {
-            "billing_currency": "EUR",
-            "billed_cost": "999",
-            "effective_cost": "999",
-            "charge_period_start": "2026-11-13T00:00:00Z",
-            "service_name": "Other",
-        },
-    ]
-    assert data.total(row["billed_cost"] for row in rows[:2]) == Decimal(
-        "0.103456789012345678901234567890"
-    )
-    daily, services = data.cost_series(rows, "USD")
-    assert daily[0]["Effective cost"] == pytest.approx(0.08)
-    assert services == [{"Service": "Vertex AI", "Effective cost": pytest.approx(0.08)}]
-
-
 def test_monitoring_series_with_different_labels_are_never_merged():
     def series(region):
         return {

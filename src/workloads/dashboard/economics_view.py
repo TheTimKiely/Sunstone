@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from sunstone import metrics
 from workloads.dashboard import economics_data as data
 from workloads.dashboard.data_labels import (
     APPLICATION_USAGE,
@@ -253,6 +254,11 @@ def source_records(
             )
 
 
+def chart_number(value: Decimal | None) -> float | None:
+    """A cost as a float for drawing a chart; exact amounts stay Decimal in the tables."""
+    return float(value) if value is not None else None
+
+
 def currency_rows(snapshot: dict, page: str) -> tuple[list[dict], str]:
     costs = snapshot["costs"]
     currencies = sorted({row["billing_currency"] for row in costs})
@@ -285,11 +291,12 @@ def provider_panel(snapshot: dict, page: str) -> None:
         )
         return
     selected, currency = currency_rows(snapshot, page)
-    # DATA FLOW step 10 (both): the calculation. Billed, effective and list cost are summed here
-    # with Decimal, one currency at a time (economics_data.total), not in sunstone/metrics.py.
+    # DATA FLOW step 10 (both): the calculation. Every figure on this page comes from the
+    # provider billing metrics in sunstone/metrics.py, for one currency at a time.
     cost_totals = [
-        data.total(r.get(field) for r in selected)
-        for field in ("billed_cost", "effective_cost", "list_cost")
+        metrics.billed_cost_total(selected),
+        metrics.effective_cost_total(selected),
+        metrics.list_cost_total(selected),
     ]
     micro = any(value is not None and 0 < abs(value) < Decimal(".01") for value in cost_totals)
     scale = Decimal(1_000_000) if micro else Decimal(1)
@@ -334,12 +341,24 @@ def provider_panel(snapshot: dict, page: str) -> None:
                 "Billed cost": amount(row["Billed cost"], currency),
                 "Effective cost": amount(row["Effective cost"], currency),
             }
-            for row in data.cost_by_provider(selected)
+            for row in metrics.cost_by_provider(selected)
         ],
         hide_index=True,
         alt="Exact billed and effective cost for each provider",
     )
-    daily, services = data.cost_series(selected, currency)
+    # Charts draw floats; the exact Decimal amounts are in the tables.
+    daily = [
+        {
+            "Date": row["Date"],
+            "Billed cost": chart_number(row["Billed cost"]),
+            "Effective cost": chart_number(row["Effective cost"]),
+        }
+        for row in metrics.daily_billed_and_effective_cost(selected)
+    ]
+    services = [
+        {"Service": row["Service"], "Effective cost": chart_number(row["Effective cost"])}
+        for row in metrics.effective_cost_by_service(selected)
+    ]
     unit = currency
     maximum = max(abs(row["Billed cost"] or 0) for row in daily)
     maximum = max(maximum, max(abs(row["Effective cost"] or 0) for row in daily))
@@ -389,27 +408,14 @@ def provider_panel(snapshot: dict, page: str) -> None:
             f"Chart scale: 1 micro-{currency} = {currency} 0.000001. Exact currency amounts are listed below."
         )
     st.subheader("Service totals", anchor=False)
-    totals = []
-    for provider, service in sorted(
-        {(row["provider"], row.get("service_name") or "Not reported") for row in selected}
-    ):
-        group = [
-            row
-            for row in selected
-            if row["provider"] == provider
-            and (row.get("service_name") or "Not reported") == service
-        ]
-        totals.append(
-            {
-                "Provider": provider,
-                "Service": service,
-                "Billed cost": amount(data.total(r.get("billed_cost") for r in group), currency),
-                "Effective cost": amount(
-                    data.total(r.get("effective_cost") for r in group), currency
-                ),
-                "Records": len(group),
-            }
-        )
+    totals = [
+        {
+            **row,
+            "Billed cost": amount(row["Billed cost"], currency),
+            "Effective cost": amount(row["Effective cost"], currency),
+        }
+        for row in metrics.cost_by_provider_and_service(selected)
+    ]
     st.dataframe(totals, hide_index=True, alt="Exact billed and effective totals for each service")
     with st.expander("What do these costs mean?", expanded=False):
         st.write(

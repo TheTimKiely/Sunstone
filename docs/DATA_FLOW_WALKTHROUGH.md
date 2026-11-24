@@ -26,7 +26,7 @@ a `run_id`.
 | 7 | Prepare (AWS only) | `aws_focus.prepare_billing_period` → `data/prepared/aws/` |
 | 8 | Load into PostgreSQL | `sunstone ingest cost` → `cli._ingest_focus` → `provider_billing.ingest_focus` → `bulk.bulk_upsert` |
 | 9 | Dashboard reads the data | `src/workloads/dashboard/app.py` → `economics_view.load_data` → `economics_data.read_postgres` |
-| 10 | Totals are calculated | `economics_view.provider_panel` → `economics_data.total` |
+| 10 | Totals are calculated | `economics_view.provider_panel` → `src/sunstone/metrics.py` (provider billing metrics) |
 
 ## Step 1: the command starts
 
@@ -194,18 +194,24 @@ scripts\run_dashboard.bat
 
 ## Step 10: totals are calculated
 
-`economics_view.provider_panel` picks one currency (`currency_rows`), then sums `billed_cost`,
-`effective_cost` and `list_cost` with `economics_data.total`, using `Decimal`. These are the
-"Billed cost", "Effective cost" and "List cost" figures at the top of the page, across the
-ticked providers. The **Cost by provider** table (`economics_data.cost_by_provider`) splits
-billed and effective cost by provider, and Service totals has a Provider column. Amounts in
-different currencies are never added together.
+`economics_view.provider_panel` picks one currency (`currency_rows`), then only displays the
+provider billing metrics defined in `src/sunstone/metrics.py`. Each one's docstring gives its
+formula, cost type and why it matters:
+
+| On the page | Metric in `metrics.py` |
+| --- | --- |
+| Billed cost, Effective cost, List cost | `billed_cost_total`, `effective_cost_total`, `list_cost_total` |
+| Cost by provider | `cost_by_provider` |
+| Service totals | `cost_by_provider_and_service` |
+| Cost over time chart | `daily_billed_and_effective_cost` |
+| Cost by service chart | `effective_cost_by_service` |
+
+They sum exactly with `Decimal` (`exact_decimal_sum`), refuse rows in more than one currency,
+keep credits negative, and give "not available" (None) rather than 0 when nothing is
+reported. Charts convert to floats only for drawing; the tables show the exact amounts.
 
 Inspect: each provider's row in Cost by provider should equal the step 8 SQL for the same
 month, currency and account.
-
-**Gap:** these totals are calculated in dashboard code, not in `src/sunstone/metrics.py`, contrary
-to the rule that every metric is defined once in `metrics.py`.
 
 ## Known gaps
 
@@ -214,4 +220,4 @@ to the rule that every metric is defined once in `metrics.py`.
    files on disk.
 3. Fixed: loading (step 8) records a `file_load` provenance event linked to the file's earlier
    events.
-4. Not fixed: billing totals are calculated in the dashboard, not in `metrics.py`.
+4. Fixed: every Billing page figure is a metric defined once in `src/sunstone/metrics.py`.

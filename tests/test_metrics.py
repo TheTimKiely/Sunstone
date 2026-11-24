@@ -3,10 +3,18 @@ from decimal import Decimal
 import pytest
 
 from sunstone.metrics import (
+    billed_cost_total,
     capacity_hours_released,
     capacity_value,
+    cost_by_provider,
+    cost_by_provider_and_service,
     cost_per_successful_outcome,
+    daily_billed_and_effective_cost,
+    effective_cost_by_service,
+    effective_cost_total,
+    exact_decimal_sum,
     expected_loss,
+    list_cost_total,
     risk_adjusted_net_value,
     roi,
     total_cost,
@@ -44,3 +52,112 @@ def test_expected_loss_probability_validation():
 
 def test_risk_adjusted_net_value():
     assert risk_adjusted_net_value(1000, 300, 100, 50) == Decimal("750")
+
+
+# Provider billing metrics -------------------------------------------------------------------
+
+
+def charge(provider: str, billed: str, effective: str, **fields: str) -> dict:
+    return {
+        "provider": provider,
+        "billing_currency": "USD",
+        "billed_cost": billed,
+        "effective_cost": effective,
+        "list_cost": billed,
+        "service_name": "Vertex AI",
+        "charge_period_start": "2026-11-13T00:00:00Z",
+        **fields,
+    }
+
+
+def test_billing_totals_are_exact_and_keep_credits_negative():
+    rows = [
+        charge("Google Cloud", "0.123456789012345678901234567890", "0.1"),
+        charge("Google Cloud", "-0.02", "-0.02"),  # a credit
+    ]
+
+    assert billed_cost_total(rows) == Decimal("0.103456789012345678901234567890")
+    assert effective_cost_total(rows) == Decimal("0.08")
+    assert list_cost_total(rows) == Decimal("0.103456789012345678901234567890")
+
+
+def test_billing_totals_are_not_available_rather_than_zero_when_nothing_is_reported():
+    assert billed_cost_total([]) is None
+    assert effective_cost_total([charge("AWS", "1", "")]) is None
+    assert exact_decimal_sum([None, ""]) is None
+    assert exact_decimal_sum(["0"]) == Decimal(0)
+
+
+@pytest.mark.parametrize(
+    "metric",
+    [
+        billed_cost_total,
+        effective_cost_total,
+        list_cost_total,
+        cost_by_provider,
+        cost_by_provider_and_service,
+        daily_billed_and_effective_cost,
+        effective_cost_by_service,
+    ],
+)
+def test_every_billing_metric_refuses_to_add_different_currencies(metric):
+    rows = [charge("AWS", "1", "1"), charge("AWS", "1", "1", billing_currency="EUR")]
+
+    with pytest.raises(ValueError, match="mix billing currencies"):
+        metric(rows)
+
+
+def test_cost_by_provider_totals_each_provider_separately():
+    rows = [
+        charge("AWS", "10.00", "8.00"),
+        charge("AWS", "-1.50", "-1.50"),
+        charge("Google Cloud", "2.25", "2.25"),
+    ]
+
+    assert cost_by_provider(rows) == [
+        {
+            "Provider": "AWS",
+            "Billed cost": Decimal("8.50"),
+            "Effective cost": Decimal("6.50"),
+            "Records": 2,
+        },
+        {
+            "Provider": "Google Cloud",
+            "Billed cost": Decimal("2.25"),
+            "Effective cost": Decimal("2.25"),
+            "Records": 1,
+        },
+    ]
+
+
+def test_cost_by_provider_and_service_groups_missing_service_names_as_not_reported():
+    rows = [
+        charge("AWS", "3", "3", service_name="Amazon Bedrock"),
+        charge("AWS", "1", "1", service_name=""),
+        charge("Google Cloud", "2", "2"),
+    ]
+
+    assert [
+        (row["Provider"], row["Service"], row["Billed cost"])
+        for row in cost_by_provider_and_service(rows)
+    ] == [
+        ("AWS", "Amazon Bedrock", Decimal("3")),
+        ("AWS", "Not reported", Decimal("1")),
+        ("Google Cloud", "Vertex AI", Decimal("2")),
+    ]
+
+
+def test_daily_cost_and_cost_by_service_add_charges_on_the_same_day_and_service():
+    rows = [
+        charge("AWS", "5", "4", charge_period_start="2026-11-14T00:00:00Z"),
+        charge("Google Cloud", "0.1", "0.1"),
+        charge("Google Cloud", "-0.02", "-0.02"),
+    ]
+
+    assert daily_billed_and_effective_cost(rows) == [
+        {"Date": "2026-11-13", "Billed cost": Decimal("0.08"), "Effective cost": Decimal("0.08")},
+        {"Date": "2026-11-14", "Billed cost": Decimal("5"), "Effective cost": Decimal("4")},
+    ]
+    assert effective_cost_by_service(rows) == [
+        {"Service": "Vertex AI", "Effective cost": Decimal("4.08")}
+    ]

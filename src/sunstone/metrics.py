@@ -1,9 +1,15 @@
+"""Every Sunstone metric, defined once. The dashboard and reports call these; they never
+recalculate a metric themselves.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
-from decimal import Decimal
+from decimal import Decimal, localcontext
+from typing import Any
 
 ZERO = Decimal("0")
+NOT_REPORTED = "Not reported"  # shown when a charge has no ServiceName
 
 
 def _d(value: Decimal | int | float | str) -> Decimal:
@@ -79,3 +85,167 @@ def risk_adjusted_net_value(
         - _d(total_cost_amount)
         - _d(expected_incremental_loss)
     )
+
+
+# --------------------------------------------------------------------------------------------
+# Provider billing metrics
+#
+# These take FOCUS charge rows as the dashboard reads them: dicts with snake_case FOCUS
+# columns (billing_currency, billed_cost, effective_cost, list_cost, service_name,
+# charge_period_start) plus "provider" (AWS or Google Cloud). Amounts arrive as text or
+# Decimal and are summed exactly with Decimal. Every metric refuses rows in more than one
+# BillingCurrency, because amounts in different currencies must never be added together.
+# A metric over no amounts is None ("not available"), never 0: missing billing data does not
+# mean zero cost. Credits and refunds are negative and stay negative.
+# --------------------------------------------------------------------------------------------
+
+
+def decimal_value(value: Any) -> Decimal | None:
+    """One amount or quantity as an exact Decimal; None when it is blank or missing."""
+    if value in (None, ""):
+        return None
+    try:
+        number = Decimal(str(value))
+    except ArithmeticError as exc:
+        raise ValueError(f"Invalid numeric value: {value}") from exc
+    if not number.is_finite():
+        raise ValueError("A financial/usage value is not finite")
+    return number
+
+
+def exact_decimal_sum(values: Iterable[Any]) -> Decimal | None:
+    """The exact sum of the non-blank values, or None when there are none.
+
+    The Decimal precision is raised to fit every digit, so long provider amounts (such as
+    0.01234567890123456789) are never rounded.
+    """
+    numbers = [value for raw in values if (value := decimal_value(raw)) is not None]
+    if not numbers:
+        return None
+    with localcontext() as context:
+        context.prec = max(
+            28,
+            max(max(0, n.adjusted() + 1) for n in numbers)
+            + max(max(0, -int(n.as_tuple().exponent)) for n in numbers)
+            + len(str(len(numbers)))
+            + 1,
+        )
+        return sum(numbers, Decimal(0))
+
+
+def _require_one_currency(rows: list[dict]) -> None:
+    currencies = {row["billing_currency"] for row in rows}
+    if len(currencies) > 1:
+        raise ValueError(f"Rows mix billing currencies {sorted(currencies)}; total one at a time.")
+
+
+def billed_cost_total(rows: list[dict]) -> Decimal | None:
+    """Total billed cost: the sum of BilledCost over the charges, in one currency.
+
+    Cost type: billed cost, what appears on the invoice after credits and discounts. It is
+    the figure to reconcile with the provider's console for a billing period.
+    """
+    _require_one_currency(rows)
+    return exact_decimal_sum(row.get("billed_cost") for row in rows)
+
+
+def effective_cost_total(rows: list[dict]) -> Decimal | None:
+    """Total effective cost: the sum of EffectiveCost over the charges, in one currency.
+
+    Cost type: effective cost, after discounts and with up-front commitments spread over the
+    period they cover. It is the fairest basis for comparing what workloads really cost.
+    """
+    _require_one_currency(rows)
+    return exact_decimal_sum(row.get("effective_cost") for row in rows)
+
+
+def list_cost_total(rows: list[dict]) -> Decimal | None:
+    """Total list cost: the sum of ListCost over the charges, in one currency.
+
+    Cost type: list cost, the public on-demand price before any discount. Comparing it with
+    billed or effective cost shows how much discounts and commitments are saving.
+    """
+    _require_one_currency(rows)
+    return exact_decimal_sum(row.get("list_cost") for row in rows)
+
+
+def cost_by_provider(rows: list[dict]) -> list[dict]:
+    """Billed cost, effective cost and record count per provider, in one currency.
+
+    Formula: billed_cost_total and effective_cost_total of each provider's charges. Splitting
+    by provider shows where cloud spend goes when AWS and Google Cloud are viewed together.
+    """
+    _require_one_currency(rows)
+    totals = []
+    for provider in sorted({row["provider"] for row in rows}):
+        group = [row for row in rows if row["provider"] == provider]
+        totals.append(
+            {
+                "Provider": provider,
+                "Billed cost": billed_cost_total(group),
+                "Effective cost": effective_cost_total(group),
+                "Records": len(group),
+            }
+        )
+    return totals
+
+
+def cost_by_provider_and_service(rows: list[dict]) -> list[dict]:
+    """Billed cost, effective cost and record count per provider and ServiceName, in one currency.
+
+    Formula: billed_cost_total and effective_cost_total of each (provider, service) group.
+    Charges with no ServiceName are grouped as "Not reported". Service-level totals are where
+    FinOps starts looking for the biggest costs, such as AI services.
+    """
+    _require_one_currency(rows)
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        key = (row["provider"], row.get("service_name") or NOT_REPORTED)
+        groups.setdefault(key, []).append(row)
+    return [
+        {
+            "Provider": provider,
+            "Service": service,
+            "Billed cost": billed_cost_total(group),
+            "Effective cost": effective_cost_total(group),
+            "Records": len(group),
+        }
+        for (provider, service), group in sorted(groups.items())
+    ]
+
+
+def daily_billed_and_effective_cost(rows: list[dict]) -> list[dict]:
+    """Billed and effective cost per day of ChargePeriodStart (UTC date), in one currency.
+
+    Formula: billed_cost_total and effective_cost_total of each day's charges, oldest first.
+    The two lines differ when up-front commitments are spread over time.
+    """
+    _require_one_currency(rows)
+    days: dict[str, list[dict]] = {}
+    for row in rows:
+        day = str(row.get("charge_period_start"))[:10]  # the YYYY-MM-DD part of the timestamp
+        days.setdefault(day, []).append(row)
+    return [
+        {
+            "Date": day,
+            "Billed cost": billed_cost_total(group),
+            "Effective cost": effective_cost_total(group),
+        }
+        for day, group in sorted(days.items())
+    ]
+
+
+def effective_cost_by_service(rows: list[dict]) -> list[dict]:
+    """Effective cost per ServiceName, across providers, in one currency.
+
+    Formula: effective_cost_total of each service's charges. Charges with no ServiceName are
+    grouped as "Not reported".
+    """
+    _require_one_currency(rows)
+    services: dict[str, list[dict]] = {}
+    for row in rows:
+        services.setdefault(row.get("service_name") or NOT_REPORTED, []).append(row)
+    return [
+        {"Service": service, "Effective cost": effective_cost_total(group)}
+        for service, group in sorted(services.items())
+    ]

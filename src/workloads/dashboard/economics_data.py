@@ -11,13 +11,19 @@ import io
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
 from sunstone.billing.gcp_audit import period_bounds
 from sunstone.config import REPO_ROOT
+
+# The exact Decimal helpers live with the metrics; the dashboard's other pages (tokens,
+# quantities, price estimates) still call them as data.decimal_value and data.total.
+from sunstone.metrics import decimal_value
+from sunstone.metrics import exact_decimal_sum as total
 from workloads.dashboard.data import read_artifact
+
+__all__ = ["decimal_value", "total"]  # re-exported for the other dashboard pages
 
 DEFAULT_AUDIT_ROOTS = (
     REPO_ROOT / "data/local/usage-audits",
@@ -194,29 +200,6 @@ def provider_of(source_system: str) -> str:
     raise ValueError(f"source_system {source_system!r} does not belong to a known provider.")
 
 
-def cost_by_provider(rows: list[dict]) -> list[dict]:
-    """Billed cost, effective cost and record count per provider, for rows in one currency.
-
-    The caller passes rows of a single BillingCurrency (see economics_view.currency_rows), so
-    amounts in different currencies are never added together.
-    """
-    currencies = {row["billing_currency"] for row in rows}
-    if len(currencies) > 1:
-        raise ValueError(f"Rows mix billing currencies {sorted(currencies)}; total one at a time.")
-    totals = []
-    for provider in sorted({row["provider"] for row in rows}):
-        group = [row for row in rows if row["provider"] == provider]
-        totals.append(
-            {
-                "Provider": provider,
-                "Billed cost": total(row.get("billed_cost") for row in group),
-                "Effective cost": total(row.get("effective_cost") for row in group),
-                "Records": len(group),
-            }
-        )
-    return totals
-
-
 def read_postgres(
     project: str,
     period: str,
@@ -302,61 +285,6 @@ def read_postgres(
         "unattributed_usage": unknown,
         "loaded_at": datetime.now(UTC).isoformat(),
     }
-
-
-def decimal_value(value: Any) -> Decimal | None:
-    if value in (None, ""):
-        return None
-    try:
-        number = Decimal(str(value))
-    except ArithmeticError as exc:
-        raise ValueError(f"Invalid numeric value: {value}") from exc
-    if not number.is_finite():
-        raise ValueError("A financial/usage value is not finite")
-    return number
-
-
-def total(values) -> Decimal | None:
-    numbers = [value for raw in values if (value := decimal_value(raw)) is not None]
-    if not numbers:
-        return None
-    with localcontext() as ctx:
-        ctx.prec = max(
-            28,
-            max(max(0, n.adjusted() + 1) for n in numbers)
-            + max(max(0, -int(n.as_tuple().exponent)) for n in numbers)
-            + len(str(len(numbers)))
-            + 1,
-        )
-        return sum(numbers, Decimal(0))
-
-
-def cost_series(costs: list[dict], currency: str) -> tuple[list[dict], list[dict]]:
-    days, services = {}, {}
-    for row in costs:
-        if row.get("billing_currency") != currency:
-            continue
-        day = str(row.get("charge_period_start"))[:10]
-        days.setdefault(day, []).append(row)
-        services.setdefault(row.get("service_name") or "Not reported", []).append(row)
-
-    def numeric(group, field):
-        value = total(row.get(field) for row in group)
-        return float(value) if value is not None else None
-
-    daily = [
-        {
-            "Date": day,
-            "Billed cost": numeric(group, "billed_cost"),
-            "Effective cost": numeric(group, "effective_cost"),
-        }
-        for day, group in sorted(days.items())
-    ]
-    by_service = [
-        {"Service": name, "Effective cost": numeric(group, "effective_cost")}
-        for name, group in sorted(services.items())
-    ]
-    return daily, by_service
 
 
 def monitoring_points(payload: dict) -> list[dict]:
