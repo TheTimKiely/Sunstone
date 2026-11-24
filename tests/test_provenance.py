@@ -170,3 +170,52 @@ def test_invalid_events_are_rejected_and_not_written(
         run.record_event(**(fields | changed_field))
 
     assert not run.events_path.exists()
+
+
+def test_generated_files_are_recorded_with_sunstone_as_the_provider(tmp_path: Path) -> None:
+    run = ProvenanceRun.start(tmp_path / "events.jsonl")
+
+    event = run.record_event(
+        event_type="file_generation",
+        provider="sunstone",
+        source="sunstone example generate (seed 20261122)",
+        destination="data/raw/synthetic/tasks.csv",
+        status="success",
+        row_count=7662,
+    )
+
+    assert (event.event_type, event.provider) == ("file_generation", "sunstone")
+
+
+class RecordingConnection:
+    """Records inserts; an event ID seen before is not inserted again, like ON CONFLICT."""
+
+    def __init__(self) -> None:
+        self.event_ids: set[str] = set()
+        self.committed = False
+
+    def execute(self, statement: str, fields: dict):
+        is_new = fields["event_id"] not in self.event_ids
+        self.event_ids.add(fields["event_id"])
+        return type("Result", (), {"rowcount": 1 if is_new else 0})()
+
+    def commit(self) -> None:
+        self.committed = True
+
+    def rollback(self) -> None:
+        pass
+
+
+def test_loading_the_events_file_again_adds_only_new_events(tmp_path: Path) -> None:
+    from sunstone.provenance import load_provenance_events
+
+    events_path = tmp_path / "events.jsonl"
+    run = ProvenanceRun.start(events_path)
+    for _ in range(2):
+        run.record_event(event_type="api_request", provider="aws", source="S3", status="success")
+    conn = RecordingConnection()
+
+    assert load_provenance_events(conn, events_path) == (2, 2)
+    run.record_event(event_type="file_load", provider="aws", source="f.csv", status="success")
+    assert load_provenance_events(conn, events_path) == (3, 1)
+    assert conn.committed

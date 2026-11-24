@@ -103,6 +103,11 @@ usage_app.add_typer(usage_download_app, name="download")
 usage_app.add_typer(usage_sync_app, name="sync")
 app.add_typer(pricing_app, name="pricing")
 pricing_app.add_typer(pricing_sync_app, name="sync")
+provenance_app = typer.Typer(
+    no_args_is_help=True,
+    help="The provenance log: where every piece of data came from and what was done to it.",
+)
+app.add_typer(provenance_app, name="provenance")
 
 
 @app.callback()
@@ -184,6 +189,28 @@ def _fail(exc: Exception) -> None:
     traceback.print_exc()
     typer.secho(f"ERROR: {exc}", fg=typer.colors.RED, err=True)
     raise typer.Exit(code=1)
+
+
+@provenance_app.command("load")
+def provenance_load_command() -> None:
+    """Load data/provenance/events.jsonl into sunstone.provenance_events.
+
+    Repeatable: only events not loaded before are added, so run it after any
+    download, generation or load. The dashboard reads the table to trace a
+    figure back to its file and how that file was made.
+    """
+    try:
+        from sunstone.provenance import load_provenance_events
+
+        events_path = Settings.from_env().provenance_events_path
+        with connection() as conn:
+            in_file, added = load_provenance_events(conn, events_path)
+        typer.echo(
+            f"Loaded {events_path}: {in_file:,} events in the file, {added:,} new in "
+            "sunstone.provenance_events."
+        )
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
 
 
 @db_app.command("init")

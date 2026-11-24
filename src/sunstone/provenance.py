@@ -34,9 +34,19 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# The kinds of step that produce an event, as listed in CLAUDE.md.
-EVENT_TYPES = ("api_request", "file_download", "file_load", "transformation", "calculation")
-PROVIDERS = ("aws", "gcp")
+# The kinds of step that produce an event, as listed in CLAUDE.md, plus file_generation:
+# a file Sunstone wrote itself (the synthetic company), recorded like a download so a load of
+# it can be traced back to how it was made.
+EVENT_TYPES = (
+    "api_request",
+    "file_download",
+    "file_generation",
+    "file_load",
+    "transformation",
+    "calculation",
+)
+# Where data comes from: a cloud provider, or "sunstone" for data Sunstone generated.
+PROVIDERS = ("aws", "gcp", "sunstone")
 STATUSES = ("success", "failure")
 BILLING_PERIOD_PATTERN = re.compile(r"\d{4}-(0[1-9]|1[0-2])")  # a billing month, YYYY-MM
 
@@ -273,6 +283,50 @@ def read_provenance_events(events_path: Path) -> list[ProvenanceEvent]:
             fields["inputs"] = tuple(fields["inputs"])
             events.append(ProvenanceEvent(**fields))
     return events
+
+
+INSERT_PROVENANCE_EVENT_SQL = """
+INSERT INTO sunstone.provenance_events (
+    event_id, run_id, event_time_utc, event_type, provider, source, request_parameters,
+    destination, row_count, size_bytes, sha256, focus_version, billing_period,
+    duration_seconds, status, error_message, inputs
+) VALUES (
+    %(event_id)s, %(run_id)s, %(event_time_utc)s, %(event_type)s, %(provider)s, %(source)s,
+    %(request_parameters)s, %(destination)s, %(row_count)s, %(size_bytes)s, %(sha256)s,
+    %(focus_version)s, %(billing_period)s, %(duration_seconds)s, %(status)s,
+    %(error_message)s, %(inputs)s
+)
+ON CONFLICT (event_id) DO NOTHING
+"""
+
+
+def load_provenance_events(conn: Any, events_path: Path) -> tuple[int, int]:
+    """Copy the events file into sunstone.provenance_events, so the dashboard can trace figures.
+
+    The events file is append-only and every event has its own ID, so loading again adds only
+    the events not loaded before: loading is repeatable. Returns (events in the file, events
+    newly added). Commits on success and rolls back on any failure.
+    """
+    events = read_provenance_events(events_path)
+    added = 0
+    try:
+        for event in events:
+            fields = asdict(event)
+            fields["request_parameters"] = json.dumps(fields["request_parameters"])
+            fields["inputs"] = list(fields["inputs"])
+            added += conn.execute(INSERT_PROVENANCE_EVENT_SQL, fields).rowcount
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    logger.info(
+        "Loaded provenance events from %s to PostgreSQL table sunstone.provenance_events "
+        "(%d events in the file, %d new).",
+        events_path,
+        len(events),
+        added,
+    )
+    return len(events), added
 
 
 def _check_choice(field_name: str, value: str, allowed_values: tuple[str, ...]) -> None:
