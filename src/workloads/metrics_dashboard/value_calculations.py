@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass
+from itertools import permutations
 
 import numpy as np
 import pandas as pd
@@ -33,6 +35,8 @@ from use_cases import (
     COST_AVOIDED,
     COST_AVOIDED_AT_CONTRACTOR_RATE,
     COST_AVOIDED_PLUS_PAYMENT_ERRORS_CAUGHT,
+    CUSTOMER_RENEWAL_GROUP,
+    DEAL_WON_GROUP,
     REWORK_COST_OF_CAUGHT_DEFECTS,
 )
 
@@ -368,5 +372,310 @@ def levels_meet_the_rule(headline: pd.DataFrame, minimum_per_level: int = 2) -> 
     return True
 
 
-def finite(value: float) -> bool:
-    return bool(np.isfinite(value))
+# --------------------------------------------------------------------------
+# Equal-split flag (decision 5)
+# --------------------------------------------------------------------------
+def unprofitable_only_because_of_equal_split(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Use cases whose return is negative with the equal seat split but not when split by requests."""
+    by_requests = headline_values(tables, SEAT_SPLIT_BY_REQUESTS).set_index("use_case_id")
+    equal = headline_values(tables, SEAT_SPLIT_EQUAL).set_index("use_case_id")
+    flagged = (equal["return_per_ai_dollar"] < 0) & (by_requests["return_per_ai_dollar"] >= 0)
+    return pd.DataFrame(
+        {
+            "return_by_requests": by_requests["return_per_ai_dollar"],
+            "return_equal_split": equal["return_per_ai_dollar"],
+            "unprofitable_only_because_of_equal_split": flagged,
+        }
+    ).reset_index()
+
+
+# --------------------------------------------------------------------------
+# Unit economics by month (for the trend chart)
+# --------------------------------------------------------------------------
+def monthly_unit_economics(
+    tables: dict[str, pd.DataFrame], seat_split_method: str
+) -> pd.DataFrame:
+    """Cost per unit with and without AI, first-pass rate and cost avoided, per use case and month."""
+    monthly = monthly_unit_costs(tables, seat_split_method)
+    keys = ["use_case_id", "month"]
+    with_ai = monthly[monthly["assignment_group"] == WITH_AI].set_index(keys)
+    without_ai = monthly[monthly["assignment_group"] == WITHOUT_AI].set_index(keys)
+    result = pd.DataFrame(
+        {
+            "units_with_ai": with_ai["units"],
+            "cost_per_unit_with_ai_usd": with_ai["total_cost_usd"] / with_ai["units"],
+            "cost_per_unit_without_ai_usd": without_ai["total_cost_usd"] / without_ai["units"],
+            "first_pass_rate_with_ai": with_ai["first_time_units"] / with_ai["units"],
+            "seat_split_method": with_ai["seat_split_method"],
+        }
+    )
+    result["cost_avoided_per_unit_usd"] = (
+        result["cost_per_unit_without_ai_usd"] - result["cost_per_unit_with_ai_usd"]
+    )
+    return result.reset_index()
+
+
+# --------------------------------------------------------------------------
+# Outcome value, its range, and the headline inclusion rule
+# --------------------------------------------------------------------------
+BOOTSTRAP_RESAMPLES = 2000
+BOOTSTRAP_SEED = 20261123  # fixed, so the ranges are the same every time
+CREDIT_SHARED_EQUALLY = "shared renewal outcome, split equally"
+CREDIT_SHAPLEY = "Shapley split"
+# The three "deal won" use cases, in the order of their on/off flags on each opportunity.
+DEAL_WON_PLAYERS = ("UC-MKT-02", "UC-SALES-01", "UC-SALES-02")
+DEAL_WON_FLAG_COLUMNS = (
+    "lead_qualification_assignment_group",
+    "proposal_and_quote_assignment_group",
+    "follow_up_assignment_group",
+)
+
+
+@dataclass(frozen=True)
+class InclusionDecision:
+    """Whether an outcome value changes the headline, and why (outcome value rules 3 to 5)."""
+
+    included: bool
+    headline_adjustment_usd: float
+    warning_flag: bool
+    reason: str
+
+
+def range_for_evidence_level(samples: np.ndarray, evidence_level: float) -> tuple[float, float]:
+    """The central range holding evidence_level of the samples: 0.90 gives the 5th to 95th percentile."""
+    tail = (1 - evidence_level) / 2 * 100
+    low, high = np.percentile(samples, [tail, 100 - tail])
+    return float(low), float(high)
+
+
+def inclusion_decision(likely_usd: float, low_usd: float, high_usd: float) -> InclusionDecision:
+    """Apply the headline rule to an outcome value and its range.
+
+    - The whole range above zero: add the likely value to the headline.
+    - The whole range below zero: subtract it (add the negative likely value).
+    - Likely below zero but the range includes zero: raise a warning flag, headline unchanged.
+    - Otherwise: leave the headline unchanged.
+    """
+    if low_usd > 0:
+        return InclusionDecision(True, likely_usd, False, "whole range above zero: added")
+    if high_usd < 0:
+        return InclusionDecision(True, likely_usd, False, "whole range below zero: subtracted")
+    if likely_usd < 0:
+        return InclusionDecision(
+            False, 0.0, True, "likely negative but the range includes zero: warning flag"
+        )
+    return InclusionDecision(False, 0.0, False, "range includes zero: not added")
+
+
+def shapley_credits(
+    cell_means: dict[tuple[bool, ...], np.ndarray | float], players: tuple[str, ...]
+) -> dict[str, np.ndarray | float]:
+    """Split the total lift between players by Shapley values.
+
+    cell_means maps each on/off combination (one flag per player, in player order) to its mean
+    outcome. The lift of a set of players is its cell mean minus the all-off cell mean. A player's
+    credit is the lift it adds, averaged over every order in which the players could be switched
+    on, so the credits add up to the lift with all players on. Works on single numbers, or on
+    arrays of bootstrap resamples element by element.
+    """
+    base = cell_means[tuple(False for _ in players)]
+
+    def lift(switched_on: frozenset[int]) -> np.ndarray | float:
+        return cell_means[tuple(index in switched_on for index in range(len(players)))] - base
+
+    orders = list(permutations(range(len(players))))
+    credits: dict[str, np.ndarray | float] = {player: 0.0 for player in players}
+    for order in orders:
+        switched_on: frozenset[int] = frozenset()
+        for index in order:
+            added_lift = lift(switched_on | {index}) - lift(switched_on)
+            credits[players[index]] = credits[players[index]] + added_lift
+            switched_on = switched_on | {index}
+    return {player: credit / len(orders) for player, credit in credits.items()}
+
+
+def resampled_means(rng: np.random.Generator, values: np.ndarray, resamples: int) -> np.ndarray:
+    """Means of `resamples` samples, each drawn with replacement from values."""
+    return values[rng.integers(0, len(values), size=(resamples, len(values)))].mean(axis=1)
+
+
+def renewal_outcome(tables: dict[str, pd.DataFrame]) -> dict:
+    """The renewal outcome value shared by the two Support use cases, with bootstrap resamples.
+
+    Change in renewal rate (AI-supported minus no-AI customers, among renewals decided in the AI
+    period) times the AI-supported customers who renewed or cancelled, times their mean annual
+    margin. Pending renewals have no outcome yet and are left out.
+    """
+    subscriptions = tables["customer_subscriptions"]
+    renewal_date = pd.to_datetime(subscriptions["renewal_date"])
+    in_ai_period = renewal_date >= AI_PERIOD_START
+    is_decided = subscriptions["renewal_outcome"].isin(["Renewed", "Cancelled"])
+    decided = subscriptions[in_ai_period & is_decided]
+    pending = int((in_ai_period & (subscriptions["renewal_outcome"] == "Pending")).sum())
+    with_ai = decided[decided["assignment_group"] == WITH_AI]
+    without_ai = decided[decided["assignment_group"] == WITHOUT_AI]
+    renewed_with = (with_ai["renewal_outcome"] == "Renewed").to_numpy(dtype=float)
+    renewed_without = (without_ai["renewal_outcome"] == "Renewed").to_numpy(dtype=float)
+    margins = with_ai["annual_margin_usd"].to_numpy(dtype=float)
+    customers = len(renewed_with)
+
+    rng = np.random.default_rng(BOOTSTRAP_SEED)
+    # Resample AI-supported customers as whole rows, so each one's outcome and margin stay together.
+    rows = rng.integers(0, customers, size=(BOOTSTRAP_RESAMPLES, customers))
+    rate_change = renewed_with[rows].mean(axis=1) - resampled_means(
+        rng, renewed_without, BOOTSTRAP_RESAMPLES
+    )
+    samples = rate_change * customers * margins[rows].mean(axis=1)
+    likely = (renewed_with.mean() - renewed_without.mean()) * customers * margins.mean()
+    logger.info(
+        "Renewal outcome: %d AI-supported and %d no-AI customers renewed or cancelled in the AI "
+        "period (%d still pending, left out); renewal rate %.3f with AI, %.3f without",
+        customers,
+        len(renewed_without),
+        pending,
+        renewed_with.mean(),
+        renewed_without.mean(),
+    )
+    return {"likely_usd": float(likely), "samples": samples, "units": customers}
+
+
+def deal_won_cells(tables: dict[str, pd.DataFrame]) -> dict[tuple[bool, ...], np.ndarray]:
+    """Won (1) or lost (0) for each closed AI-period opportunity, by its on/off combination.
+
+    Open deals have no outcome yet, and deals whose lead came before AI have no lead flag; both
+    are left out.
+    """
+    deals = tables["sales_deals"]
+    flags = list(DEAL_WON_FLAG_COLUMNS)
+    in_experiment = deals[flags].isin([WITH_AI, WITHOUT_AI]).all(axis=1)
+    is_closed = deals["deal_outcome"].isin(["Won", "Lost"])
+    left_open = int((in_experiment & ~is_closed).sum())
+    cells = {}
+    for combination, group in deals[in_experiment & is_closed].groupby(flags):
+        key = tuple(flag == WITH_AI for flag in combination)
+        cells[key] = (group["deal_outcome"] == "Won").to_numpy(dtype=float)
+    every_combination = {tuple(bit == "1" for bit in format(number, "03b")) for number in range(8)}
+    missing = sorted(every_combination - set(cells))
+    if missing:
+        raise ValueError(
+            f"No closed deals in on/off combination(s) {missing}: Shapley credits need all eight"
+        )
+    logger.info(
+        "Deal won: %d closed AI-period opportunities in 8 combinations (%s deals each); "
+        "%d still open, left out",
+        sum(len(values) for values in cells.values()),
+        ", ".join(str(len(values)) for values in cells.values()),
+        left_open,
+    )
+    return cells
+
+
+def deal_won_outcome(tables: dict[str, pd.DataFrame]) -> dict:
+    """The "deal won" outcome value, split between its three use cases by Shapley values and equally.
+
+    A use case's credit in money is its Shapley credit in win-rate points, times the closed
+    opportunities, times the mean margin of a won deal. The equal split divides the total by three.
+    Ranges come from resampling the opportunities within each of the eight combinations.
+    """
+    cells = deal_won_cells(tables)
+    deals = tables["sales_deals"]
+    in_experiment = deals[list(DEAL_WON_FLAG_COLUMNS)].isin([WITH_AI, WITHOUT_AI]).all(axis=1)
+    won = deals[in_experiment & (deals["deal_outcome"] == "Won")]
+    margin_per_won_deal = float(won["deal_margin_usd"].mean())
+    opportunities = sum(len(values) for values in cells.values())
+    to_money = opportunities * margin_per_won_deal
+
+    likely = shapley_credits(
+        {key: float(values.mean()) for key, values in cells.items()}, DEAL_WON_PLAYERS
+    )
+    rng = np.random.default_rng(BOOTSTRAP_SEED)
+    resampled = {
+        key: resampled_means(rng, values, BOOTSTRAP_RESAMPLES) for key, values in cells.items()
+    }
+    samples = shapley_credits(resampled, DEAL_WON_PLAYERS)
+    total_lift = sum(likely.values())
+    logger.info(
+        "Deal won: total win-rate lift %.3f (all three on versus all off), margin per won deal "
+        "$%.0f, Shapley credits %s",
+        total_lift,
+        margin_per_won_deal,
+        {player: round(float(credit), 3) for player, credit in likely.items()},
+    )
+    return {
+        "shapley_likely_usd": {player: credit * to_money for player, credit in likely.items()},
+        "shapley_samples": {player: credit * to_money for player, credit in samples.items()},
+        "equal_likely_usd": total_lift * to_money / len(DEAL_WON_PLAYERS),
+        "equal_samples": sum(samples.values()) * to_money / len(DEAL_WON_PLAYERS),
+        "units": opportunities,
+    }
+
+
+def outcome_values(
+    tables: dict[str, pd.DataFrame], evidence_level: float | None = None
+) -> pd.DataFrame:
+    """The outcome value of the five use cases that have one, its range, and the inclusion decision.
+
+    evidence_level overrides each use case's own level from use_cases.csv when given. Every
+    decision is logged with the use case, likely value, range, evidence level and reason.
+    """
+    use_cases = tables["use_cases"].set_index("use_case_id")
+    renewal = renewal_outcome(tables)
+    deal_won = deal_won_outcome(tables)
+    rows = []
+    for use_case_id, use_case in use_cases.iterrows():
+        level = float(evidence_level if evidence_level is not None else use_case["evidence_level"])
+        equal_likely = equal_low = equal_high = float("nan")
+        if use_case["outcome_credit_group"] == CUSTOMER_RENEWAL_GROUP:
+            credit_method = CREDIT_SHARED_EQUALLY
+            likely, samples = renewal["likely_usd"] / 2, renewal["samples"] / 2
+        elif use_case["outcome_credit_group"] == DEAL_WON_GROUP:
+            credit_method = CREDIT_SHAPLEY
+            likely = float(deal_won["shapley_likely_usd"][use_case_id])
+            samples = deal_won["shapley_samples"][use_case_id]
+            equal_likely = float(deal_won["equal_likely_usd"])
+            equal_low, equal_high = range_for_evidence_level(deal_won["equal_samples"], level)
+        else:
+            continue
+        low, high = range_for_evidence_level(samples, level)
+        decision = inclusion_decision(likely, low, high)
+        logger.info(
+            "Outcome value for %s (%s): likely $%.0f, %.0f%% range $%.0f to $%.0f; included: %s (%s)",
+            use_case_id,
+            credit_method,
+            likely,
+            level * 100,
+            low,
+            high,
+            decision.included,
+            decision.reason,
+        )
+        rows.append(
+            {
+                "use_case_id": use_case_id,
+                "outcome_metric": use_case["outcome_metric"],
+                "credit_method": credit_method,
+                "likely_value_usd": likely,
+                "range_low_usd": low,
+                "range_high_usd": high,
+                "evidence_level": level,
+                "included_in_headline": decision.included,
+                "headline_adjustment_usd": decision.headline_adjustment_usd,
+                "warning_flag": decision.warning_flag,
+                "decision_reason": decision.reason,
+                "equal_split_likely_usd": equal_likely,
+                "equal_split_range_low_usd": equal_low,
+                "equal_split_range_high_usd": equal_high,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def headline_with_outcomes(headline: pd.DataFrame, outcomes: pd.DataFrame) -> pd.DataFrame:
+    """The value-view headline plus any outcome value the inclusion rule admitted."""
+    adjustments = outcomes.set_index("use_case_id")["headline_adjustment_usd"]
+    result = headline.copy()
+    result["outcome_adjustment_usd"] = result["use_case_id"].map(adjustments).fillna(0.0)
+    result["headline_with_outcome_usd"] = (
+        result["value_view_usd"] + result["outcome_adjustment_usd"]
+    )
+    return result
