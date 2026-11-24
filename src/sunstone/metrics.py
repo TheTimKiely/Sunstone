@@ -16,11 +16,6 @@ def _d(value: Decimal | int | float | str) -> Decimal:
     return value if isinstance(value, Decimal) else Decimal(str(value))
 
 
-def total_cost(costs: Iterable[Decimal | int | float | str]) -> Decimal:
-    """Sum effective costs. Negative credits/refunds are intentionally preserved."""
-    return sum((_d(value) for value in costs), start=ZERO)
-
-
 def cost_per_successful_outcome(
     total_cost_amount: Decimal | int | float | str,
     successful_outcomes: int,

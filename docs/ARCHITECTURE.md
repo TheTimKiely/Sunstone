@@ -204,15 +204,15 @@ A production implementation should keep high-volume traces in an observability s
 
 The calculation library intentionally keeps formulas simple and inspectable.
 
-### Total cost
+### Effective cost total
 
-`total_cost = sum(effective_cost)`
+`effective_cost_total = sum(effective_cost)`
 
 Use billed/effective cost according to the reporting question; do not silently mix them.
 
 ### Cost per successful outcome
 
-`total_cost / successful_outcomes`
+`effective_cost_total / successful_outcomes`
 
 Failed attempts remain in the numerator because they consumed resources.
 
@@ -230,13 +230,13 @@ This is normally `CALCULATED` or `BENCHMARK` evidence until a finance mechanism 
 
 ### ROI
 
-`(realized_value - total_cost) / total_cost`
+`(realized_value - effective_cost_total) / effective_cost_total`
 
 Use realized value for actual ROI. Scenario ROI may use modeled value, but the evidence class must remain `MODELED`.
 
 ### Risk-adjusted net value
 
-`realized_value + expected_loss_avoided - total_cost - expected_incremental_loss`
+`realized_value + expected_loss_avoided - effective_cost_total - expected_incremental_loss`
 
 Some risks are constraints rather than monetizable expected-loss terms; risk-appetite gates remain separate from this arithmetic.
 

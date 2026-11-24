@@ -17,12 +17,7 @@ from sunstone.metrics import (
     list_cost_total,
     risk_adjusted_net_value,
     roi,
-    total_cost,
 )
-
-
-def test_total_cost_preserves_credits():
-    assert total_cost(["1.25", "2.75", "-0.50"]) == Decimal("3.50")
 
 
 def test_cost_per_successful_outcome():
@@ -77,6 +72,10 @@ def test_billing_totals_are_exact_and_keep_credits_negative():
     ]
 
     assert billed_cost_total(rows) == Decimal("0.103456789012345678901234567890")
+    # The test that once covered total_cost: credits reduce the effective cost total.
+    assert effective_cost_total(
+        [charge("AWS", "1.25", "1.25"), charge("AWS", "2.75", "2.75"), charge("AWS", "0", "-0.50")]
+    ) == Decimal("3.50")
     assert effective_cost_total(rows) == Decimal("0.08")
     assert list_cost_total(rows) == Decimal("0.103456789012345678901234567890")
 
