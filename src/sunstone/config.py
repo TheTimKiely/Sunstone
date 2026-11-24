@@ -190,11 +190,34 @@ def load_aws_workload_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> AwsW
         budget = Decimal(section["monthly_budget_usd"])
     except InvalidOperation as err:
         raise ValueError(
-            f"{config_path} [aws_workload] monthly_budget_usd must be an amount such as \"5.00\"."
+            f'{config_path} [aws_workload] monthly_budget_usd must be an amount such as "5.00".'
         ) from err
     if not budget.is_finite() or budget <= 0:
         raise ValueError(f"{config_path} [aws_workload] monthly_budget_usd must be above zero.")
     return AwsWorkloadSettings(api_url=section["api_url"], monthly_budget_usd=budget)
+
+
+@dataclass(frozen=True)
+class AwsUsageSettings:
+    """Where to read AWS usage metrics from, from the [aws_usage] section of config.toml.
+
+    Amazon Bedrock reports its usage (invocations and token counts) to Amazon CloudWatch
+    separately in each region, so every region with Bedrock usage is listed here. The AWS
+    profile comes from the [aws] section.
+    """
+
+    regions: tuple[str, ...]  # such as ("us-east-2",)
+
+
+def load_aws_usage_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> AwsUsageSettings:
+    """Read the [aws_usage] section of config.toml, failing fast on any invalid setting."""
+    section = _read_config_section(config_path, "aws_usage", expected_types={"regions": list})
+    regions = section["regions"]
+    if not regions or not all(isinstance(region, str) and region.strip() for region in regions):
+        raise ValueError(
+            f'{config_path} [aws_usage] regions must list one or more regions, such as ["us-east-2"].'
+        )
+    return AwsUsageSettings(regions=tuple(regions))
 
 
 def _read_config_section(

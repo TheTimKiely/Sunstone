@@ -156,10 +156,15 @@ class ProvenanceRun:
         return event
 
 
-# Which provider a loaded file belongs to, from the start of the source_system name that
-# `sunstone billing load` records (see ingest_source_system in billing/aws_focus.py and
-# billing/gcp_focus.py). Other source names are generic FOCUS loads with no Sunstone provider.
-PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {"aws-focus:": "aws", "gcp-focus:": "gcp"}
+# Which provider a loaded file belongs to, from the start of the source_system name that a
+# load records: `sunstone billing load` (see ingest_source_system in billing/aws_focus.py and
+# billing/gcp_focus.py) and `sunstone usage download aws --load` (usage/aws_bedrock_metrics.py).
+# Other source names are generic FOCUS loads with no Sunstone provider.
+PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {
+    "aws-focus:": "aws",
+    "gcp-focus:": "gcp",
+    "aws-cloudwatch:": "aws",
+}
 # The events that can have written a file the loader reads: a download, or a transformation.
 FILE_WRITING_EVENT_TYPES = ("file_download", "transformation")
 
@@ -172,7 +177,7 @@ def record_file_load(
     source_system: str,
     snapshot_key: str,
     dataset: str,
-    focus_version: str,
+    focus_version: str | None,  # None for data that is not FOCUS, such as usage metrics
     billing_period: str | None,
     row_count: int | None,
     duration_seconds: float,

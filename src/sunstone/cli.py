@@ -17,6 +17,7 @@ from sunstone.config import (
     REPO_ROOT,
     Settings,
     load_aws_data_export_settings,
+    load_aws_usage_settings,
     load_gcp_billing_export_settings,
 )
 from sunstone.db import connection, initialize_database
@@ -75,6 +76,10 @@ billing_sync_app = typer.Typer(
 usage_app = typer.Typer(
     no_args_is_help=True, help="Provider cost-and-usage, with optional operational telemetry."
 )
+usage_download_app = typer.Typer(
+    no_args_is_help=True,
+    help="Download one billing month of a provider's own usage metrics, such as AI tokens.",
+)
 usage_sync_app = typer.Typer(
     no_args_is_help=True, help="Get a provider's cost-and-usage for one month."
 )
@@ -94,6 +99,7 @@ app.add_typer(billing_app, name="billing")
 billing_app.add_typer(billing_download_app, name="download")
 billing_app.add_typer(billing_sync_app, name="sync")
 app.add_typer(usage_app, name="usage")
+usage_app.add_typer(usage_download_app, name="download")
 usage_app.add_typer(usage_sync_app, name="sync")
 app.add_typer(pricing_app, name="pricing")
 pricing_app.add_typer(pricing_sync_app, name="sync")
@@ -849,6 +855,127 @@ def download_gcp_command(
     _load_or_show_load_command(
         billing_period, csv_path, gcp_focus.GCP_FOCUS_VERSION, source_system, load=load
     )
+
+
+@usage_download_app.command("aws")
+def usage_download_aws_command(
+    billing_period: str | None = BILLING_PERIOD_OPTION,
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Only list the Bedrock models with metrics; read and save nothing.",
+    ),
+    load: bool = typer.Option(
+        False, "--load", help="Also load the month into sunstone.provider_usage_metric."
+    ),
+    # The backslashes stop the help formatter from reading [aws] as a style tag and hiding it.
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        dir_okay=False,
+        help="Settings file with the \\[aws] profile and the \\[aws_usage] regions.",
+    ),
+) -> None:
+    """Download one billing month of Amazon Bedrock usage metrics from CloudWatch.
+
+    Reads hourly invocations and input and output token counts for every
+    Bedrock model with metrics in the regions listed in the aws_usage section
+    of config.toml, and saves
+    CloudWatch's answers unchanged under data/raw/aws-cloudwatch/. With --load
+    it loads them into sunstone.provider_usage_metric, replacing the month's
+    earlier rows. This is AWS's measured usage, available within minutes; the
+    bill for the same usage arrives a day or two later.
+
+    Exit codes: 0 success, 1 error, 2 no Bedrock metrics found.
+    """
+    _refuse_dry_run_with_load(dry_run, load)
+    billing_period = billing_period or current_billing_period()
+    try:
+        from sunstone.usage import aws_bedrock_metrics  # needs the optional 'aws' extra
+
+        # DATA FLOW (usage, AWS): the AWS profile comes from [aws], the regions from
+        # [aws_usage]; download_bedrock_usage lists the models, reads their hourly metrics
+        # from CloudWatch and saves the answers under data/raw/aws-cloudwatch/.
+        profile = load_aws_data_export_settings(config).profile
+        regions = load_aws_usage_settings(config).regions
+        settings = Settings.from_env()
+        download = aws_bedrock_metrics.download_bedrock_usage(
+            aws_bedrock_metrics.cloudwatch_clients(profile, regions),
+            ProvenanceRun.start(settings.provenance_events_path),
+            settings.raw_data_dir,
+            billing_period,
+            datetime.now(UTC),
+            dry_run=dry_run,
+        )
+    except Exception as err:
+        logger.exception("Downloading Amazon Bedrock usage metrics failed.")
+        raise typer.Exit(code=1) from err
+
+    if not download.queries:
+        typer.echo(
+            f"No Amazon Bedrock usage metrics in {', '.join(regions)} for billing period "
+            f"{billing_period}."
+        )
+        raise typer.Exit(code=NOTHING_TO_DOWNLOAD_EXIT_CODE)
+    if dry_run:
+        typer.echo(
+            f"Dry run: would read {len(download.queries)} metric(s) for billing period "
+            f"{billing_period}, for these models:"
+        )
+        for region_id, model_id in sorted({(q.region_id, q.model_id) for q in download.queries}):
+            typer.echo(f"  {region_id}  {model_id}")
+        return
+    typer.echo(
+        f"Saved billing period {billing_period}: {download.json_path} "
+        f"({download.data_point_count:,} hourly data points)"
+    )
+    if load:
+        _load_usage_metrics_file(download.json_path, download.metadata_path, billing_period)
+    else:
+        typer.echo("Add --load to also load it into PostgreSQL.")
+
+
+def _load_usage_metrics_file(path: Path, metadata_path: Path, billing_period: str) -> None:
+    """Load one usage-metrics download into PostgreSQL and record its file_load event."""
+    from sunstone import provider_usage
+    from sunstone.usage.aws_bedrock_metrics import SOURCE_SYSTEM
+
+    try:
+        provenance_run = ProvenanceRun.start(Settings.from_env().provenance_events_path)
+        load_event = {
+            "source_path": path,
+            "destination_table": provider_usage.DESTINATION_TABLE,
+            "source_system": SOURCE_SYSTEM,
+            "snapshot_key": billing_month_snapshot_key(billing_period),
+            "dataset": provider_usage.DOMAIN,
+            "focus_version": None,
+            "billing_period": billing_period,
+        }
+        started = time.monotonic()
+        try:
+            with connection() as conn:
+                count = provider_usage.ingest_provider_usage_metrics(conn, path, metadata_path)
+        except Exception as err:
+            record_file_load(
+                provenance_run,
+                **load_event,
+                row_count=None,
+                duration_seconds=time.monotonic() - started,
+                error=err,
+            )
+            raise
+        record_file_load(
+            provenance_run,
+            **load_event,
+            row_count=count,
+            duration_seconds=time.monotonic() - started,
+        )
+        typer.echo(
+            f"Loaded {count:,} hourly usage rows into {provider_usage.DESTINATION_TABLE}, "
+            f"replacing billing period {billing_period}'s earlier rows."
+        )
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
 
 
 def _run_gcp_sync_command(domain: str, **kwargs) -> None:

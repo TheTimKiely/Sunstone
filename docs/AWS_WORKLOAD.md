@@ -60,6 +60,32 @@ Each run writes `data/local/aws-workloads/<run id>/requests.jsonl`, one line per
 it was sent, the template, the customer ID, the HTTP status, the latency, and the request type
 and urgency Claude returned. Progress and totals go to the console and `logs/sunstone.log`.
 
+## Check the usage before the bill arrives
+
+Amazon Bedrock reports every call to Amazon CloudWatch within minutes: calls
+(`Invocations`) and input and output tokens per model. That is AWS's measured
+usage, separate from its billing, so it is an independent check of the bill.
+
+```powershell
+sunstone usage download aws --dry-run   # list the Bedrock models with metrics
+sunstone usage download aws --load      # this month's hourly totals, into PostgreSQL
+```
+
+- The regions to read come from `[aws_usage]` in `config.toml`
+  (`regions = ["us-east-2"]`); the AWS profile comes from `[aws]`.
+- The profile needs `cloudwatch:ListMetrics` and `cloudwatch:GetMetricData`. Add
+  them in IAM; CloudWatch does not support narrowing them to resources, so the
+  policy statement uses `"Resource": "*"`.
+- Run `sunstone db init` once first: it adds the `sunstone.provider_usage_metric`
+  table.
+- Each run saves CloudWatch's answers unchanged under
+  `data/raw/aws-cloudwatch/<month>/`, with a metadata file, and records
+  `api_request`, `file_download` and (with `--load`) `file_load` provenance events.
+- A run costs well under a tenth of a cent: CloudWatch charges $0.01 per 1,000
+  metrics requested.
+- CloudWatch only lists metrics with data in the last two weeks, so for an older
+  month a model not used since may be missed; the command warns when that applies.
+
 ## See the usage in Sunstone
 
 New usage reaches the AWS FOCUS export 24 to 48 hours later. Then:

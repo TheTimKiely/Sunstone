@@ -48,3 +48,8 @@ api_url = "https://your-api-id.execute-api.us-east-2.amazonaws.com/emails"
 # The most the generated emails may cost in one calendar month, estimated
 # before credits, in USD. Written as text so it is read as an exact amount.
 monthly_budget_usd = "5.00"
+
+[aws_usage]
+# Amazon Bedrock reports usage to CloudWatch in each region separately. List every
+# region where you use Bedrock. The AWS profile comes from the [aws] section.
+regions = ["us-east-2"]

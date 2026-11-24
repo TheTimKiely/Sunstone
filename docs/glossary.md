@@ -56,6 +56,13 @@ before credits" shows only `Usage` rows.
 The time span a single charge applies to, such as one hour of usage. Start is
 included, end is not. FOCUS columns: `ChargePeriodStart`, `ChargePeriodEnd`.
 
+**CloudWatch metric**
+A number AWS's monitoring service, Amazon CloudWatch, records over time, such as
+Amazon Bedrock's `Invocations`, `InputTokenCount` and `OutputTokenCount` per model.
+It is measured usage, available within minutes and separate from the bill, which
+makes it an independent check of what AWS billed. `sunstone usage download aws`
+reads hourly totals into `sunstone.provider_usage_metric`.
+
 **Completeness**
 Whether everything that should be in the data is there. `sunstone billing check`
 tests it by comparing the rows and `BilledCost` in PostgreSQL with the file they
@@ -202,3 +209,9 @@ account, or a Google Cloud project.
 Key-value labels attached to cloud resources, such as `team: ai-platform`.
 FinOps uses them to attribute cost to teams and projects. In FOCUS, `Tags` holds
 them as a JSON object.
+
+**Token**
+The unit an AI language model reads and writes in: a word or part of a word.
+Bedrock bills input tokens (what is sent to the model) and output tokens (what it
+writes) at different prices. The AWS FOCUS export meters them in `ConsumedQuantity`
+with `ConsumedUnit` `1000 Tokens`; CloudWatch counts single tokens.
