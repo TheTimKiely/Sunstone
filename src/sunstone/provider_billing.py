@@ -35,6 +35,17 @@ def billing_month_snapshot_key(billing_period: str) -> str:
     return f"billing-month:{billing_period}"
 
 
+def billing_period_of_snapshot_key(snapshot_key: str) -> str | None:
+    """The billing month (YYYY-MM) of a key made by billing_month_snapshot_key, else None."""
+    prefix = billing_month_snapshot_key("")
+    return snapshot_key.removeprefix(prefix) if snapshot_key.startswith(prefix) else None
+
+
+def destination_table(dataset: str) -> str:
+    """The PostgreSQL table a FOCUS dataset is loaded into, such as sunstone.fact_cost."""
+    return f"sunstone.{DATASETS[dataset]}"
+
+
 def ingest_focus(
     conn: Any,
     path: Path,
@@ -67,7 +78,7 @@ def ingest_focus(
     # DATA FLOW step 8 (both): load. Read the CSV and its metadata file, validate them against
     # the FOCUS catalogue, then in one transaction: add a row to sunstone.ingestion_batch,
     # upsert every charge into sunstone.fact_cost, and delete this snapshot's older rows.
-    # Note: this step writes no provenance event, so lineage in events.jsonl stops at step 7.
+    # The callers (cli._ingest_focus, gcp_audit sync) record the file_load provenance event.
     data = path.read_bytes()
     metadata_bytes = metadata_path.read_bytes() if metadata_path else None
     metadata = (

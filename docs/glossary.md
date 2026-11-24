@@ -49,7 +49,8 @@ Answers "what does our contract say this costs?".
 **Data lineage**
 The chain of steps that produced a piece of data. In Sunstone, a provenance
 event's `inputs` lists the events it was produced from, so a prepared file can
-be traced back to the exact files downloaded.
+be traced back to the exact files downloaded, and loaded rows back to the file
+they came from.
 
 **Download record**
 The JSON file written last into each AWS download folder
@@ -69,6 +70,13 @@ record to tell whether a billing period has changed.
 **Extension column (`x_`)**
 A column a provider adds to its FOCUS export beyond the specification, named
 with the prefix `x_` (for example AWS's `x_ServiceCode`). Sunstone keeps them.
+
+**File load (`file_load` event)**
+The step that copies a downloaded or prepared FOCUS file into PostgreSQL
+(`sunstone ingest cost`, or `sunstone billing sync-gcp --ingest`). Its
+provenance event names the file and the table, and its `inputs` are the
+earlier events that wrote that exact file. Its `sha256` equals the loaded
+batch's `ingestion_batch.source_sha256`. Code: `provenance.record_file_load`.
 
 **FOCUS (FinOps Open Cost and Usage Specification)**
 The open standard for cloud billing data: common column names and meanings, so

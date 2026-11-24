@@ -8,7 +8,8 @@ this data come from, when was it retrieved, and what was done to it?
 Events are appended to a JSON Lines file (one JSON object per line), by
 default data/provenance/events.jsonl. The file is append-only: events are
 never edited or removed, so it is a complete history. Loading the events into
-PostgreSQL comes later.
+PostgreSQL comes later. A file_load event's sha256 equals the loaded batch's
+sunstone.ingestion_batch.source_sha256, which links the two.
 
 All events from one program run share a run ID, so a run can be traced end
 to end. An event's ``inputs`` lists the events or tables it was produced
@@ -20,6 +21,7 @@ writing provenance records itself.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -152,6 +154,109 @@ class ProvenanceRun:
             status,
         )
         return event
+
+
+# Which provider a loaded file belongs to, from the start of the source_system name that
+# `sunstone ingest cost` records (see ingest_source_system in billing/aws_focus.py and
+# billing/gcp_focus.py). Other source names are generic FOCUS loads with no Sunstone provider.
+PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {"aws-focus:": "aws", "gcp-focus:": "gcp"}
+# The events that can have written a file the loader reads: a download, or a transformation.
+FILE_WRITING_EVENT_TYPES = ("file_download", "transformation")
+
+
+def record_file_load(
+    provenance_run: ProvenanceRun,
+    *,
+    source_path: Path,
+    destination_table: str,
+    source_system: str,
+    snapshot_key: str,
+    dataset: str,
+    focus_version: str,
+    billing_period: str | None,
+    row_count: int | None,
+    duration_seconds: float,
+    error: BaseException | None = None,
+) -> ProvenanceEvent | None:
+    """Record one file_load event: a FOCUS file loaded into a PostgreSQL table.
+
+    A file load is the step that copies a downloaded or prepared file into the database. The
+    event's inputs are the earlier events that wrote this exact file (same path and SHA-256),
+    which links the database rows back to the provider request. Pass error when the load
+    failed; the event is then a failure with that error's message.
+
+    Returns None, and logs a warning, when source_system belongs to no known provider, because
+    an event's provider must be aws or gcp.
+    """
+    provider = next(
+        (
+            provider
+            for prefix, provider in PROVIDER_BY_SOURCE_SYSTEM_PREFIX.items()
+            if source_system.startswith(prefix)
+        ),
+        None,
+    )
+    if provider is None:
+        logger.warning(
+            "No provenance event recorded for loading %s into %s: source system %r is not an "
+            "AWS or Google Cloud FOCUS export, so it has no provider.",
+            source_path,
+            destination_table,
+            source_system,
+        )
+        return None
+
+    file_bytes = source_path.read_bytes() if source_path.is_file() else None
+    sha256 = hashlib.sha256(file_bytes).hexdigest() if file_bytes is not None else None
+    inputs = (
+        find_events_that_wrote(provenance_run.events_path, source_path, sha256) if sha256 else ()
+    )
+    if not inputs:
+        logger.warning(
+            "No earlier provenance event wrote %s with this SHA-256, so its lineage starts at "
+            "this load.",
+            source_path,
+        )
+    return provenance_run.record_event(
+        event_type="file_load",
+        provider=provider,
+        source=str(source_path),
+        destination=destination_table,
+        status="failure" if error else "success",
+        request_parameters={
+            "SourceSystem": source_system,
+            "SnapshotKey": snapshot_key,
+            "Dataset": dataset,
+        },
+        row_count=row_count,
+        size_bytes=len(file_bytes) if file_bytes is not None else None,
+        sha256=sha256,
+        focus_version=focus_version,
+        billing_period=billing_period,
+        duration_seconds=duration_seconds,
+        error_message=f"{type(error).__name__}: {error}" if error else None,
+        inputs=inputs,
+    )
+
+
+def find_events_that_wrote(events_path: Path, file_path: Path, sha256: str) -> tuple[str, ...]:
+    """The IDs of successful download or transformation events that wrote this exact file.
+
+    A match needs the same file path and the same SHA-256, so a file changed after it was
+    written is not linked to the event that wrote the earlier version.
+    """
+    if not events_path.is_file():
+        return ()
+    resolved_file_path = file_path.resolve()
+    return tuple(
+        event.event_id
+        for event in read_provenance_events(events_path)
+        if event.event_type in FILE_WRITING_EVENT_TYPES
+        and event.status == "success"
+        and event.sha256 == sha256
+        and event.destination is not None
+        and Path(event.destination).resolve() == resolved_file_path
+    )
 
 
 def read_provenance_events(events_path: Path) -> list[ProvenanceEvent]:

@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import re
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
@@ -24,7 +25,7 @@ from sunstone.focus_dataset import (
     focus_json_value,
     validate_focus_data,
 )
-from sunstone.provenance import ProvenanceRun
+from sunstone.provenance import ProvenanceRun, record_file_load
 from sunstone.validation import validate_csv_data
 
 from .gcp_focus import download_gcp_focus_export
@@ -677,7 +678,7 @@ def sync_gcp(
         if ingest:
             from sunstone.db import connection, initialize_database
             from sunstone.ingestion import ingest_usage
-            from sunstone.provider_billing import ingest_focus
+            from sunstone.provider_billing import destination_table, ingest_focus
 
             database: dict[str, Any] = report["database"]
             database["migrations"] = (initialize or initialize_database)()
@@ -702,15 +703,46 @@ def sync_gcp(
                 if focus_paths:
                     source = f"gcp-focus:{report['focus']['table']}:project={project}"
                     snapshot = f"billing-month:{period}"
-                    report["database"].update(
-                        cost_ingested=ingest_focus(
+                    # What the file_load provenance event records, whether the load succeeds
+                    # or fails.
+                    load_event = {
+                        "source_path": Path(focus_paths[0]),
+                        "destination_table": destination_table("cost_and_usage"),
+                        "source_system": source,
+                        "snapshot_key": snapshot,
+                        "dataset": "cost_and_usage",
+                        "focus_version": "1.2",
+                        "billing_period": period,
+                    }
+                    load_started = time.monotonic()
+                    try:
+                        cost_ingested = ingest_focus(
                             conn,
                             focus_paths[0],
                             version="1.2",
                             source_system=source,
                             snapshot_key=snapshot,
                             metadata_path=focus_paths[1],
-                        ),
+                        )
+                    except Exception as err:
+                        record_file_load(
+                            provenance_run,
+                            **load_event,
+                            row_count=None,
+                            duration_seconds=time.monotonic() - load_started,
+                            error=err,
+                        )
+                        raise
+                    # DATA FLOW step 8 (GCP): sync-gcp --ingest loads here and records the
+                    # file_load event, linked to this run's file_download event.
+                    record_file_load(
+                        provenance_run,
+                        **load_event,
+                        row_count=cost_ingested,
+                        duration_seconds=time.monotonic() - load_started,
+                    )
+                    report["database"].update(
+                        cost_ingested=cost_ingested,
                         source_system=source,
                         snapshot_key=snapshot,
                     )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 import traceback
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,8 +22,13 @@ from sunstone.focus import convert_to_focus, focus_converter_path
 from sunstone.focus_dataset import validate_focus_data
 from sunstone.ingestion import ingest_cost, ingest_labor, ingest_usage
 from sunstone.logging_setup import configure_logging
-from sunstone.provenance import BILLING_PERIOD_PATTERN, ProvenanceRun
-from sunstone.provider_billing import billing_month_snapshot_key, ingest_focus
+from sunstone.provenance import BILLING_PERIOD_PATTERN, ProvenanceRun, record_file_load
+from sunstone.provider_billing import (
+    billing_month_snapshot_key,
+    billing_period_of_snapshot_key,
+    destination_table,
+    ingest_focus,
+)
 from sunstone.validation import infer_domain, validate_csv, validate_database
 
 logger = logging.getLogger(__name__)
@@ -204,20 +210,51 @@ def _ingest_focus(
     try:
         if not source_system or not snapshot_key:
             raise ValueError("Provider snapshots require --source-system and --snapshot-key")
-        # DATA FLOW step 8 (both): open PostgreSQL with DATABASE_URL from .env (db.connection).
-        with connection() as conn:
-            count = ingest_focus(
-                conn,
-                path,
-                version=version,
-                source_system=source_system,
-                snapshot_key=snapshot_key,
-                dataset=dataset.replace("-", "_"),
-                use_case_id=use_case,
-                workload_id=workload,
-                metadata_path=metadata,
-                allow_empty=allow_empty,
+        dataset_name = dataset.replace("-", "_")
+        provenance_run = ProvenanceRun.start(Settings.from_env().provenance_events_path)
+        # What the file_load provenance event records, whether the load succeeds or fails.
+        load_event = {
+            "source_path": path,
+            "destination_table": destination_table(dataset_name),
+            "source_system": source_system,
+            "snapshot_key": snapshot_key,
+            "dataset": dataset_name,
+            "focus_version": version,
+            "billing_period": billing_period_of_snapshot_key(snapshot_key),
+        }
+        started = time.monotonic()
+        try:
+            # DATA FLOW step 8 (both): open PostgreSQL with DATABASE_URL from .env (db.connection).
+            with connection() as conn:
+                count = ingest_focus(
+                    conn,
+                    path,
+                    version=version,
+                    source_system=source_system,
+                    snapshot_key=snapshot_key,
+                    dataset=dataset_name,
+                    use_case_id=use_case,
+                    workload_id=workload,
+                    metadata_path=metadata,
+                    allow_empty=allow_empty,
+                )
+        except Exception as err:
+            record_file_load(
+                provenance_run,
+                **load_event,
+                row_count=None,
+                duration_seconds=time.monotonic() - started,
+                error=err,
             )
+            raise
+        # DATA FLOW step 8 (both): the file_load event links these rows to the file's earlier
+        # download or transformation event in data/provenance/events.jsonl.
+        record_file_load(
+            provenance_run,
+            **load_event,
+            row_count=count,
+            duration_seconds=time.monotonic() - started,
+        )
         typer.echo(
             f"Ingested {count} FOCUS {version} {dataset} row(s); replaced snapshot {snapshot_key!r}"
         )

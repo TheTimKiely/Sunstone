@@ -159,9 +159,18 @@ GROUP BY 1, 2, 3
 ORDER BY 2, 1;
 ```
 
-**Gap:** this step writes no provenance event, so `events.jsonl` stops at step 7. Use
-`ingestion_batch.source_sha256` to link a loaded batch back to the file's `sha256` in
-`events.jsonl`.
+6. **Provenance:** after the load, `provenance.record_file_load` writes one `file_load` event:
+   - `source`: the CSV
+   - `destination`: `sunstone.fact_cost`
+   - `row_count`, `size_bytes`, `sha256`, `billing_period`, `status`, and `error_message` if it failed
+   - `inputs`: the earlier event that wrote this exact file (same path and SHA-256), so the
+     lineage runs `api_request` → `file_download` → `transformation` (AWS) → `file_load`
+
+   `sunstone billing sync-gcp --ingest` records the same event. A source system that is not
+   `aws-focus:` or `gcp-focus:` gets no event, and a WARNING in the log says so.
+
+Inspect: the `file_load` event's `sha256` equals `ingestion_batch.source_sha256` for the batch
+it loaded. Follow its `inputs` back through `events.jsonl` to the provider request.
 
 ## Step 9: the dashboard reads the data
 
@@ -203,5 +212,6 @@ to the rule that every metric is defined once in `metrics.py`.
 1. Fixed: the Billing page now shows AWS and Google Cloud from PostgreSQL, one provider or both.
 2. Partly fixed: the Billing page now defaults to PostgreSQL. The other pages still default to
    files on disk.
-3. Not fixed: loading (step 8) writes no provenance event.
+3. Fixed: loading (step 8) records a `file_load` provenance event linked to the file's earlier
+   events.
 4. Not fixed: billing totals are calculated in the dashboard, not in `metrics.py`.
