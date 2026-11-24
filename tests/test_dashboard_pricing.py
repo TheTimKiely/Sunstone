@@ -105,6 +105,8 @@ def test_estimate_charts_calculate_on_demand_and_do_not_change_reported_costs(
         app.switch_page("app_pages/billing.py").run()
         app.text_input(key="billing:project").set_value("project-test").run()
         app.text_input(key="billing:period").set_value("2026-11").run()
+        # The Billing page starts on PostgreSQL; this test reads the downloaded audit.
+        app.sidebar.segmented_control(key="billing:source").set_value("Downloaded audit").run()
         assert any(
             "USD 0.01234567890123456789" in table.value.get("Billed cost", []).tolist()
             for table in app.dataframe

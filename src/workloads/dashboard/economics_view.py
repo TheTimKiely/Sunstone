@@ -32,10 +32,62 @@ from workloads.dashboard.presentation import (
     when,
 )
 
+POSTGRESQL_SOURCE = "PostgreSQL imports"
+DOWNLOADED_AUDIT_SOURCE = "Downloaded audit"
+
 
 @st.cache_data(ttl=60, max_entries=8)
-def imported_data(project: str, period: str) -> dict:
-    return data.read_postgres(project, period)
+def imported_data(
+    project: str, period: str, providers: tuple[str, ...], aws_account_id: str | None
+) -> dict:
+    return data.read_postgres(project, period, providers, aws_account_id)
+
+
+def default_source(page: str) -> str:
+    """The Billing page starts on PostgreSQL, the only source that holds AWS charges."""
+    return POSTGRESQL_SOURCE if page == "billing" else DOWNLOADED_AUDIT_SOURCE
+
+
+def billing_scope(page: str) -> tuple[tuple[str, ...], str | None]:
+    """Sidebar choices for the Billing page: which providers to show, and an optional AWS account.
+
+    AWS charges exist only in PostgreSQL (there are no downloaded AWS audits), so the AWS
+    checkbox is disabled while the data source is "Downloaded audit".
+    """
+    source = st.session_state.get(page + ":source", default_source(page))
+    is_aws_available = source == POSTGRESQL_SOURCE
+    with st.sidebar:
+        st.markdown("**Providers**")
+        chosen: list[str] = []
+        for provider in data.BILLING_PROVIDERS:
+            is_unavailable = provider == data.AWS and not is_aws_available
+            is_ticked = st.checkbox(
+                provider,
+                value=True,
+                key=f"{page}:provider:{provider}",
+                disabled=is_unavailable,
+                help="AWS charges are only in PostgreSQL. Choose PostgreSQL imports to show them."
+                if is_unavailable
+                else None,
+            )
+            if is_ticked and not is_unavailable:
+                chosen.append(provider)
+        providers = tuple(chosen)
+        aws_account_id = st.text_input(
+            "AWS account ID",
+            "",
+            key=page + ":aws-account",
+            placeholder="All loaded AWS accounts",
+            disabled=data.AWS not in providers,
+            help="FOCUS SubAccountId of one AWS account. Leave blank for every loaded account.",
+        ).strip()
+    if not providers:
+        st.info("Tick at least one provider in the sidebar.")
+        st.stop()
+    if aws_account_id and not re.fullmatch(r"\d{12}", aws_account_id):
+        st.info("An AWS account ID is 12 digits. Leave it blank to show every loaded account.")
+        st.stop()
+    return providers, aws_account_id or None
 
 
 @st.cache_data(ttl=30, max_entries=8)
@@ -61,7 +113,7 @@ def settings(page: str) -> tuple[str, str, list[data.Audit]]:
             "Refresh data", icon=":material/refresh:", key=page + ":refresh", width="stretch"
         ):
             audit_index.clear()
-            imported_data.clear()
+            imported_data.clear()  # every page's cached PostgreSQL read
             from workloads.dashboard.pricing_view import refresh_prices
 
             refresh_prices()
@@ -92,24 +144,35 @@ def settings(page: str) -> tuple[str, str, list[data.Audit]]:
     return project, period, data.select_audits(index, project, period)
 
 
-def load_data(page: str, project: str, period: str, audits: list[data.Audit]) -> dict:
+def load_data(
+    page: str,
+    project: str,
+    period: str,
+    audits: list[data.Audit],
+    providers: tuple[str, ...] = (data.GOOGLE_CLOUD,),
+    aws_account_id: str | None = None,
+) -> dict:
+    """Read the page's data from the chosen source, limited to the chosen providers."""
     with st.sidebar:
         source = st.segmented_control(
             "Data source",
-            ["Downloaded audit", "PostgreSQL imports"],
-            default="Downloaded audit",
+            [DOWNLOADED_AUDIT_SOURCE, POSTGRESQL_SOURCE],
+            default=default_source(page),
             key=page + ":source",
         )
-    # DATA FLOW step 9 (both): choose where the page's data comes from. The default,
-    # "Downloaded audit", reads files on disk; "PostgreSQL imports" reads what step 8 loaded,
-    # through economics_data.read_postgres.
+    # DATA FLOW step 9 (both): choose where the page's data comes from. "PostgreSQL imports"
+    # (the Billing page's default) reads what step 8 loaded, for the ticked providers, through
+    # economics_data.read_postgres. "Downloaded audit" (other pages' default) reads Google Cloud
+    # audit files on disk.
     try:
         with st.spinner("Reading evidence…"):
-            result = (
-                imported_data(project, period)
-                if source == "PostgreSQL imports"
-                else data.downloaded_data(audits)
-            )
+            if source == POSTGRESQL_SOURCE:
+                result = imported_data(project, period, providers, aws_account_id)
+            else:
+                result = data.downloaded_data(audits)
+                if data.GOOGLE_CLOUD not in providers:
+                    # Downloaded audits hold only Google Cloud charges.
+                    result["costs"] = []
     except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
         st.error(str(exc), title="Could not read this data source")
         st.caption(
@@ -120,8 +183,16 @@ def load_data(page: str, project: str, period: str, audits: list[data.Audit]) ->
     freshness = result.get("loaded_at")
     if not freshness and result.get("cost_audit"):
         freshness = result["cost_audit"].report.get("finished_at")
+    scope = (
+        " · ".join(
+            f"{provider} {project if provider == data.GOOGLE_CLOUD else aws_account_id or 'all accounts'}"
+            for provider in providers
+        )
+        if page == "billing"
+        else project
+    )
     st.caption(
-        f"{period} · {project} · {result['source']}"
+        f"{period} · {scope} · {result['source']}"
         + (f" · Read {when(freshness)}" if freshness and page != "allocation" else "")
     )
     if result.get("unattributed_usage"):
@@ -149,6 +220,15 @@ def add_data(page: str, period: str) -> None:
             else f"sunstone usage sync-gcp --period {period} --telemetry --ingest"
         )
         st.code(command, language="powershell")
+        if page == "billing":
+            st.write(
+                "For AWS, download the FOCUS export, then run the `sunstone ingest cost` "
+                "command it prints."
+            )
+            st.code(
+                f"sunstone billing download-aws-focus --billing-period {period}",
+                language="powershell",
+            )
         st.caption(
             "The CLI uses the project in gcp_config.json. Downloads are saved locally; --ingest "
             "also writes PostgreSQL. Viewing this dashboard does not collect new cloud data or "
@@ -246,6 +326,19 @@ def provider_panel(snapshot: dict, page: str) -> None:
         + (f" · 1 micro-{currency} = {currency} 0.000001" if micro else "")
         + " · Exact amounts in Service totals and metric help."
     )
+    st.subheader(f"Cost by provider · {currency}", anchor=False)
+    st.dataframe(
+        [
+            {
+                **row,
+                "Billed cost": amount(row["Billed cost"], currency),
+                "Effective cost": amount(row["Effective cost"], currency),
+            }
+            for row in data.cost_by_provider(selected)
+        ],
+        hide_index=True,
+        alt="Exact billed and effective cost for each provider",
+    )
     daily, services = data.cost_series(selected, currency)
     unit = currency
     maximum = max(abs(row["Billed cost"] or 0) for row in daily)
@@ -297,10 +390,18 @@ def provider_panel(snapshot: dict, page: str) -> None:
         )
     st.subheader("Service totals", anchor=False)
     totals = []
-    for service in sorted({row.get("service_name") or "Not reported" for row in selected}):
-        group = [row for row in selected if (row.get("service_name") or "Not reported") == service]
+    for provider, service in sorted(
+        {(row["provider"], row.get("service_name") or "Not reported") for row in selected}
+    ):
+        group = [
+            row
+            for row in selected
+            if row["provider"] == provider
+            and (row.get("service_name") or "Not reported") == service
+        ]
         totals.append(
             {
+                "Provider": provider,
                 "Service": service,
                 "Billed cost": amount(data.total(r.get("billed_cost") for r in group), currency),
                 "Effective cost": amount(
@@ -315,11 +416,12 @@ def provider_panel(snapshot: dict, page: str) -> None:
             "Billed cost follows invoicing; effective cost attributes the expense to the usage it "
             "covers. Prepaid commitments can make them differ. Neither is a payment receipt."
         )
-        st.write(
-            "Google's native export currently maps both to cost plus credits. Sunstone displays "
-            "those supplied values without inventing amortization or allocating them to "
-            "individual runs."
-        )
+        if any(row["provider"] == data.GOOGLE_CLOUD for row in selected):
+            st.write(
+                "Google's native export currently maps both to cost plus credits. Sunstone displays "
+                "those supplied values without inventing amortization or allocating them to "
+                "individual runs."
+            )
     source_records(selected, "Provider records and ingestion provenance", page + ":records")
     st.caption(f"{len(selected):,} provider records · Invoice month · No per-run allocation")
     st.page_link(

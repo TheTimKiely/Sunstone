@@ -29,7 +29,7 @@ COLORS: dict[str, Literal["blue", "green", "violet", "orange", "gray"]] = {
 DESCRIPTIONS = {
     APPLICATION_USAGE: "Recorded by our workload; requests, tokens and latency.",
     PROVIDER_USAGE: "GCP-metered consumption from the cost-and-usage export.",
-    PROVIDER_COST: "Charges received from GCP's billing export.",
+    PROVIDER_COST: "Charges received from the providers' FOCUS billing exports.",
     RECONCILIATION: "Matches application usage to provider-reported charges.",
     ESTIMATED_COST: "Calculated from usage and dated unit prices; excluded from reported cost totals.",
     PROVIDER_TELEMETRY: "Measurements from GCP Cloud Monitoring; not billing charges.",

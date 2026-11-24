@@ -36,6 +36,9 @@ def open_page(monkeypatch, root, page):
     app.switch_page(f"app_pages/{page}.py").run()
     app.text_input(key=page + ":project").set_value("project-test").run()
     app.text_input(key=page + ":period").set_value("2026-11").run()
+    if page == "billing":
+        # The Billing page starts on PostgreSQL; these tests read the downloaded audit.
+        app.sidebar.segmented_control(key="billing:source").set_value("Downloaded audit").run()
     return app
 
 
@@ -88,8 +91,10 @@ def test_overview_precedes_charts_and_instructions_stay_collapsed(
 def test_exact_source_records_are_loaded_when_details_open(monkeypatch, economics_audit):
     root, _, _ = economics_audit
     app = open_page(monkeypatch, root, "billing")
-    assert len(app.dataframe) == 1  # Service totals, not the full raw fact table.
-    assert "USD 0.01234567890123456789" in app.dataframe[0].value["Billed cost"].tolist()
+    # Cost by provider and Service totals, not the full raw fact table.
+    assert len(app.dataframe) == 2
+    service_totals = next(item.value for item in app.dataframe if "Service" in item.value)
+    assert "USD 0.01234567890123456789" in service_totals["Billed cost"].tolist()
     app.session_state["billing:records"] = True
     app.run()
     assert not app.exception
@@ -225,12 +230,60 @@ def test_postgres_source_loads_only_on_selection_and_refreshes(
     isolated_reads.assert_not_called()
     app.get("button_group")[0].set_value("PostgreSQL imports").run()
     assert not app.exception
-    isolated_reads.assert_called_once_with("project-test", "2026-11")
+    isolated_reads.assert_called_once_with("project-test", "2026-11", ("Google Cloud",), None)
     assert "older GCP application record" in text(app)
     app.run()
     isolated_reads.assert_called_once()
     app.button(key="usage:refresh").click().run()
     assert isolated_reads.call_count == 2
+
+
+def test_billing_starts_on_postgresql_and_combines_the_ticked_providers(
+    monkeypatch, economics_audit, isolated_reads
+):
+    root, _, _ = economics_audit
+    isolated_reads.side_effect = None
+    isolated_reads.return_value = {
+        "source": "PostgreSQL imports",
+        "costs": [
+            {
+                "provider": provider,
+                "billing_currency": "USD",
+                "billed_cost": billed,
+                "effective_cost": billed,
+                "list_cost": billed,
+                "service_name": service,
+                "charge_period_start": "2026-11-02T00:00:00Z",
+            }
+            for provider, billed, service in [
+                ("AWS", "10.00", "Amazon Bedrock"),
+                ("Google Cloud", "2.50", "Vertex AI"),
+            ]
+        ],
+        "usage": [],
+        "unattributed_usage": 0,
+    }
+    monkeypatch.setenv("SUNSTONE_AUDIT_DIRS", str(root))
+    monkeypatch.setenv("SUNSTONE_RUNS_DIR", str(root / "no-runs"))
+    app = AppTest.from_file(str(APP), default_timeout=20).run()
+    app.switch_page("app_pages/billing.py").run()
+    app.text_input(key="billing:project").set_value("project-test").run()
+    app.text_input(key="billing:period").set_value("2026-11").run()
+
+    assert not app.exception
+    assert app.sidebar.segmented_control(key="billing:source").value == "PostgreSQL imports"
+    isolated_reads.assert_called_with("project-test", "2026-11", ("Google Cloud", "AWS"), None)
+    by_provider = next(item.value for item in app.dataframe if "Provider" in item.value)
+    assert by_provider["Provider"].tolist() == ["AWS", "Google Cloud"]
+    assert by_provider["Billed cost"].tolist() == ["USD 10", "USD 2.5"]
+
+    app.checkbox(key="billing:provider:Google Cloud").uncheck().run()
+    isolated_reads.assert_called_with("project-test", "2026-11", ("AWS",), None)
+    app.text_input(key="billing:aws-account").set_value("123456789012").run()
+    isolated_reads.assert_called_with("project-test", "2026-11", ("AWS",), "123456789012")
+
+    app.sidebar.segmented_control(key="billing:source").set_value("Downloaded audit").run()
+    assert app.checkbox(key="billing:provider:AWS").disabled
 
 
 def test_telemetry_service_filters_coverage_and_audit_details(

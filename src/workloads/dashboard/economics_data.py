@@ -26,6 +26,15 @@ DEFAULT_AUDIT_ROOTS = (
 PREVIEW_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 10000
 
+# The billing providers the Billing page can show, named as FOCUS ProviderName names them.
+GOOGLE_CLOUD = "Google Cloud"
+AWS = "AWS"
+BILLING_PROVIDERS = (GOOGLE_CLOUD, AWS)
+# How a loaded charge's provider is recognised: `sunstone ingest cost` records a source_system
+# that starts with this prefix (see ingest_source_system in sunstone/billing/aws_focus.py and
+# sunstone/billing/gcp_focus.py).
+SOURCE_SYSTEM_PREFIX_BY_PROVIDER = {GOOGLE_CLOUD: "gcp-focus:", AWS: "aws-focus:"}
+
 
 @dataclass(frozen=True)
 class Audit:
@@ -127,6 +136,8 @@ def downloaded_data(audits: list[Audit]) -> dict:
                 "consumed_quantity": row.get("ConsumedQuantity"),
                 "consumed_unit": row.get("ConsumedUnit"),
                 "charge_category": row.get("ChargeCategory"),
+                # Downloaded audits exist only for Google Cloud.
+                "provider": GOOGLE_CLOUD,
                 "source_filename": "provider-focus.csv",
                 "source_sha256": cost_audit.report.get("focus", {}).get("sha256"),
             }
@@ -146,15 +157,85 @@ def downloaded_data(audits: list[Audit]) -> dict:
     }
 
 
-def read_postgres(project: str, period: str) -> dict:
+def provider_cost_filter(
+    providers: tuple[str, ...], gcp_project: str, aws_account_id: str | None
+) -> tuple[str, list[str]]:
+    """The SQL condition, and its parameters, that selects fact_cost rows for the chosen providers.
+
+    Google Cloud rows are limited to one project (FOCUS SubAccountId). AWS rows are limited to
+    one account when aws_account_id is given, and include every loaded account when it is not.
+    The values are returned as parameters, never pasted into the SQL text.
+    """
+    if not providers:
+        raise ValueError("Choose at least one billing provider.")
+    conditions: list[str] = []
+    parameters: list[str] = []
+    for provider in providers:
+        if provider not in SOURCE_SYSTEM_PREFIX_BY_PROVIDER:
+            raise ValueError(
+                f"Unknown billing provider {provider!r}; expected one of {BILLING_PROVIDERS}."
+            )
+        prefix = SOURCE_SYSTEM_PREFIX_BY_PROVIDER[provider] + "%"
+        sub_account_id = gcp_project if provider == GOOGLE_CLOUD else aws_account_id
+        if sub_account_id:
+            conditions.append("(c.source_system LIKE %s AND c.sub_account_id = %s)")
+            parameters += [prefix, sub_account_id]
+        else:
+            conditions.append("(c.source_system LIKE %s)")
+            parameters.append(prefix)
+    return "(" + " OR ".join(conditions) + ")", parameters
+
+
+def provider_of(source_system: str) -> str:
+    """The provider name for a loaded charge, from its source_system prefix."""
+    for provider, prefix in SOURCE_SYSTEM_PREFIX_BY_PROVIDER.items():
+        if source_system.startswith(prefix):
+            return provider
+    raise ValueError(f"source_system {source_system!r} does not belong to a known provider.")
+
+
+def cost_by_provider(rows: list[dict]) -> list[dict]:
+    """Billed cost, effective cost and record count per provider, for rows in one currency.
+
+    The caller passes rows of a single BillingCurrency (see economics_view.currency_rows), so
+    amounts in different currencies are never added together.
+    """
+    currencies = {row["billing_currency"] for row in rows}
+    if len(currencies) > 1:
+        raise ValueError(f"Rows mix billing currencies {sorted(currencies)}; total one at a time.")
+    totals = []
+    for provider in sorted({row["provider"] for row in rows}):
+        group = [row for row in rows if row["provider"] == provider]
+        totals.append(
+            {
+                "Provider": provider,
+                "Billed cost": total(row.get("billed_cost") for row in group),
+                "Effective cost": total(row.get("effective_cost") for row in group),
+                "Records": len(group),
+            }
+        )
+    return totals
+
+
+def read_postgres(
+    project: str,
+    period: str,
+    providers: tuple[str, ...] = (GOOGLE_CLOUD,),
+    aws_account_id: str | None = None,
+) -> dict:
     """A bounded, read-only snapshot of actual imports; exclude demo charges.
 
+    providers chooses whose charges are read; the Billing page passes the ticked providers.
+    Application usage is read only when Google Cloud is chosen, because it is Vertex AI data.
     Older application records without a project attribute are reported
     separately instead of silently attributing them to the selected project.
     """
     from sunstone.db import connection
 
     start, end = period_bounds(period)
+    provider_condition, provider_parameters = provider_cost_filter(
+        providers, project, aws_account_id
+    )
 
     def rows(conn, sql, params):
         cursor = conn.execute(sql, params)
@@ -169,8 +250,8 @@ def read_postgres(project: str, period: str) -> dict:
         return records
 
     # DATA FLOW step 9 (both): the dashboard's read from PostgreSQL. A read-only SELECT of
-    # sunstone.fact_cost joined to sunstone.ingestion_batch for one project and billing month.
-    # Note: the filter source_system LIKE 'gcp-focus:%' means AWS rows never reach this page.
+    # sunstone.fact_cost joined to sunstone.ingestion_batch for one billing month, limited to
+    # the chosen providers by provider_cost_filter (Google Cloud project, AWS account).
     connect: Any = connection
     with connect() as conn:
         conn.execute("SET TRANSACTION READ ONLY")
@@ -178,15 +259,26 @@ def read_postgres(project: str, period: str) -> dict:
         conn.execute("SET LOCAL lock_timeout = '3s'")
         costs = rows(
             conn,
-            """SELECT c.*, b.source_filename, b.source_sha256,
+            f"""SELECT c.*, b.source_filename, b.source_sha256,
             b.record_count AS batch_record_count, b.transformation_version,
             b.ingested_at AS batch_ingested_at, b.source_metadata
             FROM sunstone.fact_cost c LEFT JOIN sunstone.ingestion_batch b USING (ingestion_batch_id)
-            WHERE c.provider_snapshot_id IS NOT NULL AND c.source_system LIKE %s
-            AND c.sub_account_id = %s AND c.billing_period_start >= %s AND c.billing_period_start < %s
+            WHERE c.provider_snapshot_id IS NOT NULL
+            AND {provider_condition}
+            AND c.billing_period_start >= %s AND c.billing_period_start < %s
             ORDER BY c.charge_period_start, c.cost_id LIMIT %s""",
-            ("gcp-focus:%", project, start, end, MAX_ROWS + 1),
+            (*provider_parameters, start, end, MAX_ROWS + 1),
         )
+        for cost in costs:
+            cost["provider"] = provider_of(cost["source_system"])
+        if GOOGLE_CLOUD not in providers:
+            return {
+                "source": "PostgreSQL imports",
+                "costs": costs,
+                "usage": [],
+                "unattributed_usage": 0,
+                "loaded_at": datetime.now(UTC).isoformat(),
+            }
         usage = rows(
             conn,
             """SELECT u.*, b.source_filename, b.source_sha256,

@@ -170,32 +170,38 @@ scripts\run_dashboard.bat
 ```
 
 1. `app.py` sets up the pages. The **Billing** page is `app_pages/billing.py`.
-2. `economics_view.settings` gives the project and billing month you pick in the sidebar.
-3. `economics_view.load_data` reads from the sidebar's **Data source**:
-   - **Downloaded audit (the default):** files on disk found by `economics_data.discover_audits`,
-     not PostgreSQL.
-   - **PostgreSQL imports:** `economics_data.read_postgres` runs a read-only `SELECT` of
-     `sunstone.fact_cost` joined to `sunstone.ingestion_batch` for that project and month. The
-     result is cached for 60 seconds.
-
-**Gap:** `read_postgres` filters on `source_system LIKE 'gcp-focus:%'`, so AWS charges loaded at
-step 8 never appear on this page. Use the step 8 SQL to see them.
+2. `economics_view.settings` gives the GCP project and billing month you pick in the sidebar.
+3. `economics_view.billing_scope` gives the **Providers** you tick (Google Cloud, AWS, or both)
+   and an optional **AWS account ID**. Left blank, it includes every loaded AWS account.
+4. `economics_view.load_data` reads from the sidebar's **Data source**:
+   - **PostgreSQL imports (the Billing page's default):** `economics_data.read_postgres` runs a
+     read-only `SELECT` of `sunstone.fact_cost` joined to `sunstone.ingestion_batch` for that
+     month. `economics_data.provider_cost_filter` builds the `WHERE` condition: Google Cloud rows
+     for the project (`source_system LIKE 'gcp-focus:%'`), AWS rows for the account or all
+     accounts (`source_system LIKE 'aws-focus:%'`). Each row gets a `provider` from its
+     `source_system`. The result is cached for 60 seconds.
+   - **Downloaded audit:** Google Cloud audit files on disk, found by
+     `economics_data.discover_audits`. There are no AWS audits, so the AWS checkbox is disabled.
 
 ## Step 10: totals are calculated
 
 `economics_view.provider_panel` picks one currency (`currency_rows`), then sums `billed_cost`,
 `effective_cost` and `list_cost` with `economics_data.total`, using `Decimal`. These are the
-"Billed cost", "Effective cost" and "List cost" figures at the top of the page.
+"Billed cost", "Effective cost" and "List cost" figures at the top of the page, across the
+ticked providers. The **Cost by provider** table (`economics_data.cost_by_provider`) splits
+billed and effective cost by provider, and Service totals has a Provider column. Amounts in
+different currencies are never added together.
 
-Inspect: the "PostgreSQL imports" totals should equal the step 8 SQL for the same project, month
-and currency.
+Inspect: each provider's row in Cost by provider should equal the step 8 SQL for the same
+month, currency and account.
 
 **Gap:** these totals are calculated in dashboard code, not in `src/sunstone/metrics.py`, contrary
 to the rule that every metric is defined once in `metrics.py`.
 
-## Known gaps (not fixed yet)
+## Known gaps
 
-1. The Billing page shows only Google Cloud from PostgreSQL. AWS data stops at `fact_cost`.
-2. The dashboard's default data source is files on disk, not PostgreSQL.
-3. Loading (step 8) writes no provenance event.
-4. Billing totals are calculated in the dashboard, not in `metrics.py`.
+1. Fixed: the Billing page now shows AWS and Google Cloud from PostgreSQL, one provider or both.
+2. Partly fixed: the Billing page now defaults to PostgreSQL. The other pages still default to
+   files on disk.
+3. Not fixed: loading (step 8) writes no provenance event.
+4. Not fixed: billing totals are calculated in the dashboard, not in `metrics.py`.

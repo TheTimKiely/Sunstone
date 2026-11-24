@@ -80,9 +80,18 @@ def test_pages_label_application_provider_estimate_and_monitoring_sources(
             ("telemetry", ["Provider operational telemetry"]),
             ("estimates", ["Estimated cost"]),
         ]:
+            if page == "billing":
+                database.assert_not_called()  # no page before Billing read the database
             app.switch_page(f"app_pages/{page}.py").run()
             app.text_input(key=page + ":project").set_value("project-test").run()
             app.text_input(key=page + ":period").set_value("2026-11").run()
+            if page == "billing":
+                # The Billing page reads PostgreSQL by default (the only source with AWS);
+                # that read is expected. Check the labels on the downloaded audit instead.
+                app.sidebar.segmented_control(key="billing:source").set_value(
+                    "Downloaded audit"
+                ).run()
+                database.reset_mock()
             assert not app.exception and not app.error
             visible = text(app)
             for label in labels:
