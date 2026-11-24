@@ -17,6 +17,7 @@ Where to change things:
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -24,7 +25,10 @@ import pandas as pd
 import streamlit as st
 from ai_value_charts import (
     SHARE_CHART_BUILDERS,
+    build_cost_per_unit_trend_chart,
+    build_credit_split_chart,
     build_group_bar_chart,
+    build_outcome_range_chart,
     build_pie_chart,
     describe_groups_left_out_of_pie,
 )
@@ -40,8 +44,25 @@ from ai_value_metrics import (
     build_value_captured_panel,
     load_input_tables,
 )
+from use_case_panels import (
+    AI_PERIOD_LABEL,
+    COST_TYPE_LABEL,
+    SEAT_SPLIT_OPTIONS,
+    UNIT_ECONOMICS_GROUP_BY_OPTIONS,
+    build_unit_economics_panel,
+    cost_per_unit_trend,
+    outcome_value_table,
+    unit_economics_table,
+    use_case_label,
+)
+from value_calculations import CREDIT_SHAPLEY
 
 DATA_DIRECTORY = Path(__file__).resolve().parent / "data"
+UNIT_ECONOMICS_TAB_LABEL = "Unit economics"
+OUTCOME_VALUE_TAB_LABEL = "Outcome value"
+# Evidence levels offered in the outcome value tab; 0.90 is the default from use_cases.csv.
+EVIDENCE_LEVEL_OPTIONS = [0.80, 0.85, 0.90, 0.95, 0.99]
+DEFAULT_EVIDENCE_LEVEL = 0.90
 
 # Tabs appear in this order, followed by the overview tab.
 PANEL_ORDER = ["ai_spend", "operational_impact", "value_captured", "net_value"]
@@ -142,14 +163,183 @@ def render_panel(panel: PanelData, location: str, chart_height: int) -> None:
             st.dataframe(panel.amounts_by_group.drop(columns=["bar_label"]), hide_index=True)
 
 
+@st.cache_data
+def load_generation_summary(data_directory: Path) -> dict:
+    return json.loads((data_directory / "generation_summary.json").read_text(encoding="utf-8"))
+
+
+@st.cache_data
+def cached_unit_economics(data_directory: Path, group_by: str, seat_split_method: str):
+    tables = load_cached_input_tables(data_directory)
+    return (
+        build_unit_economics_panel(tables, group_by, seat_split_method),
+        unit_economics_table(tables, seat_split_method),
+    )
+
+
+@st.cache_data
+def cached_cost_per_unit_trend(
+    data_directory: Path, use_case_id: str, seat_split_method: str
+) -> pd.DataFrame:
+    return cost_per_unit_trend(
+        load_cached_input_tables(data_directory), use_case_id, seat_split_method
+    )
+
+
+@st.cache_data
+def cached_outcome_values(data_directory: Path, evidence_level: float) -> pd.DataFrame:
+    return outcome_value_table(load_cached_input_tables(data_directory), evidence_level)
+
+
+def render_unit_economics_tab(tables: dict[str, pd.DataFrame]) -> None:
+    """Cost per unit with and without AI, first-pass rate, margin per unit and cost avoided."""
+    group_column, seat_column = st.columns(2)
+    group_by = group_column.radio(
+        "Group by", UNIT_ECONOMICS_GROUP_BY_OPTIONS, horizontal=True, key="unit-economics-group-by"
+    )
+    seat_split_label = seat_column.radio(
+        "Split each AI seat's cost",
+        list(SEAT_SPLIT_OPTIONS),
+        key="unit-economics-seat-split",
+        help="An employee's seat serves both use cases of their division. Where request counts "
+        "are missing, the equal split is used automatically and labelled.",
+    )
+    seat_split_method = SEAT_SPLIT_OPTIONS[seat_split_label]
+    panel, table = cached_unit_economics(DATA_DIRECTORY, group_by, seat_split_method)
+    render_panel(panel, location="unit-economics", chart_height=SINGLE_PANEL_CHART_HEIGHT)
+
+    with st.container(border=True):
+        st.markdown("#### Unit economics by use case")
+        st.caption(
+            f"Cost per unit is {COST_TYPE_LABEL}, divided by units that met the quality bar. "
+            "Rework, abandoned work and value-lost work stay in the cost. Without AI means the "
+            f"no-AI group in the same months, {AI_PERIOD_LABEL}. Margin per unit is the headline "
+            "value per unit, net of AI cost. Return per AI dollar uses the value view (after the "
+            f"realization rate). AI seats split {seat_split_method}."
+        )
+        st.dataframe(
+            table,
+            hide_index=True,
+            column_config={
+                "First-pass rate with AI": st.column_config.NumberColumn(format="percent"),
+                **{
+                    column: st.column_config.NumberColumn(format="dollar")
+                    for column in table.columns
+                    if column.endswith("(USD)")
+                },
+                "Return per AI dollar (value view)": st.column_config.NumberColumn(format="%.2f"),
+            },
+        )
+        flagged = table.loc[table["Unprofitable only because of the equal split"], "Use case"]
+        if len(flagged):
+            st.warning(
+                "Unprofitable only because of the equal seat split: " + ", ".join(flagged) + "."
+            )
+
+    with st.container(border=True):
+        labels = use_case_label(tables["use_cases"])
+        use_case_id = st.selectbox(
+            "Use case", list(labels.index), format_func=labels.get, key="unit-economics-trend"
+        )
+        st.markdown(f"#### Cost per unit with and without AI: {labels[use_case_id]}")
+        st.caption(
+            f"Monthly cost per unit, {COST_TYPE_LABEL}, {AI_PERIOD_LABEL}. Rework is charged to "
+            f"the month of the original task. AI seats split {seat_split_method}."
+        )
+        st.plotly_chart(
+            build_cost_per_unit_trend_chart(
+                cached_cost_per_unit_trend(DATA_DIRECTORY, use_case_id, seat_split_method),
+                chart_height=SINGLE_PANEL_CHART_HEIGHT - 80,
+            ),
+            theme=None,
+            config=PLOTLY_CHART_CONFIG,
+            key="unit-economics-trend-chart",
+        )
+
+
+def render_outcome_value_tab() -> None:
+    """Outcome values with their ranges, whether each joins the headline, and the deal-won split."""
+    evidence_level = st.select_slider(
+        "Evidence level",
+        options=EVIDENCE_LEVEL_OPTIONS,
+        value=DEFAULT_EVIDENCE_LEVEL,
+        format_func=lambda level: f"{level:.0%}",
+        key="outcome-evidence-level",
+        help="An outcome value changes the headline only when this share of its likely range is "
+        "above zero (added) or below zero (subtracted). Higher is stricter in both directions.",
+    )
+    outcomes = cached_outcome_values(DATA_DIRECTORY, evidence_level)
+    with st.container(border=True):
+        st.markdown("#### Outcome value: likely value and range")
+        st.caption(
+            "Extra margin from a better outcome (renewals or deals won) against the no-AI group, "
+            f"{AI_PERIOD_LABEL}: change in the outcome rate times units times margin per outcome. "
+            f"The whisker is the {evidence_level:.0%} range from 2,000 bootstrap resamples. Blue: "
+            "added to the headline. Red: subtracted. Red outline: warning flag. Grey: not added. "
+            "At this company's small volume, wide ranges are expected."
+        )
+        st.plotly_chart(
+            build_outcome_range_chart(outcomes, chart_height=SINGLE_PANEL_CHART_HEIGHT - 60),
+            theme=None,
+            config=PLOTLY_CHART_CONFIG,
+            key="outcome-range-chart",
+        )
+        st.dataframe(
+            outcomes[
+                [
+                    "use_case",
+                    "credit_method",
+                    "likely_value_usd",
+                    "range_low_usd",
+                    "range_high_usd",
+                    "included_in_headline",
+                    "warning_flag",
+                    "decision_reason",
+                ]
+            ],
+            hide_index=True,
+            column_config={
+                column: st.column_config.NumberColumn(format="dollar")
+                for column in ["likely_value_usd", "range_low_usd", "range_high_usd"]
+            },
+        )
+    with st.container(border=True):
+        st.markdown("#### Deal won: Shapley split next to the equal split")
+        st.caption(
+            "The extra margin from deals won, credited to lead qualification, proposals and "
+            "follow-ups. Shapley: each use case's added win-rate lift, averaged over every order "
+            "in which the three could be switched on. Equal: the same total in three equal parts. "
+            f"Margin per won deal, {AI_PERIOD_LABEL}."
+        )
+        st.plotly_chart(
+            build_credit_split_chart(
+                outcomes[outcomes["credit_method"] == CREDIT_SHAPLEY],
+                chart_height=SINGLE_PANEL_CHART_HEIGHT - 120,
+            ),
+            theme=None,
+            config=PLOTLY_CHART_CONFIG,
+            key="credit-split-chart",
+        )
+
+
 def render_dashboard() -> None:
     st.set_page_config(page_title="AI value explorer", layout="wide")
     st.title("AI value explorer")
+    summary = load_generation_summary(DATA_DIRECTORY)
+    st.caption(f"{summary['label']} Seed {summary['seed']}.")
     tables = load_cached_input_tables(DATA_DIRECTORY)
     panels = build_panels(tables, choose_settings_in_sidebar())
 
-    tab_labels = [PANEL_TAB_LABELS[panel_id] for panel_id in PANEL_ORDER] + [OVERVIEW_TAB_LABEL]
-    *panel_tabs, overview_tab = st.tabs(tab_labels)
+    tab_labels = [PANEL_TAB_LABELS[panel_id] for panel_id in PANEL_ORDER] + [
+        OVERVIEW_TAB_LABEL,
+        UNIT_ECONOMICS_TAB_LABEL,
+        OUTCOME_VALUE_TAB_LABEL,
+    ]
+    *panel_tabs, overview_tab, unit_economics_tab, outcome_value_tab = st.tabs(tab_labels)
+    with unit_economics_tab:
+        render_unit_economics_tab(tables)
+    with outcome_value_tab:
+        render_outcome_value_tab()
     for panel_tab, panel_id in zip(panel_tabs, PANEL_ORDER, strict=True):
         with panel_tab:
             render_panel(panels[panel_id], location="tab", chart_height=SINGLE_PANEL_CHART_HEIGHT)

@@ -79,11 +79,22 @@ share of the total. A radio button under that chart switches it between pie, sta
 | --- | --- |
 | AI spend | AI seats and AI usage from the bill, with cloud spend as an option |
 | Operational impact | The change on AI-supported tasks, for hands-on time, rework, elapsed time or task volume |
-| Value captured | Dollars: overtime and contractor savings, an avoided hire, extra sales margin, retained revenue |
+| Value captured | Dollars: overtime and contractor savings, an avoided hire, extra sales margin (from the deal-won Shapley credits), retained annual margin |
 | Net value | Value captured minus AI spend |
 
-The sidebar settings apply to every panel: group by division or project, what AI spend includes,
-which operational measure to show, and whether to compare with the holdout or the baseline.
+The sidebar settings apply to these four panels: group by division or project, what AI spend
+includes, which operational measure to show, and whether to compare with the holdout or the
+baseline.
+
+Two more tabs cover the ten AI use cases. They have their own controls and ignore the sidebar.
+
+| Tab | What it shows |
+| --- | --- |
+| Unit economics | Headline value by use case or division, a table of cost per unit with and without AI, cost avoided, first-pass rate, margin per unit and return per AI dollar, and a monthly cost-per-unit chart for one use case. A radio button splits each AI seat by AI requests or equally |
+| Outcome value | The five outcome values (renewals and deals won) as a likely value with a range, whether each joins the headline at the chosen evidence level, and the deal-won Shapley credits next to an equal split |
+
+The page header shows "Synthetic: effects assigned at random." with the seed from
+`data/generation_summary.json`.
 
 | File | What to change there |
 | --- | --- |

@@ -20,10 +20,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
+import value_calculations
 
 logger = logging.getLogger("ai_value_metrics")
 
 TABLE_NAMES = [
+    "use_cases",
+    "leads",
+    "content_agency_prices",
+    "defects",
+    "payment_errors",
     "divisions",
     "projects",
     "employees",
@@ -253,6 +259,24 @@ def build_ai_spend_panel(
 # --------------------------------------------------------------------------
 # Panel 2: operational impact
 # --------------------------------------------------------------------------
+def tasks_with_rework_folded_in(tasks: pd.DataFrame) -> pd.DataFrame:
+    """One row per original task, with its rework records' hands-on hours added to it.
+
+    Rework is recorded as separate rows that point to the original task. For operational measures
+    a reworked task is one task whose effort includes its rework, so rework rows are not counted as
+    extra tasks.
+    """
+    rework_of = tasks["rework_of_task_id"].fillna("")
+    rework_hours = (
+        tasks.loc[rework_of != ""].groupby(rework_of[rework_of != ""])["hands_on_hours"].sum()
+    )
+    originals = tasks.loc[rework_of == ""].copy()
+    originals["hands_on_hours"] = originals["hands_on_hours"] + originals["task_id"].map(
+        rework_hours
+    ).fillna(0.0)
+    return originals
+
+
 def calculate_task_measure_contributions(
     tasks: pd.DataFrame, measure: OperationalMeasure, comparison_basis: str
 ) -> pd.DataFrame:
@@ -299,17 +323,16 @@ def build_operational_impact_panel(
 ) -> PanelData:
     measure = OPERATIONAL_MEASURES[measure_label]
     counts_tasks = measure.task_column is None
+    tasks = tasks_with_rework_folded_in(tables["tasks"])
     if counts_tasks:
         # Holdout tasks happen in the same months as AI-supported tasks, so volume has no holdout comparison.
-        contributions = calculate_task_volume_contributions(tables["tasks"])
+        contributions = calculate_task_volume_contributions(tasks)
         comparison_description = (
             "Tasks completed in the six AI months against the six baseline months. "
             "Task volume can only be compared with the baseline."
         )
     else:
-        contributions = calculate_task_measure_contributions(
-            tables["tasks"], measure, comparison_basis
-        )
+        contributions = calculate_task_measure_contributions(tasks, measure, comparison_basis)
         comparison_description = (
             f"AI-supported tasks against {comparison_basis.lower()}, "
             "comparing tasks of the same division and type."
@@ -383,7 +406,15 @@ def calculate_labor_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 def calculate_extra_sales_margin(tables: dict[str, pd.DataFrame], comparison_basis: str) -> float:
-    """Margin on the extra deals won because the win rate is higher with AI."""
+    """Margin on the extra deals won because the win rate is higher with AI.
+
+    Against the holdout, this is the "deal won" outcome value from value_calculations: the extra
+    margin of all three sales use cases together (resolution 3), so this panel and the outcome
+    view agree. Against the baseline, deals with all three AI tools are compared with baseline deals.
+    """
+    if comparison_basis == COMPARE_WITH_HOLDOUT:
+        deal_won = value_calculations.deal_won_outcome(tables)
+        return float(sum(deal_won["shapley_likely_usd"].values()))
     deals = tables["sales_deals"]
     closed_deals = deals[deals["deal_outcome"].isin(["Won", "Lost"])]
     comparison_group = "holdout" if comparison_basis == COMPARE_WITH_HOLDOUT else "not_applicable"
@@ -401,10 +432,13 @@ def calculate_extra_sales_margin(tables: dict[str, pd.DataFrame], comparison_bas
     return float(extra_deals_won * margin_per_won_deal)
 
 
-def calculate_retained_annual_revenue(
+def calculate_retained_annual_margin(
     tables: dict[str, pd.DataFrame], comparison_basis: str
 ) -> float:
-    """A year of subscription revenue from the extra customers who renewed because retention is higher with AI."""
+    """A year of margin from the extra customers who renewed because retention is higher with AI.
+
+    Margin, not revenue: value is always margin (resolution 3).
+    """
     subscriptions = tables["customer_subscriptions"]
     decided = subscriptions[subscriptions["renewal_outcome"].isin(["Renewed", "Cancelled"])]
     renewed_in_ai_period = decided["renewal_date"] >= AI_PERIOD_START
@@ -424,17 +458,15 @@ def calculate_retained_annual_revenue(
     extra_customers_retained = (
         retention_rate(ai_supported_renewals) - retention_rate(comparison_renewals)
     ) * len(ai_supported_renewals)
-    annual_revenue_per_customer = (
-        ai_supported_renewals["monthly_recurring_revenue_usd"].mean() * 12
-    )
-    return float(extra_customers_retained * annual_revenue_per_customer)
+    annual_margin_per_customer = ai_supported_renewals["annual_margin_usd"].mean()
+    return float(extra_customers_retained * annual_margin_per_customer)
 
 
 VALUE_COMPONENT_COLUMNS = [
     "overtime_and_contractor_saving_usd",
     "avoided_hire_saving_usd",
     "extra_sales_margin_usd",
-    "retained_annual_revenue_usd",
+    "retained_annual_margin_usd",
 ]
 
 
@@ -448,9 +480,9 @@ def calculate_value_contributions(
     value.loc[SALES_DIVISION_ID, "extra_sales_margin_usd"] = calculate_extra_sales_margin(
         tables, comparison_basis
     )
-    value["retained_annual_revenue_usd"] = 0.0
-    value.loc[CUSTOMER_RETENTION_DIVISION_ID, "retained_annual_revenue_usd"] = (
-        calculate_retained_annual_revenue(tables, comparison_basis)
+    value["retained_annual_margin_usd"] = 0.0
+    value.loc[CUSTOMER_RETENTION_DIVISION_ID, "retained_annual_margin_usd"] = (
+        calculate_retained_annual_margin(tables, comparison_basis)
     )
     value = value.reset_index()
     value.insert(1, "project_id", value["division_id"].map(project_id_by_division(tables)))
@@ -459,7 +491,7 @@ def calculate_value_contributions(
 
 VALUE_DESCRIPTION = (
     "Dollars captured: overtime and contractor cost below the baseline run rate, a planned hire "
-    "not needed, margin on extra deals won, and a year of revenue from extra customers retained."
+    "not needed, margin on extra deals won, and a year of margin from extra customers retained."
 )
 
 
