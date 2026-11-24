@@ -14,7 +14,7 @@ The work happens in three steps, each recorded as provenance events:
    afterwards. A download record (JSON) is written last, so a folder without
    one is an incomplete download.
 3. Prepare: join the billing period's Parquet files into one CSV under
-   data/prepared/aws/, in the form `sunstone ingest cost` reads, plus a
+   data/prepared/aws/, in the form `sunstone billing load` reads, plus a
    metadata file the loader checks the CSV against.
 
 The S3 client is passed in, so the command can use a boto3 client built from
@@ -110,7 +110,7 @@ class LandedDownload:
 
 @dataclass(frozen=True)
 class PreparedFile:
-    """The CSV and metadata file that `sunstone ingest cost` loads."""
+    """The CSV and metadata file that `sunstone billing load` loads."""
 
     billing_period: str
     csv_path: Path
@@ -222,7 +222,7 @@ def s3_client_for_profile(profile: str | None) -> Any:
 
 
 def ingest_source_system(settings: AwsDataExportSettings) -> str:
-    """The source name `sunstone ingest cost` records for these charges.
+    """The source name `sunstone billing load` records for these charges.
 
     The loader treats each source system and snapshot key pair as one complete
     scope, and every load replaces that scope's earlier rows. Keeping this name
@@ -525,7 +525,7 @@ def prepare_billing_period(
     provenance_run: ProvenanceRun,
     prepared_data_dir: Path,
 ) -> PreparedFile:
-    """Join one download's Parquet files into the CSV and metadata file that `sunstone ingest cost` loads.
+    """Join one download's Parquet files into the CSV and metadata file that `sunstone billing load` loads.
 
     The raw Parquet files are only read, never changed. The row count and the
     BilledCost and EffectiveCost totals per BillingCurrency must be the same
@@ -575,7 +575,7 @@ def prepare_billing_period(
 
         csv_sha256 = hashlib.sha256(csv_bytes).hexdigest()
         metadata = {
-            # These four fields are the ones `sunstone ingest cost` checks against the CSV.
+            # These four fields are the ones `sunstone billing load` checks against the CSV.
             "FocusVersion": settings.focus_version,
             "SourceSha256": csv_sha256,
             "RecordCount": len(rows),

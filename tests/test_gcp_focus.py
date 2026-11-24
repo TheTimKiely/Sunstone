@@ -13,10 +13,13 @@ from focus_fixtures import cost_row
 
 from sunstone.billing.gcp_focus import (
     download_gcp_focus_export,
+    estimate_gcp_focus_download,
+    find_latest_download,
+    has_same_charge_rows,
     ingest_source_system,
     landing_path,
 )
-from sunstone.focus_dataset import validate_focus_data
+from sunstone.focus_dataset import focus_csv_bytes, validate_focus_data
 
 TABLE = "project-test.billing.gcp_billing_export_focus_ABCDEF"
 
@@ -270,3 +273,67 @@ def test_the_ingest_source_system_name_stays_as_earlier_loads_used_it(provenance
     # Loading replaces rows by source system and month; a new name here would load re-downloaded months twice.
     assert ingest_source_system(TABLE, "project-123") == f"gcp-focus:{TABLE}:project=project-123"
     assert ingest_source_system(TABLE, None) == f"gcp-focus:{TABLE}:project=*"
+
+
+def test_rows_in_a_different_order_are_the_same_charges_but_a_changed_amount_is_not():
+    first, second = cost_row("1.2"), {**cost_row("1.2"), "SkuId": "sku-other"}
+    header = list(first)
+
+    def csv_of(rows):
+        return focus_csv_bytes(header, rows)
+
+    assert has_same_charge_rows(csv_of([first, second]), csv_of([second, first]))
+    changed = {**second, "BilledCost": "9.99"}
+    assert not has_same_charge_rows(csv_of([first, second]), csv_of([first, changed]))
+
+
+def test_the_latest_download_is_found_by_its_download_time(tmp_path):
+    folder = tmp_path / "gcp" / "2026-11"
+    folder.mkdir(parents=True)
+    for name in (
+        "gcp-focus_2026-11_20261101T000000Z.csv",
+        "gcp-focus_2026-11_20261115T000000Z.csv",
+    ):
+        (folder / name).write_text("BilledCost\n", encoding="utf-8")
+
+    assert find_latest_download(tmp_path, "2026-11").name.endswith("20261115T000000Z.csv")
+    assert find_latest_download(tmp_path, "2026-10") is None
+
+
+def test_an_unchanged_month_saves_nothing_and_records_the_billed_query(tmp_path, provenance_run):
+    from sunstone.provenance import read_provenance_events
+
+    rows = [cost_row("1.2"), {**cost_row("1.2"), "SkuId": "sku-other"}]
+    earlier, _ = download_gcp_focus_export(
+        TABLE,
+        "2026-11",
+        tmp_path / "first.csv",
+        provenance_run=provenance_run,
+        client=query_client(rows),
+    )
+
+    landed = download_gcp_focus_export(
+        TABLE,
+        "2026-11",
+        tmp_path / "second.csv",
+        provenance_run=provenance_run,
+        client=query_client(list(reversed(rows))),
+        previous_download=earlier,
+    )
+
+    assert landed is None
+    assert not (tmp_path / "second.csv").exists()
+    last_event = read_provenance_events(provenance_run.events_path)[-1]
+    assert (last_event.event_type, last_event.row_count) == ("api_request", 2)
+
+
+def test_a_dry_run_estimate_queries_nothing_for_real(provenance_run):
+    client = query_client([cost_row("1.2")])
+
+    estimated = estimate_gcp_focus_download(
+        TABLE, "2026-11", provenance_run=provenance_run, client=client
+    )
+
+    assert estimated == 100
+    [call] = client.query.call_args_list
+    assert call.kwargs["job_config"].dry_run is True

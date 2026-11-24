@@ -157,7 +157,7 @@ class ProvenanceRun:
 
 
 # Which provider a loaded file belongs to, from the start of the source_system name that
-# `sunstone ingest cost` records (see ingest_source_system in billing/aws_focus.py and
+# `sunstone billing load` records (see ingest_source_system in billing/aws_focus.py and
 # billing/gcp_focus.py). Other source names are generic FOCUS loads with no Sunstone provider.
 PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {"aws-focus:": "aws", "gcp-focus:": "gcp"}
 # The events that can have written a file the loader reads: a download, or a transformation.

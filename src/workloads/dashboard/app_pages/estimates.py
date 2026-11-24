@@ -15,7 +15,7 @@ with st.sidebar:
     )
 estimates_panel(snapshot, project, period, "estimates", tokens=scope == "AI model calls")
 with st.expander("Retrieve or refresh prices", expanded=False):
-    st.code(f"sunstone pricing sync-gcp --period {period}", language="powershell")
+    st.code(f"sunstone pricing sync gcp --period {period}", language="powershell")
     st.caption(
         "Public GCP rates, not account-specific negotiated prices. After retrieval, click Refresh "
         "data. Tiered meters needing account-level aggregation remain unpriced."

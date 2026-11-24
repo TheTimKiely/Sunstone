@@ -106,10 +106,10 @@ This gives the local CSV an ingestion batch, hash, and transformation version. T
 
 ## Verify Google's billing evidence
 
-Use `sunstone usage sync-gcp --period 2026-11` to retrieve provider cost-and-usage.
+Use `sunstone usage sync gcp --period 2026-11` to retrieve provider cost-and-usage.
 Add `--telemetry` to include local/application evidence and Cloud Monitoring
 model-serving metrics. For provider billing data alone, use
-`sunstone billing sync-gcp --billing-period 2026-11`. See
+`sunstone billing sync gcp --billing-period 2026-11`. See
 [Provider billing ingestion](PROVIDER_BILLING.md) for downloads, auditing, and
 optional database ingestion. Operational telemetry is off by default.
 
@@ -146,7 +146,7 @@ GROUP BY service, sku, usage_unit, currency
 ORDER BY service, sku, usage_unit;
 ```
 
-The label-filtered query finds matching labelled services, not the entire pipeline's spend. To inspect Storage and Pub/Sub, remove that label predicate and correlate the project's resource and time-window activity separately. Keep usage grouped by unit and SKU; adding bytes, tokens, and requests into one quantity would not be meaningful. For the project's provider charges by service, use `sunstone billing download-gcp-focus` and load the result; that gives a project/service view of billed and effective cost, rather than per-run attribution.
+The label-filtered query finds matching labelled services, not the entire pipeline's spend. To inspect Storage and Pub/Sub, remove that label predicate and correlate the project's resource and time-window activity separately. Keep usage grouped by unit and SKU; adding bytes, tokens, and requests into one quantity would not be meaningful. For the project's provider charges by service, use `sunstone billing download gcp` and load the result; that gives a project/service view of billed and effective cost, rather than per-run attribution.
 
 ## What this demonstrates
 

@@ -311,7 +311,8 @@ def test_cli_local_check_is_usable_without_placeholder_paths(audit_setup):
 
     args = [
         "usage",
-        "sync-gcp",
+        "sync",
+        "gcp",
         "--telemetry",
         "--local-only",
         "--period",
@@ -350,7 +351,8 @@ def test_cli_partial_audit_has_nonzero_exit_code(audit_setup, monkeypatch):
         app,
         [
             "billing",
-            "sync-gcp",
+            "sync",
+            "gcp",
             "--config",
             str(audit_setup["config_path"]),
             "--output-dir",
@@ -363,78 +365,88 @@ def test_cli_partial_audit_has_nonzero_exit_code(audit_setup, monkeypatch):
     assert "not authorized" in result.output
 
 
-def test_standalone_download_prints_a_complete_import_command_with_the_sidecar(
-    tmp_path, monkeypatch
-):
-    from typer.testing import CliRunner
-
-    from sunstone.cli import app
-
-    output = tmp_path / "my export.csv"
-    metadata = tmp_path / "my export.csv.metadata.json"
-    monkeypatch.setattr(
-        "sunstone.billing.gcp_focus.download_gcp_focus_export",
-        lambda *args, **kwargs: (output, metadata),
-    )
-    result = CliRunner().invoke(
-        app,
-        [
-            "billing",
-            "download-gcp-focus",
-            "--table",
-            FOCUS,
-            "--query-project",
-            PROJECT,
-            "--maximum-bytes-billed",
-            "1000000000",
-            "--billing-period",
-            "2026-11",
-            "--sub-account",
-            PROJECT,
-            "--output",
-            str(output),
-        ],
-    )
-    assert result.exit_code == 0, result.output
-    assert "sunstone ingest cost" in result.output
-    assert f"--metadata '{metadata}'" in result.output
-    assert f"--source-system 'gcp-focus:{FOCUS}:project={PROJECT}'" in result.output
-    assert "billing-month:2026-11" in result.output
+GCP_DOWNLOAD = ["billing", "download", "gcp"]
 
 
-def test_download_takes_missing_options_from_config_toml_and_lands_under_raw_data(
-    tmp_path, monkeypatch
-):
-    from typer.testing import CliRunner
-
-    from sunstone.cli import app
-
+@pytest.fixture
+def gcp_config(tmp_path, monkeypatch):
+    """A config.toml with a [gcp] section, with landed files sent to tmp_path/raw."""
     config = tmp_path / "config.toml"
     config.write_text(
         f'[gcp]\nquery_project = "{PROJECT}"\ntable = "{FOCUS}"\nmaximum_bytes_billed = 5_000_000\n',
         encoding="utf-8",
     )
     monkeypatch.setenv("SUNSTONE_RAW_DATA_DIR", str(tmp_path / "raw"))
+    return config
+
+
+def fake_gcp_download(monkeypatch, row_count=3, unchanged=False):
+    """Replace the BigQuery download; returns the calls it received."""
     calls = []
 
     def fake_download(table, billing_period, output, **options):
         calls.append(
             {"table": table, "billing_period": billing_period, "output": output, **options}
         )
-        return output, output.with_suffix(".csv.metadata.json")
+        if unchanged:
+            return None
+        metadata = output.with_suffix(".csv.metadata.json")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text("BilledCost\n", encoding="utf-8")
+        metadata.write_text(json.dumps({"RecordCount": row_count}), encoding="utf-8")
+        return output, metadata
 
     monkeypatch.setattr("sunstone.billing.gcp_focus.download_gcp_focus_export", fake_download)
+    return calls
+
+
+def test_download_prints_a_complete_load_command_with_the_metadata_file(
+    tmp_path, gcp_config, monkeypatch
+):
+    from typer.testing import CliRunner
+
+    from sunstone.cli import app
+
+    fake_gcp_download(monkeypatch)
     result = CliRunner().invoke(
         app,
         [
-            "billing",
-            "download-gcp-focus",
+            *GCP_DOWNLOAD,
+            "--billing-period",
+            "2026-11",
+            "--sub-account",
+            PROJECT,
+            "--config",
+            str(gcp_config),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Saved billing period 2026-11:" in result.output
+    assert "(3 rows)" in result.output
+    assert "sunstone billing load" in result.output
+    assert ".metadata.json'" in result.output
+    assert f"--source-system 'gcp-focus:{FOCUS}:project={PROJECT}'" in result.output
+    assert "billing-month:2026-11" in result.output
+
+
+def test_download_takes_missing_options_from_config_toml_and_lands_under_raw_data(
+    tmp_path, gcp_config, monkeypatch
+):
+    from typer.testing import CliRunner
+
+    from sunstone.cli import app
+
+    calls = fake_gcp_download(monkeypatch)
+    result = CliRunner().invoke(
+        app,
+        [
+            *GCP_DOWNLOAD,
             "--billing-period",
             "2026-11",
             "--maximum-bytes-billed",
             "7000000",
             "--config",
-            str(config),
+            str(gcp_config),
         ],
     )
     assert result.exit_code == 0, result.output
@@ -444,6 +456,73 @@ def test_download_takes_missing_options_from_config_toml_and_lands_under_raw_dat
     assert call["output"].parent == tmp_path / "raw" / "gcp" / "2026-11"
     assert call["output"].name.startswith("gcp-focus_2026-11_")
     assert call["provenance_run"].run_id
+    assert call["previous_download"] is None  # nothing was downloaded before
+
+
+def test_download_uses_the_current_month_by_default(gcp_config, monkeypatch):
+    from typer.testing import CliRunner
+
+    from sunstone.cli import app
+
+    calls = fake_gcp_download(monkeypatch)
+    monkeypatch.setattr("sunstone.cli.current_billing_period", lambda: "2026-10")
+    result = CliRunner().invoke(app, [*GCP_DOWNLOAD, "--config", str(gcp_config)])
+    assert result.exit_code == 0, result.output
+    assert calls[0]["billing_period"] == "2026-10"
+
+
+def test_an_unchanged_month_is_not_saved_again_unless_forced(tmp_path, gcp_config, monkeypatch):
+    from typer.testing import CliRunner
+
+    from sunstone.cli import app
+
+    earlier = tmp_path / "raw" / "gcp" / "2026-11" / "gcp-focus_2026-11_20261101T000000Z.csv"
+    earlier.parent.mkdir(parents=True)
+    earlier.write_text("BilledCost\n", encoding="utf-8")
+    calls = fake_gcp_download(monkeypatch, unchanged=True)
+    command = [*GCP_DOWNLOAD, "--billing-period", "2026-11", "--config", str(gcp_config)]
+
+    result = CliRunner().invoke(app, command)
+
+    assert result.exit_code == 0, result.output
+    assert calls[0]["previous_download"] == earlier
+    assert "Billing period 2026-11 is unchanged since the last download" in result.output
+    assert "sunstone billing load" not in result.output
+
+    CliRunner().invoke(app, [*command, "--force"])
+    assert calls[1]["previous_download"] is None  # --force saves it regardless
+
+
+def test_a_dry_run_only_estimates_the_query(gcp_config, monkeypatch):
+    from typer.testing import CliRunner
+
+    from sunstone.cli import app
+
+    calls = fake_gcp_download(monkeypatch)
+    monkeypatch.setattr(
+        "sunstone.billing.gcp_focus.estimate_gcp_focus_download",
+        lambda table, billing_period, **options: 12 * 1024 * 1024,
+    )
+    result = CliRunner().invoke(
+        app,
+        [*GCP_DOWNLOAD, "--billing-period", "2026-11", "--dry-run", "--config", str(gcp_config)],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Dry run: would download billing period 2026-11 from BigQuery" in result.output
+    assert calls == []
+
+
+def test_a_month_with_no_charges_exits_with_2(gcp_config, monkeypatch):
+    from typer.testing import CliRunner
+
+    from sunstone.cli import app
+
+    fake_gcp_download(monkeypatch, row_count=0)
+    result = CliRunner().invoke(
+        app, [*GCP_DOWNLOAD, "--billing-period", "2026-11", "--config", str(gcp_config)]
+    )
+    assert result.exit_code == 2
+    assert "No Google Cloud FOCUS charges for billing period 2026-11 yet." in result.output
 
 
 def test_download_without_a_table_or_config_file_fails_with_exit_code_1(tmp_path):
@@ -455,7 +534,8 @@ def test_download_without_a_table_or_config_file_fails_with_exit_code_1(tmp_path
         app,
         [
             "billing",
-            "download-gcp-focus",
+            "download",
+            "gcp",
             "--billing-period",
             "2026-11",
             "--config",
@@ -540,7 +620,7 @@ def test_billing_cli_rejects_telemetry_options():
     from sunstone.cli import app
 
     for option in ("--telemetry", "--local-only", "--usage-root"):
-        result = CliRunner().invoke(app, ["billing", "sync-gcp", option])
+        result = CliRunner().invoke(app, ["billing", "sync", "gcp", option])
         assert result.exit_code == 2
 
 
@@ -561,7 +641,8 @@ def test_cli_usage_defaults_to_no_telemetry(audit_setup, monkeypatch):
         app,
         [
             "usage",
-            "sync-gcp",
+            "sync",
+            "gcp",
             "--config",
             str(audit_setup["config_path"]),
             "--output-dir",

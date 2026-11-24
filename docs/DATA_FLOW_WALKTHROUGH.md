@@ -18,36 +18,44 @@ a `run_id`.
 | Step | What happens | Where in the code |
 | --- | --- | --- |
 | 1 | The `sunstone` command starts | `pyproject.toml` → `src/sunstone/cli.py` `app` |
-| 2 | Typer dispatches the download command | `cli.py` `download_aws_focus_command`, `download_gcp_focus_command` |
+| 2 | Typer dispatches the download command | `cli.py` `download_aws_command`, `download_gcp_command` |
 | 3 | Settings are read | `config.toml` `[aws]` / `[gcp]`, `.env` → `src/sunstone/config.py` |
 | 4 | Authentication | AWS: `aws_focus.s3_client_for_profile`. Google Cloud: `bigquery.Client` in `gcp_focus.download_gcp_focus_export` |
 | 5 | Request to the provider | AWS: S3 ListObjectsV2 (`aws_focus.list_export_files`). Google Cloud: BigQuery dry run, then the query |
 | 6 | Download, saved unchanged | AWS: `aws_focus._download_export_file` → `data/raw/aws/`. Google Cloud: `gcp_focus._write_landing_files` → `data/raw/gcp/` |
 | 7 | Prepare (AWS only) | `aws_focus.prepare_billing_period` → `data/prepared/aws/` |
-| 8 | Load into PostgreSQL | `sunstone ingest cost` → `cli._ingest_focus` → `provider_billing.ingest_focus` → `bulk.bulk_upsert` |
+| 8 | Load into PostgreSQL | `sunstone billing load` → `cli._load_focus_file` → `provider_billing.ingest_focus` → `bulk.bulk_upsert` |
 | 9 | Dashboard reads the data | `src/workloads/dashboard/app.py` → `economics_view.load_data` → `economics_data.read_postgres` |
 | 10 | Totals are calculated | `economics_view.provider_panel` → `src/sunstone/metrics.py` (provider billing metrics) |
 
 ## Step 1: the command starts
 
-`pyproject.toml` has `sunstone = "sunstone.cli:app"`. `cli.py` builds `app` from sub-apps with
-`add_typer`: `billing` (downloads), `ingest` (loads), `db`, `metrics` and others.
+`pyproject.toml` has `sunstone = "sunstone.cli:app"`. `cli.py` builds a command tree from
+sub-apps with `add_typer`, following `sunstone <data area> <action> <provider>`: for example
+`billing` → `download` → `aws`. Each word is a level with its own `--help`.
 
-Inspect: `sunstone --help`, then `sunstone billing --help`.
+Inspect: `sunstone --help`, then `sunstone billing --help`, then
+`sunstone billing download --help`.
 
 ## Step 2: dispatch
 
 ```powershell
-sunstone billing download-aws-focus --billing-period 2026-10
+sunstone billing download aws --billing-period 2026-10
 ```
 
 ```powershell
-sunstone billing download-gcp-focus --billing-period 2026-10
+sunstone billing download gcp --billing-period 2026-10
 ```
 
-Typer calls `download_aws_focus_command` or `download_gcp_focus_command` in `cli.py`. Each one
-starts a `ProvenanceRun`, which gives the run its `run_id`. AWS also supports `--dry-run`, which
-lists what would be downloaded and writes no files.
+Typer calls `download_aws_command` or `download_gcp_command` in `cli.py`. Both take the same
+options and print the same messages:
+
+- `--billing-period YYYY-MM`: one month per run. Left out, it is the current month (UTC).
+- `--dry-run`: only check what would be downloaded; save nothing.
+- `--force`: save the month again even if it is unchanged since the last download.
+
+Each one starts a `ProvenanceRun`, which gives the run its `run_id`. Exit codes: 0 success or
+unchanged, 1 error, 2 nothing to download yet.
 
 ## Step 3: settings
 
@@ -75,11 +83,13 @@ Inspect: `aws sts get-caller-identity --profile <name>` and `gcloud auth applica
 ## Step 5: the request to the provider
 
 - **AWS:** one S3 `ListObjectsV2` request on `s3://<bucket>/<prefix>/<export name>/data/`. The
-  files are grouped by billing period. A period whose files match the last download record is
-  skipped unless you pass `--force`.
+  files are grouped by billing period. If the month's files match the last download record
+  (same ETags and sizes), nothing is downloaded unless you pass `--force`.
 - **Google Cloud:** first a free dry run that reports the bytes the query would scan. The query is
   refused if that is over `maximum_bytes_billed`. Then the real query, for one billing month,
-  with the same byte cap enforced by BigQuery.
+  with the same byte cap enforced by BigQuery. BigQuery has no free way to tell whether a month
+  changed, so if the rows match the last download (in any order), nothing is saved unless you
+  pass `--force`; the query has still run and been billed.
 
 Inspect: in `events.jsonl`, find the `api_request` events for your `run_id`. They show `source`
 (the S3 URI or BigQuery table) and `request_parameters`.
@@ -116,13 +126,13 @@ That is the lineage. The log has the before-and-after totals.
 The download command prints the exact load command. Run it yourself:
 
 ```powershell
-sunstone ingest cost '<prepared or landed CSV>' --focus-version 1.2 --source-system '<source>' --snapshot-key 'billing-month:2026-10' --metadata '<CSV>.metadata.json'
+sunstone billing load '<prepared or landed CSV>' --focus-version 1.2 --source-system '<source>' --snapshot-key 'billing-month:2026-10' --metadata '<CSV>.metadata.json'
 ```
 
 What happens:
 
-1. **`cli.ingest_cost_command`:** with `--focus-version` set, it passes the file to
-   `_ingest_focus`. `_ingest_focus` opens PostgreSQL through `db.connection`, using `DATABASE_URL`.
+1. **`cli.billing_load_command`:** passes the file to `_load_focus_file`, which opens
+   PostgreSQL through `db.connection`, using `DATABASE_URL`.
 2. **`provider_billing.ingest_focus`, checks:**
    - the CSV is validated against the FOCUS catalogue for that version (`focus_dataset.validate_focus_data`)
    - the metadata file's `SourceSha256`, `RecordCount` and `FocusVersion` must match the CSV
@@ -166,7 +176,7 @@ ORDER BY 2, 1;
    - `inputs`: the earlier event that wrote this exact file (same path and SHA-256), so the
      lineage runs `api_request` → `file_download` → `transformation` (AWS) → `file_load`
 
-   `sunstone billing sync-gcp --ingest` records the same event. A source system that is not
+   `sunstone billing sync gcp --ingest` records the same event. A source system that is not
    `aws-focus:` or `gcp-focus:` gets no event, and a WARNING in the log says so.
 
 Inspect: the `file_load` event's `sha256` equals `ingestion_batch.source_sha256` for the batch

@@ -508,9 +508,10 @@ def test_cost_totals_are_kept_per_currency() -> None:
     }
 
 
-# --- The command: sunstone billing download-aws-focus -----------------------
+# --- The command: sunstone billing download aws -----------------------------
 
-COMMAND = ["billing", "download-aws-focus"]
+COMMAND = ["billing", "download", "aws"]
+NOVEMBER = ["--billing-period", "2026-11"]
 CONFIG_TEXT = """
 [aws]
 profile = "example-profile"
@@ -551,15 +552,15 @@ def test_the_command_downloads_prepares_and_prints_the_load_command(
 ) -> None:
     profiles_asked_for = use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
 
-    result = CliRunner().invoke(app, [*COMMAND, "--config", str(config_path)])
+    result = CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--config", str(config_path)])
 
     assert result.exit_code == 0, result.output
     assert profiles_asked_for == ["example-profile"]
     csv_path = tmp_path / "prepared" / "aws" / "2026-11" / "aws-focus_2026-11_20261117T180529Z.csv"
     assert csv_path.exists()
-    assert f"Prepared billing period 2026-11: {csv_path} (3 rows)" in result.stdout
+    assert f"Saved billing period 2026-11: {csv_path} (3 rows)" in result.stdout
     assert (
-        f"sunstone ingest cost '{csv_path}' --focus-version 1.2"
+        f"sunstone billing load '{csv_path}' --focus-version 1.2"
         " --source-system 'aws-focus:example-billing-bucket/focus-export'"
         " --snapshot-key 'billing-month:2026-11'"
         f" --metadata '{csv_path}.metadata.json'"
@@ -570,13 +571,13 @@ def test_the_command_reports_an_unchanged_billing_period(
     config_path: Path, download_times: list[datetime], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
-    CliRunner().invoke(app, [*COMMAND, "--config", str(config_path)])
+    CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--config", str(config_path)])
 
-    result = CliRunner().invoke(app, [*COMMAND, "--config", str(config_path)])
+    result = CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--config", str(config_path)])
 
     assert result.exit_code == 0, result.output
-    assert "Unchanged since the last download: billing period 2026-11" in result.stdout
-    assert "sunstone ingest cost" not in result.stdout
+    assert "Billing period 2026-11 is unchanged since the last download" in result.stdout
+    assert "sunstone billing load" not in result.stdout
 
 
 def test_a_dry_run_command_prints_what_it_would_download(
@@ -584,10 +585,12 @@ def test_a_dry_run_command_prints_what_it_would_download(
 ) -> None:
     use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
 
-    result = CliRunner().invoke(app, [*COMMAND, "--config", str(config_path), "--dry-run"])
+    result = CliRunner().invoke(
+        app, [*COMMAND, *NOVEMBER, "--config", str(config_path), "--dry-run"]
+    )
 
     assert result.exit_code == 0, result.output
-    assert "Would download: billing period 2026-11" in result.stdout
+    assert "Dry run: would download billing period 2026-11" in result.stdout
     assert not (tmp_path / "raw").exists()
 
 
@@ -596,10 +599,10 @@ def test_the_command_exits_with_2_when_the_export_has_no_files_yet(
 ) -> None:
     use_fake_s3(monkeypatch, FakeS3Client({}))
 
-    result = CliRunner().invoke(app, [*COMMAND, "--config", str(config_path)])
+    result = CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--config", str(config_path)])
 
     assert result.exit_code == 2
-    assert "No AWS FOCUS export files to download yet." in result.stdout
+    assert "No AWS FOCUS export files for billing period 2026-11 yet." in result.stdout
 
 
 def test_the_command_exits_with_1_and_logs_the_cause_when_listing_fails(
@@ -607,7 +610,7 @@ def test_the_command_exits_with_1_and_logs_the_cause_when_listing_fails(
 ) -> None:
     use_fake_s3(monkeypatch, FakeS3Client({}, fail_listing=True))
 
-    result = CliRunner().invoke(app, [*COMMAND, "--config", str(config_path)])
+    result = CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--config", str(config_path)])
 
     assert result.exit_code == 1
     assert "Downloading the AWS FOCUS export failed." in result.stderr
@@ -625,3 +628,31 @@ def test_the_command_refuses_an_invalid_billing_period(config_path: Path) -> Non
     without_colour = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
     message_words = " ".join(re.sub(r"[─-╿]", " ", without_colour).split())
     assert "'2026-13' is not a billing month in the form YYYY-MM" in message_words
+
+
+def test_the_command_downloads_the_current_month_by_default(
+    tmp_path: Path,
+    config_path: Path,
+    download_times: list[datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
+    monkeypatch.setattr("sunstone.cli.current_billing_period", lambda: "2026-11")
+
+    result = CliRunner().invoke(app, [*COMMAND, "--config", str(config_path)])
+
+    assert result.exit_code == 0, result.output
+    assert "Saved billing period 2026-11" in result.stdout
+
+
+def test_the_command_downloads_only_the_requested_month(
+    config_path: Path, download_times: list[datetime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
+
+    result = CliRunner().invoke(
+        app, [*COMMAND, "--billing-period", "2026-10", "--config", str(config_path)]
+    )
+
+    assert result.exit_code == 2
+    assert "No AWS FOCUS export files for billing period 2026-10 yet." in result.stdout

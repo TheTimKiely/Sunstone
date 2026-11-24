@@ -36,7 +36,7 @@ MAX_ROWS = 10000
 GOOGLE_CLOUD = "Google Cloud"
 AWS = "AWS"
 BILLING_PROVIDERS = (GOOGLE_CLOUD, AWS)
-# How a loaded charge's provider is recognised: `sunstone ingest cost` records a source_system
+# How a loaded charge's provider is recognised: `sunstone billing load` records a source_system
 # that starts with this prefix (see ingest_source_system in sunstone/billing/aws_focus.py and
 # sunstone/billing/gcp_focus.py).
 SOURCE_SYSTEM_PREFIX_BY_PROVIDER = {GOOGLE_CLOUD: "gcp-focus:", AWS: "aws-focus:"}

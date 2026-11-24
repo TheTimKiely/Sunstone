@@ -13,9 +13,9 @@ export tables automatically.
 
 | Command | Retrieves |
 | --- | --- |
-| `sunstone usage sync-gcp` | Provider cost-and-usage records, including metered quantities, units, billed cost, and effective cost |
-| `sunstone usage sync-gcp --telemetry` | The same provider records, plus application evidence and Cloud Monitoring operational metrics |
-| `sunstone billing sync-gcp` | Provider billing records and financial totals, without operational telemetry |
+| `sunstone usage sync gcp` | Provider cost-and-usage records, including metered quantities, units, billed cost, and effective cost |
+| `sunstone usage sync gcp --telemetry` | The same provider records, plus application evidence and Cloud Monitoring operational metrics |
+| `sunstone billing sync gcp` | Provider billing records and financial totals, without operational telemetry |
 
 Telemetry is **off by default**. Neither default command scans local application
 files, queries `lab_ai_requests_v1`, calls Cloud Monitoring, or reads/writes
@@ -24,19 +24,19 @@ files, queries `lab_ai_requests_v1`, calls Cloud Monitoring, or reads/writes
 Get provider cost-and-usage for an export month:
 
 ```powershell
-sunstone usage sync-gcp --period 2026-11
+sunstone usage sync gcp --period 2026-11
 ```
 
 Also retrieve operational telemetry:
 
 ```powershell
-sunstone usage sync-gcp --period 2026-11 --telemetry
+sunstone usage sync gcp --period 2026-11 --telemetry
 ```
 
 Retrieve provider billing data only:
 
 ```powershell
-sunstone billing sync-gcp --billing-period 2026-11
+sunstone billing sync gcp --billing-period 2026-11
 ```
 
 Add `--ingest` to either command to apply pending database migrations and ingest
@@ -44,8 +44,8 @@ provider charges into `fact_cost`. Application telemetry is ingested into
 `fact_ai_usage` only through the usage command with `--telemetry`:
 
 ```powershell
-sunstone usage sync-gcp --period 2026-11 --telemetry --ingest
-sunstone billing sync-gcp --billing-period 2026-11 --ingest
+sunstone usage sync gcp --period 2026-11 --telemetry --ingest
+sunstone billing sync gcp --billing-period 2026-11 --ingest
 ```
 
 Both commands read Google's provider cost-and-usage export as their financial
@@ -93,7 +93,7 @@ To check only saved application evidence, without contacting cloud or database
 services, use the usage command with both explicit flags:
 
 ```powershell
-sunstone usage sync-gcp --period 2026-11 --telemetry --local-only
+sunstone usage sync gcp --period 2026-11 --telemetry --local-only
 ```
 
 `--local-only` requires `--telemetry` and cannot be combined with `--ingest`.
@@ -215,7 +215,7 @@ that exporter produces a version 1.2 file.
 
 ```powershell
 sunstone focus validate provider.csv --focus-version 1.4
-sunstone ingest cost provider.csv --focus-version 1.4 --source-system provider-billing-account --snapshot-key billing-month-2026-11 --metadata provider.metadata.json
+sunstone billing load provider.csv --focus-version 1.4 --source-system provider-billing-account --snapshot-key billing-month-2026-11 --metadata provider.metadata.json
 sunstone metrics explain UC-UNALLOCATED
 ```
 
@@ -227,9 +227,9 @@ mode must match the file being imported. Preserve both landing files for audit.
 For supporting datasets:
 
 ```powershell
-sunstone ingest focus invoice-detail.csv --dataset invoice-detail --focus-version 1.4 --source-system provider-billing-account --snapshot-key billing-month-2026-11
-sunstone ingest focus billing-period.csv --dataset billing-period --focus-version 1.4 --source-system provider-billing-account --snapshot-key billing-month-2026-11
-sunstone ingest focus contract-commitment.csv --dataset contract-commitment --focus-version 1.4 --source-system provider-contracts --snapshot-key active-contracts
+sunstone billing load invoice-detail.csv --dataset invoice-detail --focus-version 1.4 --source-system provider-billing-account --snapshot-key billing-month-2026-11
+sunstone billing load billing-period.csv --dataset billing-period --focus-version 1.4 --source-system provider-billing-account --snapshot-key billing-month-2026-11
+sunstone billing load contract-commitment.csv --dataset contract-commitment --focus-version 1.4 --source-system provider-contracts --snapshot-key active-contracts
 ```
 
 Files without explicit business attribution land under `UC-UNALLOCATED`, with
@@ -326,14 +326,14 @@ or pass them as `--table`, `--query-project` and `--maximum-bytes-billed`.
 The download first runs a free BigQuery dry run, logs how many bytes the query
 would scan, and refuses if that is more than the cap. It then creates
 `data/raw/gcp/2026-11/gcp-focus_2026-11_<download time>.csv` and its metadata
-sidecar, and prints the exact `sunstone ingest cost` command for them. Run that
+sidecar, and prints the exact `sunstone billing load` command for them. Run that
 printed command: its `--source-system` and `--snapshot-key` values must be the
 same every time a month is loaded, so that reloading replaces the month's rows
 instead of adding to them.
 
 ```powershell
-sunstone billing download-gcp-focus --billing-period 2026-11 --sub-account 'your-gcp-project-id'
-# then run the "sunstone ingest cost ..." command it prints
+sunstone billing download gcp --billing-period 2026-11 --sub-account 'your-gcp-project-id'
+# then run the "sunstone billing load ..." command it prints
 sunstone metrics explain UC-UNALLOCATED
 ```
 
@@ -343,8 +343,11 @@ discard non-regular charges, expand credits into duplicate costs, or calculate
 amortization itself. Query parameters and the maximum billed-byte limit
 (`maximum_bytes_billed` in `config.toml`) bound the read. `--query-project` and
 `--location` can select the query billing project/location. Each download
-creates new files; the default name includes the download time, and an existing
-file is never overwritten. Keep the same source/snapshot identifiers when
+creates new files whose names include the download time, and an existing file
+is never overwritten. If the rows match the last download of that month (in any
+order), nothing new is saved unless you pass `--force`; BigQuery has no free way
+to tell whether a month changed, so the query has still run. `--dry-run` runs
+only the free dry run and saves nothing. Keep the same source/snapshot identifiers when
 importing the same scope.
 
 The export query can incur BigQuery charges. Normal imports and schema
@@ -363,7 +366,7 @@ boundary and import its output using the actual emitted version.
 AWS Data Exports is the AWS Billing feature that writes billing data as files
 to an S3 bucket on a schedule. Sunstone downloads its **FOCUS 1.2** export in
 **Parquet** format, keeps the files exactly as delivered, and prepares one CSV
-per billing period for the same `sunstone ingest cost` importer.
+per billing period for the same `sunstone billing load` importer.
 
 ### One-time setup
 
@@ -406,14 +409,16 @@ A new export can take up to 24 hours to deliver its first files.
 ### Download and load
 
 ```powershell
-sunstone billing download-aws-focus --dry-run                  # list what would be downloaded
-sunstone billing download-aws-focus                            # every billing period that changed
-sunstone billing download-aws-focus --billing-period 2026-11   # one month; repeat the option for more
-# then run each "sunstone ingest cost ..." command it prints
+sunstone billing download aws --dry-run                  # check the current month; save nothing
+sunstone billing download aws                            # the current month (UTC)
+sunstone billing download aws --billing-period 2026-11   # one chosen month
+# then run the "sunstone billing load ..." command it prints
 ```
 
-For each billing period whose files changed since the last download, the
-command:
+Each run downloads one billing month, the current month (UTC) unless
+`--billing-period` names another. If the month's files are unchanged since the
+last download (same ETags and sizes), nothing is downloaded unless you pass
+`--force`. Otherwise the command:
 
 1. **Lists** the export's Parquet files under
    `<prefix>/<export_name>/data/BILLING_PERIOD=YYYY-MM/`.
@@ -471,7 +476,7 @@ events, one JSON object per line, in `data/provenance/events.jsonl`. Events from
 one command share a run ID, which is also printed in the log, and each records
 its source, destination, row count, size, SHA-256, FOCUS version, billing
 period, duration, and success or failure. A preparation event lists the
-download events it used. The file is append-only. `sunstone billing sync-gcp`
+download events it used. The file is append-only. `sunstone billing sync gcp`
 records events for its FOCUS download; its audit queries do not yet record
 events. Loading events into PostgreSQL is planned.
 

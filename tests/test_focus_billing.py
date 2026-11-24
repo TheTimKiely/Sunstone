@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from decimal import Decimal
 
 import pytest
@@ -235,9 +236,10 @@ def test_focus_validate_cli_reports_schema_scope_and_cost_requires_snapshot(tmp_
     assert result.exit_code == 0, result.output
     assert "ingestion schema=OK" in result.output
     assert "official FOCUS Validator" in result.output
-    result = runner.invoke(cli.app, ["ingest", "cost", str(path), "--focus-version", "1.4"])
-    assert result.exit_code == 1
-    assert "--source-system and --snapshot-key" in result.output
+    result = runner.invoke(cli.app, ["billing", "load", str(path), "--focus-version", "1.4"])
+    assert result.exit_code == 2  # a provider file needs its source system and snapshot key
+    without_colour = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "Missing option" in without_colour and "--source-system" in without_colour
 
 
 @pytest.mark.parametrize(

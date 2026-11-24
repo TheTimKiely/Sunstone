@@ -60,7 +60,7 @@ def estimates_panel(
             "the command below; missing prices are not zero cost."
         )
         st.code(
-            f"sunstone pricing sync-gcp --period {period} --currency {currency}",
+            f"sunstone pricing sync gcp --period {period} --currency {currency}",
             language="powershell",
         )
         return

@@ -26,6 +26,7 @@ from sunstone.focus_dataset import (
     GCP_NATIVE_PROFILE,
     columns,
     focus_csv_bytes,
+    read_focus_csv,
     validate_focus_data,
 )
 from sunstone.logging_setup import human_size
@@ -54,7 +55,7 @@ def landing_path(raw_data_dir: Path, billing_period: str, downloaded_at: datetim
 
 
 def ingest_source_system(table: str, sub_account: str | None) -> str:
-    """The source name `sunstone ingest cost` records for these charges.
+    """The source name `sunstone billing load` records for these charges.
 
     The loader treats each source system and snapshot key pair as one complete
     scope, and every load replaces that scope's earlier rows. Keeping this name
@@ -64,10 +65,37 @@ def ingest_source_system(table: str, sub_account: str | None) -> str:
     return f"gcp-focus:{table}:project={sub_account or '*'}"
 
 
-def download_gcp_focus_export(
+def find_latest_download(raw_data_dir: Path, billing_period: str) -> Path | None:
+    """The most recent landed CSV for this billing month, or None if there is none.
+
+    Landed file names end with the download time (see landing_path), so the
+    names sort in download order.
+    """
+    folder = raw_data_dir / PROVIDER / billing_period
+    downloads = sorted(folder.glob(f"gcp-focus_{billing_period}_*.csv"))
+    return downloads[-1] if downloads else None
+
+
+def has_same_charge_rows(earlier_csv: bytes, new_csv: bytes) -> bool:
+    """Whether two downloads hold the same charge rows, in any order.
+
+    BigQuery does not promise a row order, so the rows are compared as sorted
+    lists rather than by file checksum.
+    """
+    earlier_headers, earlier_rows = read_focus_csv(earlier_csv)
+    new_headers, new_rows = read_focus_csv(new_csv)
+    if earlier_headers != new_headers:
+        return False
+
+    def sorted_rows(rows: list[dict[str, str]]) -> list[str]:
+        return sorted(json.dumps(row, sort_keys=True) for row in rows)
+
+    return sorted_rows(earlier_rows) == sorted_rows(new_rows)
+
+
+def estimate_gcp_focus_download(
     table: str,
     billing_period: str,
-    output: Path,
     *,
     provenance_run: ProvenanceRun,
     sub_account: str | None = None,
@@ -75,27 +103,52 @@ def download_gcp_focus_export(
     location: str = "US",
     maximum_bytes_billed: int = 1_000_000_000,
     client: Any = None,
-) -> tuple[Path, Path]:
-    """Land one complete invoice month as a CSV and a metadata file; return both paths.
+) -> int:
+    """Run only the free dry run for one billing month and return the bytes it would scan.
 
-    Invalid inputs, or an output file that already exists, are refused before
-    BigQuery is contacted. Earlier downloads are never overwritten.
+    This is what `sunstone billing download gcp --dry-run` does: nothing is
+    queried for real, billed, or saved.
+    """
+    query, params, client, request_parameters = _prepare_query(
+        table, billing_period, sub_account, query_project, location, maximum_bytes_billed, client
+    )
+    return _estimate_bytes_processed(
+        client,
+        query,
+        params,
+        location=location,
+        table=table,
+        billing_period=billing_period,
+        request_parameters=request_parameters,
+        provenance_run=provenance_run,
+    )
+
+
+def _prepare_query(
+    table: str,
+    billing_period: str,
+    sub_account: str | None,
+    query_project: str | None,
+    location: str,
+    maximum_bytes_billed: int,
+    client: Any,
+) -> tuple[str, list[Any], Any, dict[str, Any]]:
+    """Check the inputs, then build the query, its parameters, the client and the logged parameters.
+
+    Invalid inputs are refused here, before BigQuery is contacted.
     """
     if not TABLE_ID_PATTERN.fullmatch(table):
         raise ValueError("Expected a fully qualified native Google FOCUS billing table ID")
     if not BILLING_PERIOD_PATTERN.fullmatch(billing_period):
         raise ValueError("billing_period must be YYYY-MM")
+    if maximum_bytes_billed <= 0:
+        raise ValueError("maximum_bytes_billed must be positive")
     start = datetime.strptime(billing_period, "%Y-%m").replace(tzinfo=UTC)
     end = (
         start.replace(year=start.year + 1, month=1)
         if start.month == 12
         else start.replace(month=start.month + 1)
     )
-    if maximum_bytes_billed <= 0:
-        raise ValueError("maximum_bytes_billed must be positive")
-    metadata_path = output.with_suffix(output.suffix + ".metadata.json")
-    if output.exists() or metadata_path.exists():
-        raise FileExistsError("Choose a new output filename to retain earlier billing evidence")
     try:
         from google.cloud import bigquery
     except ImportError as exc:
@@ -126,6 +179,39 @@ def download_gcp_focus_export(
         "Location": location,
         "MaximumBytesBilled": maximum_bytes_billed,
     }
+    return query, params, client, request_parameters
+
+
+def download_gcp_focus_export(
+    table: str,
+    billing_period: str,
+    output: Path,
+    *,
+    provenance_run: ProvenanceRun,
+    sub_account: str | None = None,
+    query_project: str | None = None,
+    location: str = "US",
+    maximum_bytes_billed: int = 1_000_000_000,
+    client: Any = None,
+    previous_download: Path | None = None,
+) -> tuple[Path, Path] | None:
+    """Land one complete invoice month as a CSV and a metadata file; return both paths.
+
+    Invalid inputs, or an output file that already exists, are refused before
+    BigQuery is contacted. Earlier downloads are never overwritten.
+
+    When previous_download is given and the query returns the same charge rows
+    it holds, nothing is saved and None is returned. BigQuery has no free way
+    to tell whether a month changed, so the query has already run (and been
+    billed) by then; the check only avoids saving a duplicate.
+    """
+    metadata_path = output.with_suffix(output.suffix + ".metadata.json")
+    if output.exists() or metadata_path.exists():
+        raise FileExistsError("Choose a new output filename to retain earlier billing evidence")
+    query, params, client, request_parameters = _prepare_query(
+        table, billing_period, sub_account, query_project, location, maximum_bytes_billed, client
+    )
+    from google.cloud import bigquery
 
     # DATA FLOW step 5 (GCP): the requests to Google Cloud, a free dry run and then the query.
     # Step 1: the dry run, so the cost of the query is known before it runs.
@@ -168,6 +254,30 @@ def download_gcp_focus_export(
             raise ValueError(
                 "Google FOCUS export failed ingestion checks: " + "; ".join(report.errors)
             )
+        if previous_download is not None and has_same_charge_rows(
+            previous_download.read_bytes(), data
+        ):
+            # The query ran and was billed, so it is still recorded; no file is saved.
+            provenance_run.record_event(
+                event_type="api_request",
+                provider=PROVIDER,
+                source=f"BigQuery query on {table}",
+                status="success",
+                request_parameters=request_parameters,
+                row_count=len(rows),
+                focus_version=GCP_FOCUS_VERSION,
+                billing_period=billing_period,
+                duration_seconds=time.monotonic() - started,
+            )
+            logger.info(
+                "Google Cloud FOCUS export for billing period %s is unchanged since %s "
+                "(%s rows; BigQuery billed %s); no new files saved.",
+                billing_period,
+                previous_download,
+                f"{len(rows):,}",
+                human_size(job.total_bytes_billed or 0),
+            )
+            return None
         metadata = {
             "SourceTable": table,
             "FocusVersion": GCP_FOCUS_VERSION,

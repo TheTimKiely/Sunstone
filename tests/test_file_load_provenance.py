@@ -114,7 +114,7 @@ def test_billing_period_and_table_come_from_the_snapshot_key_and_dataset() -> No
     assert destination_table("cost_and_usage") == "sunstone.fact_cost"
 
 
-def test_ingest_cost_records_a_file_load_event(tmp_path: Path, monkeypatch) -> None:
+def test_billing_load_records_a_file_load_event(tmp_path: Path, monkeypatch) -> None:
     events_path = tmp_path / "events.jsonl"
     monkeypatch.setenv("SUNSTONE_PROVENANCE_EVENTS_PATH", str(events_path))
     monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path / "logs"))
@@ -127,8 +127,8 @@ def test_ingest_cost_records_a_file_load_event(tmp_path: Path, monkeypatch) -> N
     monkeypatch.setattr(cli, "connection", no_database)
     monkeypatch.setattr(cli, "ingest_focus", lambda *args, **kwargs: 1)
     command = [
-        "ingest",
-        "cost",
+        "billing",
+        "load",
         str(csv_path),
         "--focus-version",
         "1.2",

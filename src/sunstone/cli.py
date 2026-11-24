@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import time
 import traceback
@@ -21,7 +22,7 @@ from sunstone.db import connection, initialize_database
 from sunstone.focus import convert_to_focus, focus_converter_path
 from sunstone.focus_dataset import validate_focus_data
 from sunstone.ingestion import ingest_cost, ingest_labor, ingest_usage
-from sunstone.logging_setup import configure_logging
+from sunstone.logging_setup import configure_logging, human_size
 from sunstone.provenance import BILLING_PERIOD_PATTERN, ProvenanceRun, record_file_load
 from sunstone.provider_billing import (
     billing_month_snapshot_key,
@@ -33,27 +34,51 @@ from sunstone.validation import infer_domain, validate_csv, validate_database
 
 logger = logging.getLogger(__name__)
 
-# Exit code for "the AWS export has no files to download yet", so a scheduler
-# can tell it apart from success (0) and from an error (1).
-NO_EXPORT_FILES_EXIT_CODE = 2
+# Exit code for "there is nothing to download for this billing month yet", so a
+# scheduler can tell it apart from success (0) and from an error (1).
+NOTHING_TO_DOWNLOAD_EXIT_CODE = 2
 
 
+# Command names follow `sunstone <data area> <action> <provider> [--options]`: each word is a
+# level of the command tree with its own --help, and options carry the variations.
+#
 # DATA FLOW step 1 (both): the `sunstone` command starts here. pyproject.toml maps
-# `sunstone = "sunstone.cli:app"`, and Typer dispatches `sunstone billing ...` to billing_app
-# and `sunstone ingest ...` to ingest_app (see the add_typer calls below).
+# `sunstone = "sunstone.cli:app"`, and Typer dispatches `sunstone billing download aws` to
+# billing_app, then billing_download_app, then its "aws" command (see the add_typer calls below).
 # Full walkthrough: docs/DATA_FLOW_WALKTHROUGH.md. List every step: grep -rn "DATA FLOW" src
 app = typer.Typer(no_args_is_help=True, help="Sunstone AI value-realization toolkit.")
 db_app = typer.Typer(no_args_is_help=True, help="Database commands.")
-ingest_app = typer.Typer(no_args_is_help=True, help="Ingest starter data domains.")
+ingest_app = typer.Typer(
+    no_args_is_help=True,
+    help="Load Sunstone-format CSV files (usage, cost, labor). "
+    "Provider FOCUS files use `sunstone billing load`.",
+)
 metrics_app = typer.Typer(no_args_is_help=True, help="Compute/report starter metrics.")
 focus_app = typer.Typer(no_args_is_help=True, help="Orchestrate external FOCUS tooling.")
 sample_app = typer.Typer(no_args_is_help=True, help="Load Sunstone sample data.")
-billing_app = typer.Typer(no_args_is_help=True, help="Provider billing exports and ingestion.")
+billing_app = typer.Typer(
+    no_args_is_help=True,
+    help="Provider billing data: download FOCUS exports and load them into PostgreSQL.",
+)
+billing_download_app = typer.Typer(
+    no_args_is_help=True,
+    help="Download one billing month of a provider's FOCUS export into data/raw/.",
+)
+billing_sync_app = typer.Typer(
+    no_args_is_help=True,
+    help="Audit and download a provider's billing data in one step, optionally loading it.",
+)
 usage_app = typer.Typer(
     no_args_is_help=True, help="Provider cost-and-usage, with optional operational telemetry."
 )
+usage_sync_app = typer.Typer(
+    no_args_is_help=True, help="Get a provider's cost-and-usage for one month."
+)
 pricing_app = typer.Typer(
     no_args_is_help=True, help="Dated public price catalogs, separate from reported charges."
+)
+pricing_sync_app = typer.Typer(
+    no_args_is_help=True, help="Retrieve a provider's public prices for one month."
 )
 
 app.add_typer(db_app, name="db")
@@ -62,8 +87,12 @@ app.add_typer(metrics_app, name="metrics")
 app.add_typer(focus_app, name="focus")
 app.add_typer(sample_app, name="sample")
 app.add_typer(billing_app, name="billing")
+billing_app.add_typer(billing_download_app, name="download")
+billing_app.add_typer(billing_sync_app, name="sync")
 app.add_typer(usage_app, name="usage")
+usage_app.add_typer(usage_sync_app, name="sync")
 app.add_typer(pricing_app, name="pricing")
+pricing_app.add_typer(pricing_sync_app, name="sync")
 
 
 @app.callback()
@@ -72,7 +101,7 @@ def configure_logging_for_command() -> None:
     configure_logging(Settings.from_env().log_dir)
 
 
-@pricing_app.command("sync-gcp")
+@pricing_sync_app.command("gcp")
 def pricing_sync_gcp(
     period: str = typer.Option(
         ...,
@@ -163,53 +192,33 @@ def _ingest(path: Path, domain: str) -> None:
 
 @ingest_app.command("usage")
 def ingest_usage_command(path: Path = typer.Argument(..., exists=True, dir_okay=False)) -> None:
+    """Load a Sunstone-format AI usage CSV, such as data/sample/ai_usage.csv."""
     _ingest(path, "usage")
 
 
 @ingest_app.command("cost")
-def ingest_cost_command(
-    path: Path = typer.Argument(..., exists=True, dir_okay=False),
-    focus_version: str | None = typer.Option(
-        None,
-        "--focus-version",
-        help="Provider FOCUS version, 1.0–1.4. Omit only for legacy Sunstone CSVs.",
-    ),
-    source_system: str | None = typer.Option(None, "--source-system"),
-    snapshot_key: str | None = typer.Option(
-        None, "--snapshot-key", help="Stable name of a complete, nonoverlapping billing scope."
-    ),
-    use_case: str | None = typer.Option(None, "--use-case"),
-    workload: str | None = typer.Option(None, "--workload"),
-    metadata: Path | None = typer.Option(None, "--metadata", exists=True, dir_okay=False),
-    allow_empty: bool = typer.Option(False, "--allow-empty"),
+def ingest_cost_command(path: Path = typer.Argument(..., exists=True, dir_okay=False)) -> None:
+    """Load a Sunstone-format cost CSV, such as data/sample/focus_cost.csv.
+
+    Provider FOCUS exports from `sunstone billing download` are loaded with
+    `sunstone billing load` instead.
+    """
+    _ingest(path, "cost")
+
+
+def _load_focus_file(
+    path: Path,
+    version: str,
+    source_system: str,
+    snapshot_key: str,
+    dataset: str,
+    use_case: str | None,
+    workload: str | None,
+    metadata: Path | None,
+    allow_empty: bool,
 ) -> None:
-    # DATA FLOW step 8 (both): `sunstone ingest cost <csv> --focus-version ...` lands here.
-    # The download commands print this command line; you run it yourself. With
-    # --focus-version it goes to _ingest_focus, then provider_billing.ingest_focus.
-    if focus_version:
-        _ingest_focus(
-            path,
-            focus_version,
-            source_system,
-            snapshot_key,
-            "cost_and_usage",
-            use_case,
-            workload,
-            metadata,
-            allow_empty,
-        )
-    elif any((source_system, snapshot_key, use_case, workload, metadata, allow_empty)):
-        _fail(ValueError("Provider import options require --focus-version"))
-    else:
-        _ingest(path, "cost")
-
-
-def _ingest_focus(
-    path, version, source_system, snapshot_key, dataset, use_case, workload, metadata, allow_empty
-):
+    """Load one provider FOCUS file into PostgreSQL and record its file_load provenance event."""
     try:
-        if not source_system or not snapshot_key:
-            raise ValueError("Provider snapshots require --source-system and --snapshot-key")
         dataset_name = dataset.replace("-", "_")
         provenance_run = ProvenanceRun.start(Settings.from_env().provenance_events_path)
         # What the file_load provenance event records, whether the load succeeds or fails.
@@ -266,12 +275,23 @@ def _ingest_focus(
         _fail(exc)
 
 
-@ingest_app.command("focus")
-def ingest_focus_command(
-    path: Path = typer.Argument(..., exists=True, dir_okay=False),
-    focus_version: str = typer.Option(..., "--focus-version"),
-    source_system: str = typer.Option(..., "--source-system"),
-    snapshot_key: str = typer.Option(..., "--snapshot-key"),
+@billing_app.command("load")
+def billing_load_command(
+    path: Path = typer.Argument(..., exists=True, dir_okay=False, help="The FOCUS CSV to load."),
+    focus_version: str = typer.Option(
+        ..., "--focus-version", help="FOCUS version of the file, 1.0 to 1.4."
+    ),
+    source_system: str = typer.Option(
+        ...,
+        "--source-system",
+        help="Where the file came from, such as aws-focus:<bucket>/<export>. "
+        "The download commands print it.",
+    ),
+    snapshot_key: str = typer.Option(
+        ...,
+        "--snapshot-key",
+        help="Name of the complete scope this file replaces, such as billing-month:2026-11.",
+    ),
     dataset: str = typer.Option(
         "cost-and-usage",
         "--dataset",
@@ -279,11 +299,26 @@ def ingest_focus_command(
     ),
     use_case: str | None = typer.Option(None, "--use-case"),
     workload: str | None = typer.Option(None, "--workload"),
-    metadata: Path | None = typer.Option(None, "--metadata", exists=True, dir_okay=False),
-    allow_empty: bool = typer.Option(False, "--allow-empty"),
+    metadata: Path | None = typer.Option(
+        None,
+        "--metadata",
+        exists=True,
+        dir_okay=False,
+        help="The .metadata.json file saved next to the CSV; its checksum and row count are checked.",
+    ),
+    allow_empty: bool = typer.Option(
+        False, "--allow-empty", help="Allow an empty file, which clears this scope's charges."
+    ),
 ) -> None:
-    """Import a complete provider FOCUS dataset without Sunstone-specific columns."""
-    _ingest_focus(
+    """Load one provider FOCUS file into PostgreSQL, replacing that scope's earlier rows.
+
+    The same command for every provider: `sunstone billing download aws` and
+    `sunstone billing download gcp` both print the exact command to run.
+    Loading the same billing month twice never duplicates charges.
+    """
+    # DATA FLOW step 8 (both): `sunstone billing load <csv> ...` lands here, then goes to
+    # _load_focus_file and provider_billing.ingest_focus.
+    _load_focus_file(
         path,
         focus_version,
         source_system,
@@ -331,144 +366,86 @@ def _check_billing_period(value: str | None) -> str | None:
     return value
 
 
-def _check_billing_periods(values: list[str] | None) -> list[str] | None:
-    for value in values or []:
-        _check_billing_period(value)
-    return values
-
-
 def _powershell_quote(value: object) -> str:
     """Quote a value for a PowerShell command line: wrap it in single quotes, doubling any inside."""
     return "'" + str(value).replace("'", "''") + "'"
 
 
-@billing_app.command("download-gcp-focus")
-def download_gcp_focus_command(
-    billing_period: str = typer.Option(
-        ...,
-        "--billing-period",
-        callback=_check_billing_period,
-        metavar="YYYY-MM",
-        help="Invoice billing month.",
-    ),
-    table: str | None = typer.Option(
-        None,
-        "--table",
-        help="Full project.dataset.gcp_billing_export_focus_ACCOUNT table ID. Default: table in config.toml.",
-    ),
-    project: str | None = typer.Option(
-        None,
-        "--query-project",
-        help="Project billed for the query. Default: query_project in config.toml.",
-    ),
-    maximum_bytes_billed: int | None = typer.Option(
-        None,
-        "--maximum-bytes-billed",
-        min=1,
-        help="Refuse a query that would bill more bytes than this. Default: maximum_bytes_billed in config.toml.",
-    ),
-    sub_account: str | None = typer.Option(
-        None, "--sub-account", help="Optional exact FOCUS SubAccountId filter."
-    ),
-    location: str = typer.Option(
-        "US", "--location", help="BigQuery location of the billing export dataset."
-    ),
-    output: Path | None = typer.Option(
-        None,
-        "--output",
-        help="New landing CSV; existing files are never overwritten. "
-        "Default: data/raw/gcp/<billing period>/gcp-focus_<billing period>_<download time>.csv",
-    ),
-    # The backslash stops the help formatter from reading [gcp] as a style tag and hiding it.
-    config: Path = typer.Option(
-        PROVIDER_CONFIG_PATH,
-        "--config",
-        dir_okay=False,
-        help="Settings file with the \\[gcp] section.",
-    ),
+# --- sunstone billing download <provider> ----------------------------------------------------
+# Both providers share these options and messages, so the two commands look and act the same;
+# only the source (and the source's own settings) differ.
+
+BILLING_PERIOD_OPTION = typer.Option(
+    None,
+    "--billing-period",
+    callback=_check_billing_period,
+    metavar="YYYY-MM",
+    help="The billing month to download. Default: the current month (UTC).",
+)
+DRY_RUN_OPTION = typer.Option(
+    False, "--dry-run", help="Only check what would be downloaded; save nothing."
+)
+FORCE_OPTION = typer.Option(
+    False,
+    "--force",
+    help="Save the month again even if it is unchanged since the last download.",
+)
+
+
+def current_billing_period() -> str:
+    """The current billing month in UTC, as YYYY-MM: the default for downloads."""
+    return datetime.now(UTC).strftime("%Y-%m")
+
+
+def _echo_unchanged(billing_period: str) -> None:
+    typer.echo(
+        f"Billing period {billing_period} is unchanged since the last download; nothing was "
+        "saved. Use --force to save it again."
+    )
+
+
+def _echo_saved_and_load_command(
+    billing_period: str,
+    csv_path: Path,
+    row_count: int,
+    focus_version: str,
+    source_system: str,
+    metadata_path: Path,
 ) -> None:
-    """Download one billing month of Google Cloud's FOCUS billing export from BigQuery.
-
-    Runs a free BigQuery dry run first, logs the bytes the query would scan,
-    and refuses if that is over the cap. Saves the rows unchanged as a CSV with
-    a metadata file, then prints the command that loads them. Options left out
-    come from the gcp settings in config.toml. Exit codes: 0 success, 1 error.
-    """
-    try:
-        from sunstone.billing.gcp_focus import (
-            download_gcp_focus_export,
-            ingest_source_system,
-            landing_path,
-        )
-
-        # DATA FLOW step 2 (GCP): `sunstone billing download-gcp-focus` lands here.
-        # DATA FLOW step 3 (GCP): settings. Options left out come from the [gcp] section of
-        # config.toml (BigQuery table, query project, byte cap); .env gives the data folders.
-        # Steps 4 to 6 (authenticate, dry run and query, land) happen in download_gcp_focus_export.
-        # There is no step 7 for Google Cloud: the landed CSV is loaded as it is.
-        if table is None or project is None or maximum_bytes_billed is None:
-            gcp_settings = load_gcp_billing_export_settings(config)
-            table = table or gcp_settings.table
-            project = project or gcp_settings.query_project
-            maximum_bytes_billed = maximum_bytes_billed or gcp_settings.maximum_bytes_billed
-        settings = Settings.from_env()
-        output = output or landing_path(settings.raw_data_dir, billing_period, datetime.now(UTC))
-        provenance_run = ProvenanceRun.start(settings.provenance_events_path)
-        csv_path, metadata_path = download_gcp_focus_export(
-            table,
-            billing_period,
-            output,
-            provenance_run=provenance_run,
-            sub_account=sub_account,
-            query_project=project,
-            location=location,
-            maximum_bytes_billed=maximum_bytes_billed,
-        )
-    except Exception as err:
-        logger.exception("Downloading the Google Cloud FOCUS export failed.")
-        raise typer.Exit(code=1) from err
-
-    typer.echo(f"Saved provider charges: {csv_path}\nSaved export metadata: {metadata_path}")
+    typer.echo(f"Saved billing period {billing_period}: {csv_path} ({row_count:,} rows)")
     typer.echo("Load it with (PowerShell):")
     typer.echo(
-        f"sunstone ingest cost {_powershell_quote(csv_path)}"
-        " --focus-version 1.2"
-        f" --source-system {_powershell_quote(ingest_source_system(table, sub_account))}"
+        f"sunstone billing load {_powershell_quote(csv_path)}"
+        f" --focus-version {focus_version}"
+        f" --source-system {_powershell_quote(source_system)}"
         f" --snapshot-key {_powershell_quote(billing_month_snapshot_key(billing_period))}"
         f" --metadata {_powershell_quote(metadata_path)}"
     )
 
 
-@billing_app.command("download-aws-focus")
-def download_aws_focus_command(
-    billing_periods: list[str] | None = typer.Option(
-        None,
-        "--billing-period",
-        callback=_check_billing_periods,
-        metavar="YYYY-MM",
-        help="Only this billing month; repeat for several. Default: every billing period in the export.",
-    ),
-    force: bool = typer.Option(
-        False,
-        "--force",
-        help="Download billing periods again even if their S3 files have not changed.",
-    ),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Only list what would be downloaded."),
+@billing_download_app.command("aws")
+def download_aws_command(
+    billing_period: str | None = BILLING_PERIOD_OPTION,
+    dry_run: bool = DRY_RUN_OPTION,
+    force: bool = FORCE_OPTION,
     # The backslash stops the help formatter from reading [aws] as a style tag and hiding it.
     config: Path = typer.Option(
         PROVIDER_CONFIG_PATH,
         "--config",
         dir_okay=False,
-        help="Settings file with the \\[aws] section.",
+        help="Settings file with the \\[aws] section (bucket, export name, AWS profile).",
     ),
 ) -> None:
-    """Download the AWS Data Exports FOCUS export from S3 and prepare it for loading.
+    """Download one billing month of the AWS Data Exports FOCUS export from S3.
 
-    Saves each billing period's Parquet files unchanged under data/raw/aws/, and
-    a CSV for `sunstone ingest cost` under data/prepared/aws/, then prints the
-    command that loads it. Exit codes: 0 success, 1 error, 2 no export files
-    found yet (Click also uses 2 for a mistyped command line).
+    Saves the month's Parquet files unchanged under data/raw/aws/, joins them
+    into one CSV under data/prepared/aws/, and prints the `sunstone billing
+    load` command. A month whose S3 files have not changed since the last
+    download is skipped without downloading anything.
+
+    Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
     """
+    billing_period = billing_period or current_billing_period()
     try:
         from sunstone.billing import (
             aws_focus,
@@ -477,7 +454,7 @@ def download_aws_focus_command(
         logger.exception('AWS support is not installed. Run: pip install -e ".[aws]"')
         raise typer.Exit(code=1) from err
     try:
-        # DATA FLOW step 2 (AWS): `sunstone billing download-aws-focus` lands here.
+        # DATA FLOW step 2 (AWS): `sunstone billing download aws` lands here.
         # DATA FLOW step 3 (AWS): settings. The [aws] section of config.toml gives the bucket,
         # export name and AWS profile; .env gives the data folders. One ProvenanceRun (run_id)
         # ties together every event this command writes to data/provenance/events.jsonl.
@@ -491,7 +468,7 @@ def download_aws_focus_command(
             provenance_run,
             settings.raw_data_dir,
             settings.prepared_data_dir,
-            billing_periods=set(billing_periods) if billing_periods else None,
+            billing_periods={billing_period},
             force=force,
             dry_run=dry_run,
         )
@@ -499,26 +476,137 @@ def download_aws_focus_command(
         logger.exception("Downloading the AWS FOCUS export failed.")
         raise typer.Exit(code=1) from err
 
-    for billing_period in result.unchanged_billing_periods:
-        typer.echo(f"Unchanged since the last download: billing period {billing_period}")
-    if dry_run:
-        for billing_period in result.changed_billing_periods:
-            typer.echo(f"Would download: billing period {billing_period}")
+    if billing_period in result.unchanged_billing_periods:
+        _echo_unchanged(billing_period)
+        return
+    if dry_run and billing_period in result.changed_billing_periods:
+        typer.echo(f"Dry run: would download billing period {billing_period} from S3.")
+        return
     for prepared in result.prepared_files:
-        typer.echo(
-            f"Prepared billing period {prepared.billing_period}: {prepared.csv_path} ({prepared.row_count:,} rows)"
+        _echo_saved_and_load_command(
+            prepared.billing_period,
+            prepared.csv_path,
+            prepared.row_count,
+            export_settings.focus_version,
+            aws_focus.ingest_source_system(export_settings),
+            prepared.metadata_path,
         )
-        typer.echo("Load it with (PowerShell):")
+    if not result.prepared_files:
+        typer.echo(f"No AWS FOCUS export files for billing period {billing_period} yet.")
+        raise typer.Exit(code=NOTHING_TO_DOWNLOAD_EXIT_CODE)
+
+
+@billing_download_app.command("gcp")
+def download_gcp_command(
+    billing_period: str | None = BILLING_PERIOD_OPTION,
+    dry_run: bool = DRY_RUN_OPTION,
+    force: bool = FORCE_OPTION,
+    # The backslash stops the help formatter from reading [gcp] as a style tag and hiding it.
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        dir_okay=False,
+        help="Settings file with the \\[gcp] section (BigQuery table, query project, byte cap).",
+    ),
+    table: str | None = typer.Option(
+        None,
+        "--table",
+        help="Full project.dataset.gcp_billing_export_focus_ACCOUNT table ID. Default: table in config.toml.",
+    ),
+    query_project: str | None = typer.Option(
+        None,
+        "--query-project",
+        help="Project billed for the query. Default: query_project in config.toml.",
+    ),
+    maximum_bytes_billed: int | None = typer.Option(
+        None,
+        "--maximum-bytes-billed",
+        min=1,
+        help="Refuse a query that would bill more bytes than this. Default: maximum_bytes_billed in config.toml.",
+    ),
+    sub_account: str | None = typer.Option(
+        None, "--sub-account", help="Only this FOCUS SubAccountId (Google Cloud project)."
+    ),
+    location: str = typer.Option(
+        "US", "--location", help="BigQuery location of the billing export dataset."
+    ),
+) -> None:
+    """Download one billing month of Google Cloud's FOCUS billing export from BigQuery.
+
+    Runs a free BigQuery dry run first, logs the bytes the query would scan,
+    and refuses if that is over the cap. Saves the rows unchanged as a CSV
+    with a metadata file under data/raw/gcp/, and prints the `sunstone billing
+    load` command. A month whose rows match the last download is not saved
+    again; BigQuery has no free way to tell, so the query still runs.
+
+    Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
+    """
+    billing_period = billing_period or current_billing_period()
+    try:
+        from sunstone.billing import gcp_focus
+
+        # DATA FLOW step 2 (GCP): `sunstone billing download gcp` lands here.
+        # DATA FLOW step 3 (GCP): settings. Options left out come from the [gcp] section of
+        # config.toml (BigQuery table, query project, byte cap); .env gives the data folders.
+        # Steps 4 to 6 (authenticate, dry run and query, land) happen in download_gcp_focus_export.
+        # There is no step 7 for Google Cloud: the landed CSV is loaded as it is.
+        if table is None or query_project is None or maximum_bytes_billed is None:
+            gcp_settings = load_gcp_billing_export_settings(config)
+            table = table or gcp_settings.table
+            query_project = query_project or gcp_settings.query_project
+            maximum_bytes_billed = maximum_bytes_billed or gcp_settings.maximum_bytes_billed
+        settings = Settings.from_env()
+        provenance_run = ProvenanceRun.start(settings.provenance_events_path)
+        query_options = {
+            "provenance_run": provenance_run,
+            "sub_account": sub_account,
+            "query_project": query_project,
+            "location": location,
+            "maximum_bytes_billed": maximum_bytes_billed,
+        }
+        if dry_run:
+            estimated_bytes = gcp_focus.estimate_gcp_focus_download(
+                table, billing_period, **query_options
+            )
+        else:
+            landed = gcp_focus.download_gcp_focus_export(
+                table,
+                billing_period,
+                gcp_focus.landing_path(settings.raw_data_dir, billing_period, datetime.now(UTC)),
+                previous_download=None
+                if force
+                else gcp_focus.find_latest_download(settings.raw_data_dir, billing_period),
+                **query_options,
+            )
+    except Exception as err:
+        logger.exception("Downloading the Google Cloud FOCUS export failed.")
+        raise typer.Exit(code=1) from err
+
+    if dry_run:
         typer.echo(
-            f"sunstone ingest cost {_powershell_quote(prepared.csv_path)}"
-            f" --focus-version {export_settings.focus_version}"
-            f" --source-system {_powershell_quote(aws_focus.ingest_source_system(export_settings))}"
-            f" --snapshot-key {_powershell_quote(billing_month_snapshot_key(prepared.billing_period))}"
-            f" --metadata {_powershell_quote(prepared.metadata_path)}"
+            f"Dry run: would download billing period {billing_period} from BigQuery, "
+            f"scanning {human_size(estimated_bytes)}."
         )
-    if not result.unchanged_billing_periods and not result.changed_billing_periods:
-        typer.echo("No AWS FOCUS export files to download yet.")
-        raise typer.Exit(code=NO_EXPORT_FILES_EXIT_CODE)
+        return
+    if landed is None:
+        _echo_unchanged(billing_period)
+        return
+    csv_path, metadata_path = landed
+    row_count = json.loads(metadata_path.read_text(encoding="utf-8"))["RecordCount"]
+    if row_count == 0:
+        typer.echo(
+            f"No Google Cloud FOCUS charges for billing period {billing_period} yet. "
+            f"The empty result was saved as evidence: {csv_path}"
+        )
+        raise typer.Exit(code=NOTHING_TO_DOWNLOAD_EXIT_CODE)
+    _echo_saved_and_load_command(
+        billing_period,
+        csv_path,
+        row_count,
+        gcp_focus.GCP_FOCUS_VERSION,
+        gcp_focus.ingest_source_system(table, sub_account),
+        metadata_path,
+    )
 
 
 def _run_gcp_sync_command(domain: str, **kwargs) -> None:
@@ -556,7 +644,7 @@ def _run_gcp_sync_command(domain: str, **kwargs) -> None:
         _fail(exc)
 
 
-@billing_app.command("sync-gcp")
+@billing_sync_app.command("gcp")
 def sync_gcp_billing_command(
     config: Path = typer.Option(
         GCP_CONFIG_PATH,
@@ -590,7 +678,7 @@ def sync_gcp_billing_command(
     )
 
 
-@usage_app.command("sync-gcp")
+@usage_sync_app.command("gcp")
 def sync_gcp_usage_command(
     config: Path = typer.Option(
         GCP_CONFIG_PATH,
@@ -650,6 +738,7 @@ def sync_gcp_usage_command(
 
 @ingest_app.command("labor")
 def ingest_labor_command(path: Path = typer.Argument(..., exists=True, dir_okay=False)) -> None:
+    """Load a Sunstone-format labor CSV, such as data/sample/labor.csv."""
     _ingest(path, "labor")
 
 
@@ -660,6 +749,7 @@ def validate_command(
         None, "--domain", "-d", help="Required when filename does not identify the domain."
     ),
 ) -> None:
+    """Check a Sunstone-format CSV file, or the rows already in PostgreSQL for a domain."""
     path = Path(target)
     try:
         if path.exists():
@@ -724,6 +814,7 @@ def metrics_summarize(use_case: str | None = typer.Option(None, "--use-case")) -
 
 @focus_app.command("tools")
 def focus_tools() -> None:
+    """Show whether the FinOps Foundation's focus-converter is installed, and where."""
     path = focus_converter_path()
     if path:
         typer.echo(f"focus-converter: {path}")
@@ -744,6 +835,7 @@ def focus_convert(
     data_format: str = typer.Option("csv", "--data-format"),
     parquet_data_format: str | None = typer.Option(None, "--parquet-data-format"),
 ) -> None:
+    """Convert a provider's native billing export to FOCUS with the official focus-converter."""
     try:
         convert_to_focus(provider, data_path, export_path, data_format, parquet_data_format)
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1  # pragma: no cover - external tool

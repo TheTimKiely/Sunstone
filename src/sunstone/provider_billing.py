@@ -78,7 +78,7 @@ def ingest_focus(
     # DATA FLOW step 8 (both): load. Read the CSV and its metadata file, validate them against
     # the FOCUS catalogue, then in one transaction: add a row to sunstone.ingestion_batch,
     # upsert every charge into sunstone.fact_cost, and delete this snapshot's older rows.
-    # The callers (cli._ingest_focus, gcp_audit sync) record the file_load provenance event.
+    # The callers (cli._load_focus_file, gcp_audit sync) record the file_load provenance event.
     data = path.read_bytes()
     metadata_bytes = metadata_path.read_bytes() if metadata_path else None
     metadata = (

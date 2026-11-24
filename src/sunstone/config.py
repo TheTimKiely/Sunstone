@@ -34,7 +34,7 @@ DEFAULT_PREPARED_DATA_DIR = REPO_ROOT / "data" / "prepared"
 DOWNLOAD_TIME_FORMAT = "%Y%m%dT%H%M%SZ"
 PROVIDER_CONFIG_PATH = REPO_ROOT / "config.toml"
 # Google Cloud project, Pub/Sub, storage and model settings for the GCP workload,
-# the sync-gcp commands and the pricing command. Bundled with the package.
+# the sync gcp commands and the pricing command. Bundled with the package.
 GCP_CONFIG_PATH = Path(__file__).resolve().parent / "config" / "gcp_config.json"
 
 logger = logging.getLogger(__name__)

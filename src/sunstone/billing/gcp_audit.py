@@ -332,9 +332,9 @@ def sync_gcp(
     if domain not in {"usage", "billing"}:
         raise ValueError("Choose the usage or billing command")
     if domain == "billing" and telemetry:
-        raise ValueError("Operational telemetry belongs to usage sync-gcp --telemetry")
+        raise ValueError("Operational telemetry belongs to usage sync gcp --telemetry")
     if local_only and not telemetry:
-        raise ValueError("--local-only requires usage sync-gcp --telemetry")
+        raise ValueError("--local-only requires usage sync gcp --telemetry")
     if local_only and ingest:
         raise ValueError("--local-only cannot be combined with --ingest")
     if maximum_bytes_billed < 10 * 1024 * 1024:
@@ -733,7 +733,7 @@ def sync_gcp(
                             error=err,
                         )
                         raise
-                    # DATA FLOW step 8 (GCP): sync-gcp --ingest loads here and records the
+                    # DATA FLOW step 8 (GCP): sync gcp --ingest loads here and records the
                     # file_load event, linked to this run's file_download event.
                     record_file_load(
                         provenance_run,

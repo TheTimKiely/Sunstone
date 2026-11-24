@@ -199,7 +199,7 @@ def load_data(
     if result.get("unattributed_usage"):
         st.warning(
             f"{result['unattributed_usage']} older GCP application record(s) have no project ID "
-            f"and are excluded. Reimport through usage sync-gcp --telemetry --ingest."
+            f"and are excluded. Reimport through usage sync gcp --telemetry --ingest."
         )
     result.update(project=project, period=period)
     return result
@@ -216,18 +216,18 @@ def add_data(page: str, period: str) -> None:
             "Run this command in the repository terminal, then click Refresh data in the sidebar."
         )
         command = (
-            f"sunstone billing sync-gcp --billing-period {period} --ingest"
+            f"sunstone billing sync gcp --billing-period {period} --ingest"
             if page == "billing"
-            else f"sunstone usage sync-gcp --period {period} --telemetry --ingest"
+            else f"sunstone usage sync gcp --period {period} --telemetry --ingest"
         )
         st.code(command, language="powershell")
         if page == "billing":
             st.write(
-                "For AWS, download the FOCUS export, then run the `sunstone ingest cost` "
+                "For AWS, download the FOCUS export, then run the `sunstone billing load` "
                 "command it prints."
             )
             st.code(
-                f"sunstone billing download-aws-focus --billing-period {period}",
+                f"sunstone billing download aws --billing-period {period}",
                 language="powershell",
             )
         st.caption(
@@ -590,7 +590,7 @@ def application_panel(snapshot: dict) -> None:
     if not rows:
         st.info(
             "No application request telemetry in this source. This does not mean there was no "
-            "provider usage. Collect with usage sync-gcp --telemetry."
+            "provider usage. Collect with usage sync gcp --telemetry."
         )
         return
     df = pd.DataFrame(rows)
@@ -714,7 +714,7 @@ def telemetry_panel(audits: list[data.Audit], *, compact: bool = False) -> None:
     if not audit:
         data_label(PROVIDER_TELEMETRY)
         st.info(
-            "No Cloud Monitoring snapshot for this project and month. Collect with usage sync-gcp --telemetry."
+            "No Cloud Monitoring snapshot for this project and month. Collect with usage sync gcp --telemetry."
         )
         return
     points = data.monitoring_points(payload)

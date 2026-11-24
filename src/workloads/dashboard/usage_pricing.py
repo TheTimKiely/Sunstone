@@ -216,7 +216,7 @@ def usage_cost_chart(
                 st.caption(f"Catalog {when(catalog['retrieved_at'])} · {catalog['catalog_id']}")
             else:
                 st.code(
-                    f"sunstone pricing sync-gcp --period {snapshot.get('period', 'YYYY-MM')} --currency {currency}",
+                    f"sunstone pricing sync gcp --period {snapshot.get('period', 'YYYY-MM')} --currency {currency}",
                     language="powershell",
                 )
             st.dataframe(

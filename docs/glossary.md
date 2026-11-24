@@ -73,7 +73,7 @@ with the prefix `x_` (for example AWS's `x_ServiceCode`). Sunstone keeps them.
 
 **File load (`file_load` event)**
 The step that copies a downloaded or prepared FOCUS file into PostgreSQL
-(`sunstone ingest cost`, or `sunstone billing sync-gcp --ingest`). Its
+(`sunstone billing load`, or `sunstone billing sync gcp --ingest`). Its
 provenance event names the file and the table, and its `inputs` are the
 earlier events that wrote that exact file. Its `sha256` equals the loaded
 batch's `ingestion_batch.source_sha256`. Code: `provenance.record_file_load`.
