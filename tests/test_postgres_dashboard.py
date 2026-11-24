@@ -101,6 +101,9 @@ def test_postgres_selection_executes_real_database_query(
             yield conn
 
     monkeypatch.setattr("sunstone.db.connection", connect)
+    # sunstone.reporting binds connection when first imported, which an earlier test may have
+    # done already; patch its copy too, or the billing status panel opens DATABASE_URL.
+    monkeypatch.setattr("sunstone.reporting.connection", connect)
     monkeypatch.setenv("SUNSTONE_AUDIT_DIRS", str(tmp_path))
     monkeypatch.setenv("SUNSTONE_RUNS_DIR", str(tmp_path / "no-runs"))
     st.cache_data.clear()
@@ -114,7 +117,7 @@ def test_postgres_selection_executes_real_database_query(
             app.text_input(key=page + ":period").set_value("2026-11").run()
             app.get("button_group")[0].set_value("PostgreSQL imports").run()
             assert not app.exception
-            assert not app.error
+            assert not app.error, [error.value for error in app.error]
             if page == "usage":
                 assert any(
                     metric.label == "Cost and usage line items" and metric.value == "1"

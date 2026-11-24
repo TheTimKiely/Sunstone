@@ -187,8 +187,8 @@ def test_cost_cli_import_and_explain_show_provider_provenance(
     result = runner.invoke(
         cli.app,
         [
-            "ingest",
-            "cost",
+            "billing",
+            "load",
             str(path),
             "--focus-version",
             "1.4",
@@ -235,10 +235,12 @@ def test_upgrade_preserves_view_permissions_and_existing_billing(database_settin
             "ALTER VIEW sunstone.v_use_case_financial_summary SET (security_barrier=true)"
         )
         conn.commit()
-    assert initialize_database(database_settings) == [
-        "005_focus_billing.sql",
-        "006_price_catalog.sql",
-    ]
+    # The upgrade applies every migration after the old ones, whatever later ones exist.
+    assert initialize_database(database_settings) == sorted(
+        path.name
+        for path in database_settings.sql_dir.glob("*.sql")
+        if not (old_dir / path.name).exists()
+    )
     with psycopg.connect(database_settings.database_url) as conn:
         assert (
             conn.execute(

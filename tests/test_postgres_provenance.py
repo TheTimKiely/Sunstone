@@ -117,11 +117,12 @@ def test_upgrade_preserves_existing_facts_without_inventing_batches(database_set
     initialize_database(Settings(database_settings.database_url, old_sql))
     with psycopg.connect(database_settings.database_url) as conn:
         _legacy_records(conn)
-    assert initialize_database(database_settings) == [
-        "004_ingestion_batch.sql",
-        "005_focus_billing.sql",
-        "006_price_catalog.sql",
-    ]
+    # The upgrade applies every migration after the old ones, whatever later ones exist.
+    assert initialize_database(database_settings) == sorted(
+        path.name
+        for path in database_settings.sql_dir.glob("*.sql")
+        if not (old_sql / path.name).exists()
+    )
     with psycopg.connect(database_settings.database_url) as conn:
         for table in ("fact_ai_usage", "fact_cost", "fact_labor"):
             assert conn.execute(
