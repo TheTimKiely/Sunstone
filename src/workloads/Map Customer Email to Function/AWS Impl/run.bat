@@ -1,1 +1,7 @@
-curl -X POST https://002fibh7cg.execute-api.us-east-2.amazonaws.com/emails -H "Content-Type: application/json" -d '{ "customer_id": "cust-001", "subject": "I need a refund urgently", "email_content": "Hi, I ordered a laptop 3 days ago and it arrived completely broken. I need a full refund immediately. This is unacceptable and I am very frustrated." }'
+@echo off
+rem Send one sample customer email to the deployed API (API Gateway -> Lambda -> Bedrock -> SNS).
+rem Each call is one Lambda run, one Bedrock Claude 3 Haiku call and one SNS message.
+rem The email is read from sample-email.json beside this file: cmd.exe does not treat single
+rem quotes as quotes, so JSON typed on the command line is split at every space.
+curl -sS -X POST https://002fibh7cg.execute-api.us-east-2.amazonaws.com/emails -H "Content-Type: application/json" --data-binary "@%~dp0sample-email.json"
+echo.
