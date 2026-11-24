@@ -273,6 +273,38 @@ def test_a_missing_combination_is_an_error_not_a_guess() -> None:
 
 
 # --- Outcome value and the headline inclusion rule ---------------------------------------------
+# One division's AI period, starting 1 May 2026, as the database holds it.
+AI_PERIOD_FROM_MAY = pd.DataFrame(
+    {"period_type": ["baseline", "ai"], "period_start": ["2025-11-01", "2026-05-01"]}
+)
+
+
+def test_the_ai_period_start_comes_from_the_measurement_periods() -> None:
+    assert vc.ai_period_start({"measurement_periods": AI_PERIOD_FROM_MAY}) == pd.Timestamp(
+        "2026-05-01"
+    )
+
+
+def test_without_measurement_periods_the_ai_period_starts_in_the_first_ai_task_month() -> None:
+    tasks = pd.DataFrame(
+        {
+            "division_id": ["DIV-SALES", "DIV-SALES", "DIV-ENG"],
+            "measurement_period": ["baseline", "ai_period", "ai_period"],
+            "created_at": ["2026-04-30 09:00:00", "2026-05-04 09:00:00", "2026-05-12 10:00:00"],
+        }
+    )
+
+    assert vc.ai_period_start({"tasks": tasks}) == pd.Timestamp("2026-05-01")
+
+
+def test_divisions_with_different_ai_period_starts_are_refused() -> None:
+    periods = pd.DataFrame(
+        {"period_type": ["ai", "ai"], "period_start": ["2026-05-01", "2026-06-01"]}
+    )
+    with pytest.raises(ValueError, match="one AI period start"):
+        vc.ai_period_start({"measurement_periods": periods})
+
+
 def test_renewal_outcome_value_is_rate_change_times_customers_times_margin() -> None:
     subscriptions = pd.DataFrame(
         {
@@ -292,7 +324,9 @@ def test_renewal_outcome_value_is_rate_change_times_customers_times_margin() -> 
         }
     )
 
-    outcome = vc.renewal_outcome({"customer_subscriptions": subscriptions})
+    outcome = vc.renewal_outcome(
+        {"customer_subscriptions": subscriptions, "measurement_periods": AI_PERIOD_FROM_MAY}
+    )
 
     # (3/4 renewed with AI - 2/4 without) x 4 customers x $1,000 margin
     assert outcome["likely_usd"] == pytest.approx(1000.0)

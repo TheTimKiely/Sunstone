@@ -22,6 +22,8 @@ from pathlib import Path
 import pandas as pd
 import value_calculations
 
+from sunstone.ai_services import is_ai_service
+
 logger = logging.getLogger("ai_value_metrics")
 
 TABLE_NAMES = [
@@ -44,10 +46,8 @@ TABLE_NAMES = [
     "ledger_monthly",
 ]
 
-AI_PERIOD_START = pd.Timestamp("2026-05-01")
 AI_PERIOD_LABEL = "May to October 2026"
 UNTAGGED_GROUP = "Untagged"
-AI_SERVICE_CATEGORY = "AI and Machine Learning"
 AI_SEAT_SERVICE_NAME = "AI Assistant Seats"
 
 # Divisions that own the two revenue effects. Sales owns the deals; Customer Support owns retention.
@@ -145,7 +145,15 @@ def load_input_tables(data_directory: Path) -> dict[str, pd.DataFrame]:
             len(tables[table_name].columns),
             source.stat().st_size,
         )
+    return prepare_input_tables(tables)
 
+
+def prepare_input_tables(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Parse dates and add the derived columns the calculations use, changing tables in place.
+
+    Shared by both sources of the tables: the CSV files (load_input_tables) and PostgreSQL
+    (sunstone.company_tables.read_company_tables). Returns the same dictionary.
+    """
     tasks = tables["tasks"]
     for column in ["created_at", "completed_at"]:
         tasks[column] = pd.to_datetime(tasks[column])
@@ -222,8 +230,21 @@ def total_by_group(
 def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """AI-period charges, split into AI seats, AI usage and cloud."""
     charges = tables["billing_charges"]
-    charges = charges[charges["charge_period_start"] >= AI_PERIOD_START]
-    is_ai_charge = charges["ServiceCategory"] == AI_SERVICE_CATEGORY
+    charges = charges[charges["charge_period_start"] >= value_calculations.ai_period_start(tables)]
+    # What counts as AI is defined once, in sunstone.ai_services: by ServiceCategory, or by
+    # name for services such as Amazon Bedrock that AWS files under "Other".
+    is_ai_charge = pd.Series(
+        [
+            is_ai_service(category, name)
+            for category, name in zip(
+                charges["ServiceCategory"].where(charges["ServiceCategory"].notna(), None),
+                charges["ServiceName"],
+                strict=True,
+            )
+        ],
+        index=charges.index,
+        dtype=bool,
+    )
     is_seat_charge = charges["ServiceName"] == AI_SEAT_SERVICE_NAME
     return pd.DataFrame(
         {
@@ -377,7 +398,8 @@ def calculate_labor_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     spend = spend.assign(
         extra_labor_cost_usd=spend["overtime_cost_usd"] + spend["contractor_cost_usd"]
     )
-    is_ai_period = spend["month_start_date"] >= AI_PERIOD_START
+    ai_period_start = value_calculations.ai_period_start(tables)
+    is_ai_period = spend["month_start_date"] >= ai_period_start
     baseline_monthly_cost = (
         spend[~is_ai_period].groupby("division_id")["extra_labor_cost_usd"].mean()
     )
@@ -392,7 +414,7 @@ def calculate_labor_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     )
 
     plan = tables["headcount_plan"]
-    plan = plan[plan["month_start_date"] >= AI_PERIOD_START]
+    plan = plan[plan["month_start_date"] >= ai_period_start]
     hires_not_needed = (plan["planned_headcount"] - plan["actual_headcount"]).clip(lower=0)
     avoided_hire_saving = (
         (hires_not_needed * plan["planned_hire_annual_cost_usd"] / 12)
@@ -444,7 +466,7 @@ def calculate_retained_annual_margin(
     """
     subscriptions = tables["customer_subscriptions"]
     decided = subscriptions[subscriptions["renewal_outcome"].isin(["Renewed", "Cancelled"])]
-    renewed_in_ai_period = decided["renewal_date"] >= AI_PERIOD_START
+    renewed_in_ai_period = decided["renewal_date"] >= value_calculations.ai_period_start(tables)
     ai_supported_renewals = decided[
         renewed_in_ai_period & (decided["assignment_group"] == "ai_supported")
     ]

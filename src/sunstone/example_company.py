@@ -377,25 +377,27 @@ def load_divisions(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _
             "division_name": row["division_name"],
             "work_system": text_or_none(row["work_system"]),
             "primary_value_type": text_or_none(row["primary_value_type"]),
+            "display_order": position,
             "source_system": ORGANIZATION_SOURCE_SYSTEM,
             "ingestion_batch_id": batch_id,
         }
-        for row in rows
+        for position, row in enumerate(rows, 1)
     ]
     return _insert_rows(
         conn,
         """
         INSERT INTO sunstone.dim_division (
-            division_id, division_name, work_system, primary_value_type, source_system,
-            ingestion_batch_id
+            division_id, division_name, work_system, primary_value_type, display_order,
+            source_system, ingestion_batch_id
         ) VALUES (
             %(division_id)s, %(division_name)s, %(work_system)s, %(primary_value_type)s,
-            %(source_system)s, %(ingestion_batch_id)s
+            %(display_order)s, %(source_system)s, %(ingestion_batch_id)s
         )
         ON CONFLICT (division_id) DO UPDATE SET
             division_name = EXCLUDED.division_name,
             work_system = EXCLUDED.work_system,
             primary_value_type = EXCLUDED.primary_value_type,
+            display_order = EXCLUDED.display_order,
             source_system = EXCLUDED.source_system,
             ingestion_batch_id = EXCLUDED.ingestion_batch_id
         """,
@@ -405,21 +407,28 @@ def load_divisions(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _
 
 def load_projects(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
     records = [
-        {**row, "source_system": ORGANIZATION_SOURCE_SYSTEM, "ingestion_batch_id": batch_id}
-        for row in rows
+        {
+            **row,
+            "display_order": position,
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for position, row in enumerate(rows, 1)
     ]
     return _insert_rows(
         conn,
         """
         INSERT INTO sunstone.dim_project (
-            project_id, project_name, division_id, source_system, ingestion_batch_id
+            project_id, project_name, division_id, display_order, source_system,
+            ingestion_batch_id
         ) VALUES (
-            %(project_id)s, %(project_name)s, %(division_id)s, %(source_system)s,
-            %(ingestion_batch_id)s
+            %(project_id)s, %(project_name)s, %(division_id)s, %(display_order)s,
+            %(source_system)s, %(ingestion_batch_id)s
         )
         ON CONFLICT (project_id) DO UPDATE SET
             project_name = EXCLUDED.project_name,
             division_id = EXCLUDED.division_id,
+            display_order = EXCLUDED.display_order,
             source_system = EXCLUDED.source_system,
             ingestion_batch_id = EXCLUDED.ingestion_batch_id
         """,
@@ -495,19 +504,21 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
             ),
             "workload_id": workload_id_for(row["use_case_id"]),
             "provider": AI_USAGE_PROVIDER,
+            "display_order": position,
         }
-        for row in rows
+        for position, row in enumerate(rows, 1)
     ]
     _insert_rows(
         conn,
         """
         INSERT INTO sunstone.dim_use_case (
             use_case_id, name, division_id, project_id, ai_tool, value_unit,
-            headline_value_rule, outcome_metric, evidence_level, realization_rate, metadata
+            headline_value_rule, outcome_metric, evidence_level, realization_rate, metadata,
+            display_order
         ) VALUES (
             %(use_case_id)s, %(name)s, %(division_id)s, %(project_id)s, %(ai_tool)s,
             %(value_unit)s, %(headline_value_rule)s, %(outcome_metric)s, %(evidence_level)s,
-            %(realization_rate)s, %(metadata)s
+            %(realization_rate)s, %(metadata)s, %(display_order)s
         )
         ON CONFLICT (use_case_id) DO UPDATE SET
             name = EXCLUDED.name,
@@ -519,6 +530,7 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
             outcome_metric = EXCLUDED.outcome_metric,
             evidence_level = EXCLUDED.evidence_level,
             realization_rate = EXCLUDED.realization_rate,
+            display_order = EXCLUDED.display_order,
             -- Merge, so keys other loads put in metadata are kept.
             metadata = sunstone.dim_use_case.metadata || EXCLUDED.metadata,
             updated_at = now()
@@ -917,8 +929,8 @@ def load_headcount_plan(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UU
         {
             "month_start_date": date.fromisoformat(row["month_start_date"]),
             "division_id": row["division_id"],
-            "planned_headcount": decimal_or_none(row["planned_headcount"]),
-            "actual_headcount": decimal_or_none(row["actual_headcount"]),
+            "planned_headcount": integer_or_none(row["planned_headcount"]),
+            "actual_headcount": integer_or_none(row["actual_headcount"]),
             "planned_hire_annual_cost": decimal_or_none(row["planned_hire_annual_cost_usd"]),
             "currency": CURRENCY,
             "source_system": ORGANIZATION_SOURCE_SYSTEM,

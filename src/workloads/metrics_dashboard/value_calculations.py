@@ -42,7 +42,8 @@ from use_cases import (
 
 logger = logging.getLogger("value_calculations")
 
-AI_PERIOD_START = pd.Timestamp("2026-05-01")
+# The tasks' measurement_period value for work done once AI was available.
+AI_PERIOD = "ai_period"
 WITH_AI = "ai_supported"
 WITHOUT_AI = "holdout"
 UNIT_STATUSES = ("first_time", "after_rework")
@@ -499,6 +500,32 @@ def resampled_means(rng: np.random.Generator, values: np.ndarray, resamples: int
     return values[rng.integers(0, len(values), size=(resamples, len(values)))].mean(axis=1)
 
 
+def ai_period_start(tables: dict[str, pd.DataFrame]) -> pd.Timestamp:
+    """The first day of the AI period: the months compared with the baseline before AI.
+
+    Read from the data, not fixed in code. From the database, it is the AI measurement period
+    (the measurement_periods table); from the generator's files, which have no such table, it
+    is the first month in which each division has AI-period tasks, which is how the database's
+    measurement periods are derived when the files are loaded. The calculations compare one
+    AI period for the whole company, so divisions with different starts are an error.
+    """
+    periods = tables.get("measurement_periods")
+    if periods is not None:
+        starts = set(pd.to_datetime(periods.loc[periods["period_type"] == "ai", "period_start"]))
+    else:
+        tasks = tables["tasks"]
+        ai_tasks = tasks[tasks["measurement_period"] == AI_PERIOD]
+        first_task_by_division = (
+            pd.to_datetime(ai_tasks["created_at"]).groupby(ai_tasks["division_id"]).min()
+        )
+        starts = set(first_task_by_division.dt.to_period("M").dt.to_timestamp())
+    if len(starts) != 1:
+        raise ValueError(
+            f"Expected one AI period start for every division, found {sorted(starts)}"
+        )
+    return starts.pop()
+
+
 def renewal_outcome(tables: dict[str, pd.DataFrame]) -> dict:
     """The renewal outcome value shared by the two Support use cases, with bootstrap resamples.
 
@@ -508,7 +535,7 @@ def renewal_outcome(tables: dict[str, pd.DataFrame]) -> dict:
     """
     subscriptions = tables["customer_subscriptions"]
     renewal_date = pd.to_datetime(subscriptions["renewal_date"])
-    in_ai_period = renewal_date >= AI_PERIOD_START
+    in_ai_period = renewal_date >= ai_period_start(tables)
     is_decided = subscriptions["renewal_outcome"].isin(["Renewed", "Cancelled"])
     decided = subscriptions[in_ai_period & is_decided]
     pending = int((in_ai_period & (subscriptions["renewal_outcome"] == "Pending")).sum())
