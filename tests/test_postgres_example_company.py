@@ -7,6 +7,7 @@ src/workloads/metrics_dashboard/data/.
 from __future__ import annotations
 
 import csv
+import json
 import os
 import shutil
 from decimal import Decimal
@@ -21,7 +22,12 @@ from psycopg.conninfo import make_conninfo  # noqa: E402 - imported after the se
 
 from sunstone.config import REPO_ROOT, Settings  # noqa: E402 - imported after the setup above, on purpose
 from sunstone.db import initialize_database  # noqa: E402 - imported after the setup above, on purpose
-from sunstone.example_company import FILE_LOADERS, load_example_company  # noqa: E402
+from sunstone.example_company import (  # noqa: E402
+    FILE_LOADERS,
+    load_example_company,
+    load_focus_bill,
+    prepare_focus_bill,
+)
 from sunstone.provenance import ProvenanceRun  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
@@ -83,3 +89,32 @@ def test_loading_twice_gives_the_same_rows(database_settings: Settings, tmp_path
     assert ai_usage_cost == expected_cost
     assert periods == 10  # 5 divisions, each with a baseline and an AI period
     assert len(loaded_files) == len(FILE_LOADERS)
+
+
+def test_the_bill_loads_as_focus_with_billed_cost_by_division_matching_the_csv(
+    database_settings: Settings, tmp_path: Path
+) -> None:
+    generation_directory = tmp_path / "raw" / "synthetic" / "20261124T100000Z"
+    shutil.copytree(GENERATED_DATA, generation_directory)
+    provenance_run = ProvenanceRun.start(tmp_path / "events.jsonl")
+    focus_paths = prepare_focus_bill(generation_directory, tmp_path / "prepared", provenance_run)
+
+    expected: dict[str, Decimal] = {}
+    with (generation_directory / "billing_charges.csv").open(encoding="utf-8") as bill_file:
+        for charge in csv.DictReader(bill_file):
+            division = json.loads(charge["Tags"]).get("division") if charge["Tags"] else None
+            expected[division] = expected.get(division, Decimal(0)) + Decimal(charge["BilledCost"])
+
+    with psycopg.connect(database_settings.database_url) as conn:
+        load_focus_bill(conn, focus_paths, provenance_run)
+        load_focus_bill(conn, focus_paths, provenance_run)  # a reload replaces, never adds
+        rows = conn.execute(
+            """
+            SELECT tags ->> 'division', sum(billed_cost)
+            FROM sunstone.fact_cost
+            WHERE source_system = 'sunstone-example:billing'
+            GROUP BY 1
+            """
+        ).fetchall()
+
+    assert dict(rows) == expected

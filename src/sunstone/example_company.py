@@ -14,8 +14,10 @@ Two steps, like a provider download and load:
 2. ``load_example_company`` loads the latest generation in one transaction, replacing rows from
    earlier loads of the example company, and records one file_load event per file.
 
-The company's cloud bill (billing_charges.csv) is not loaded here: it goes into fact_cost as
-FOCUS rows through the billing load, in a later step.
+The company's cloud bill (billing_charges.csv) takes the same path as a provider bill:
+``prepare_focus_bill`` reshapes it into one FOCUS 1.2 file per billing month (a transformation,
+written under data/prepared/), and ``load_focus_bill`` loads each one through
+provider_billing.ingest_focus, the function behind `sunstone billing load`.
 """
 
 from __future__ import annotations
@@ -33,7 +35,14 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from .provenance import ProvenanceRun, record_file_generation, record_file_load
+from .focus_dataset import focus_csv_bytes, validate_focus_data
+from .provenance import (
+    ProvenanceRun,
+    find_events_that_wrote,
+    record_file_generation,
+    record_file_load,
+)
+from .provider_billing import billing_month_snapshot_key, ingest_focus, metadata_path_for
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +64,7 @@ AI_USAGE_PROVIDER = "Example AI Vendor"
 CURRENCY = "USD"  # every amount the generator writes is in US dollars (columns end in _usd)
 # The generator's measurement_period value for the AI period; measurement_period rows use "ai".
 GENERATOR_AI_PERIOD = "ai_period"
-NOT_LOADED_HERE = ("billing_charges.csv",)  # loaded as FOCUS billing data in a later step
+NOT_LOADED_HERE = ("billing_charges.csv",)  # loaded as FOCUS billing data by load_focus_bill
 
 
 @dataclass(frozen=True)
@@ -221,7 +230,7 @@ def load_example_company(
     for file_name in NOT_LOADED_HERE:
         if file_name in tables:
             logger.info(
-                "Skipped %s (%d rows): the company's cloud bill is loaded as FOCUS billing data.",
+                "Skipped %s (%d rows): the cloud bill is loaded as FOCUS billing data by load_focus_bill.",
                 file_name,
                 len(tables.pop(file_name)),
             )
@@ -1053,3 +1062,242 @@ def _replace_measurement_periods(conn: Any, task_rows: list[dict[str, str]]) -> 
         "sunstone.measurement_period.",
         len(periods),
     )
+
+
+# The cloud bill as FOCUS ------------------------------------------------------------------
+
+BILL_FILE_NAME = "billing_charges.csv"
+FOCUS_VERSION = "1.2"
+# The source system every month of the company's generated bill is loaded under; its prefix
+# makes the provenance provider "sunstone".
+BILL_SOURCE_SYSTEM = SOURCE_SYSTEM_PREFIX + "billing"
+# The FOCUS 1.2 columns written, in order. The generator's own columns keep their names, except
+# ServiceProviderName, which is FOCUS 1.3's name for 1.2's ProviderName.
+FOCUS_BILL_COLUMNS = (
+    "BillingAccountId",
+    "BillingAccountName",
+    "BillingCurrency",
+    "BillingPeriodStart",
+    "BillingPeriodEnd",
+    "ChargePeriodStart",
+    "ChargePeriodEnd",
+    "ChargeCategory",
+    "ChargeClass",
+    "ChargeDescription",
+    "ChargeFrequency",
+    "ProviderName",
+    "PublisherName",
+    "InvoiceIssuerName",
+    "ServiceCategory",
+    "ServiceName",
+    "BilledCost",
+    "EffectiveCost",
+    "ListCost",
+    "ContractedCost",
+    "ConsumedQuantity",
+    "ConsumedUnit",
+    "PricingQuantity",
+    "PricingUnit",
+    "Tags",
+)
+# ChargeFrequency in FOCUS: a Purchase in this bill is a monthly AI assistant seat fee, which
+# recurs; every Usage charge is metered.
+CHARGE_FREQUENCY_BY_CHARGE_CATEGORY = {"Purchase": "Recurring", "Usage": "Usage-Based"}
+
+
+def billing_account_id_for(provider_name: str) -> str:
+    """The company's one billing account with a provider, such as aws-billing-account."""
+    return provider_name.lower().replace(" ", "-") + "-billing-account"
+
+
+def focus_charge_from_generated_charge(charge: dict[str, str]) -> dict[str, str]:
+    """One generated charge as a FOCUS 1.2 row. Values are kept as the generator wrote them.
+
+    The generator prices everything at public on-demand rates with no discounts, credits or
+    commitments, so list cost (public price), contracted cost (after negotiated discounts),
+    effective cost (after commitments) and billed cost (the invoice) are the same amount.
+    """
+    billing_period_start = datetime.fromisoformat(charge["BillingPeriodStart"])
+    billing_period_end = _first_day_of_next_month(billing_period_start.date())
+    provider_name = charge["ServiceProviderName"]
+    return {
+        "BillingAccountId": billing_account_id_for(provider_name),
+        "BillingAccountName": "",
+        "BillingCurrency": charge["BillingCurrency"],
+        "BillingPeriodStart": charge["BillingPeriodStart"],
+        "BillingPeriodEnd": f"{billing_period_end.isoformat()}T00:00:00Z",
+        "ChargePeriodStart": charge["ChargePeriodStart"],
+        "ChargePeriodEnd": charge["ChargePeriodEnd"],
+        "ChargeCategory": charge["ChargeCategory"],
+        "ChargeClass": "",  # empty: no charge in the generated bill corrects an earlier one
+        "ChargeDescription": charge["ChargeDescription"],
+        "ChargeFrequency": CHARGE_FREQUENCY_BY_CHARGE_CATEGORY[charge["ChargeCategory"]],
+        "ProviderName": provider_name,
+        "PublisherName": provider_name,  # each provider sells only its own services here
+        "InvoiceIssuerName": provider_name,  # bought directly, not through a reseller
+        "ServiceCategory": charge["ServiceCategory"],
+        "ServiceName": charge["ServiceName"],
+        "BilledCost": charge["BilledCost"],
+        "EffectiveCost": charge["EffectiveCost"],
+        "ListCost": charge["BilledCost"],
+        "ContractedCost": charge["BilledCost"],
+        "ConsumedQuantity": charge["ConsumedQuantity"],
+        "ConsumedUnit": charge["ConsumedUnit"],
+        # The generator prices per unit consumed, so the priced quantity is the consumed one.
+        "PricingQuantity": charge["ConsumedQuantity"],
+        "PricingUnit": charge["ConsumedUnit"],
+        "Tags": charge["Tags"],
+    }
+
+
+def prepare_focus_bill(
+    generation_directory: Path, prepared_data_directory: Path, provenance_run: ProvenanceRun
+) -> list[Path]:
+    """Write the generated bill as one FOCUS 1.2 file per billing month, with metadata files.
+
+    The raw billing_charges.csv is left unchanged; the FOCUS files go to
+    data/prepared/synthetic/<generation time>/. Each is checked against the FOCUS 1.2
+    specification before it is written, and recorded as a transformation event whose input
+    is the event that generated billing_charges.csv.
+    """
+    bill_path = generation_directory / BILL_FILE_NAME
+    charges = _read_csv(bill_path)
+    output_directory = prepared_data_directory / "synthetic" / generation_directory.name
+    output_directory.mkdir(parents=True, exist_ok=True)
+    bill_sha256 = hashlib.sha256(bill_path.read_bytes()).hexdigest()
+    generation_event_ids = find_events_that_wrote(
+        provenance_run.events_path, bill_path, bill_sha256
+    )
+    logger.info(
+        "Preparing FOCUS %s files from %s to %s (%d charges, billed cost %s %s).",
+        FOCUS_VERSION,
+        bill_path,
+        output_directory,
+        len(charges),
+        sum(Decimal(charge["BilledCost"]) for charge in charges),
+        CURRENCY,
+    )
+
+    charges_by_month: dict[str, list[dict[str, str]]] = {}
+    for charge in charges:
+        billing_period = charge["BillingPeriodStart"][:7]  # YYYY-MM
+        charges_by_month.setdefault(billing_period, []).append(charge)
+
+    focus_paths = []
+    for billing_period, month_charges in sorted(charges_by_month.items()):
+        started = time.perf_counter()
+        focus_rows = [focus_charge_from_generated_charge(charge) for charge in month_charges]
+        focus_bytes = focus_csv_bytes(list(FOCUS_BILL_COLUMNS), focus_rows)
+        report = validate_focus_data(focus_bytes, FOCUS_VERSION, target=billing_period)
+        if not report.ok:
+            raise ValueError(
+                f"The generated bill for {billing_period} is not valid FOCUS {FOCUS_VERSION}: "
+                + "; ".join(report.errors[:5])
+            )
+        focus_path = (
+            output_directory / f"sunstone-focus_{billing_period}_{generation_directory.name}.csv"
+        )
+        focus_path.write_bytes(focus_bytes)
+        focus_sha256 = hashlib.sha256(focus_bytes).hexdigest()
+        metadata = {
+            "FocusVersion": FOCUS_VERSION,
+            "SourceSystem": BILL_SOURCE_SYSTEM,
+            "SnapshotKey": billing_month_snapshot_key(billing_period),
+            "SnapshotMode": "complete-replacement",
+            "SourceSha256": focus_sha256,
+            "RecordCount": len(focus_rows),
+            "BillingPeriod": billing_period,
+            "PreparedFrom": str(bill_path),
+        }
+        metadata_path_for(focus_path).write_text(
+            json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+        )
+        billed_cost_before = sum(Decimal(charge["BilledCost"]) for charge in month_charges)
+        billed_cost_after = sum(Decimal(row["BilledCost"]) for row in focus_rows)
+        provenance_run.record_event(
+            event_type="transformation",
+            provider="sunstone",
+            source=str(bill_path),
+            destination=str(focus_path),
+            status="success",
+            request_parameters={"Transformation": "generated bill to FOCUS 1.2, one month"},
+            row_count=len(focus_rows),
+            size_bytes=len(focus_bytes),
+            sha256=focus_sha256,
+            focus_version=FOCUS_VERSION,
+            billing_period=billing_period,
+            duration_seconds=time.perf_counter() - started,
+            inputs=generation_event_ids,
+        )
+        logger.info(
+            "Wrote the FOCUS %s bill for billing period %s from %s to %s (%d rows before and %d "
+            "after; billed cost %s %s before and %s %s after; no rows dropped).",
+            FOCUS_VERSION,
+            billing_period,
+            bill_path,
+            focus_path,
+            len(month_charges),
+            len(focus_rows),
+            billed_cost_before,
+            CURRENCY,
+            billed_cost_after,
+            CURRENCY,
+        )
+        focus_paths.append(focus_path)
+    return focus_paths
+
+
+def load_focus_bill(conn: Any, focus_paths: list[Path], provenance_run: ProvenanceRun) -> int:
+    """Load each month's FOCUS file into fact_cost, as `sunstone billing load` does.
+
+    Each month replaces the earlier load of that month (snapshot key billing-month:YYYY-MM),
+    so loading twice never duplicates charges. Each month commits on its own. Returns the
+    number of charges loaded.
+    """
+    loaded = 0
+    for focus_path in focus_paths:
+        metadata_path = metadata_path_for(focus_path)
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        started = time.perf_counter()
+        load_event = {
+            "source_path": focus_path,
+            "destination_table": "sunstone.fact_cost",
+            "source_system": BILL_SOURCE_SYSTEM,
+            "snapshot_key": metadata["SnapshotKey"],
+            "dataset": "cost_and_usage",
+            "focus_version": FOCUS_VERSION,
+            "billing_period": metadata["BillingPeriod"],
+        }
+        try:
+            row_count = ingest_focus(
+                conn,
+                focus_path,
+                version=FOCUS_VERSION,
+                source_system=BILL_SOURCE_SYSTEM,
+                snapshot_key=metadata["SnapshotKey"],
+                metadata_path=metadata_path,
+            )
+        except Exception as error:
+            record_file_load(
+                provenance_run,
+                **load_event,
+                row_count=None,
+                duration_seconds=time.perf_counter() - started,
+                error=error,
+            )
+            raise
+        record_file_load(
+            provenance_run,
+            **load_event,
+            row_count=row_count,
+            duration_seconds=time.perf_counter() - started,
+        )
+        logger.info(
+            "Loaded the FOCUS bill for billing period %s from %s to PostgreSQL table "
+            "sunstone.fact_cost (%d rows).",
+            metadata["BillingPeriod"],
+            focus_path,
+            row_count,
+        )
+        loaded += row_count
+    return loaded

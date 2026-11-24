@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -11,16 +12,20 @@ import pytest
 
 from sunstone.example_company import (
     boolean_or_none,
+    focus_charge_from_generated_charge,
     latest_generation_directory,
     measurement_periods_from_tasks,
+    prepare_focus_bill,
     utc_timestamp_or_none,
 )
+from sunstone.focus_dataset import validate_focus_data
 from sunstone.provenance import (
     ProvenanceRun,
     read_provenance_events,
     record_file_generation,
     record_file_load,
 )
+from sunstone.provider_billing import metadata_path_for
 
 
 def test_boolean_or_none_reads_the_generators_booleans() -> None:
@@ -115,3 +120,80 @@ def test_a_load_of_a_generated_file_links_to_its_generation(tmp_path: Path) -> N
     assert json.loads(json.dumps(events[0].request_parameters))["RandomSeed"] == 20261122
     assert events[0].sha256 == events[1].sha256
     assert Decimal(events[0].size_bytes) == csv_path.stat().st_size
+
+
+GENERATED_CHARGE = {
+    "ChargePeriodStart": "2025-11-01T00:00:00Z",
+    "ChargePeriodEnd": "2025-11-02T00:00:00Z",
+    "BillingPeriodStart": "2025-11-01T00:00:00Z",
+    "ServiceProviderName": "Google Cloud",
+    "ServiceCategory": "Analytics",
+    "ServiceName": "BigQuery",
+    "ChargeCategory": "Usage",
+    "ChargeDescription": "Bytes scanned",
+    "ConsumedQuantity": "120.5",
+    "ConsumedUnit": "GB",
+    "BilledCost": "0.7531",
+    "EffectiveCost": "0.7531",
+    "BillingCurrency": "USD",
+    "Tags": '{"division":"DIV-MKT","project":"PRJ-SALES-01"}',
+}
+
+
+def test_a_generated_charge_becomes_a_focus_row_with_its_values_unchanged() -> None:
+    row = focus_charge_from_generated_charge(GENERATED_CHARGE)
+
+    assert row["ProviderName"] == "Google Cloud"
+    assert row["BillingAccountId"] == "google-cloud-billing-account"
+    assert row["BillingPeriodEnd"] == "2025-12-01T00:00:00Z"
+    assert row["ChargeFrequency"] == "Usage-Based"
+    # No discounts in the generated bill: all four cost types are the billed amount.
+    assert {
+        row[name] for name in ("BilledCost", "EffectiveCost", "ListCost", "ContractedCost")
+    } == {"0.7531"}
+    assert row["Tags"] == GENERATED_CHARGE["Tags"]
+
+
+def test_the_bill_is_written_as_valid_focus_per_month_and_traced(tmp_path: Path) -> None:
+    generation_directory = tmp_path / "raw" / "synthetic" / "20261124T100000Z"
+    generation_directory.mkdir(parents=True)
+    december_charge = {
+        **GENERATED_CHARGE,
+        "ChargePeriodStart": "2025-12-05T00:00:00Z",
+        "ChargePeriodEnd": "2025-12-06T00:00:00Z",
+        "BillingPeriodStart": "2025-12-01T00:00:00Z",
+        "BilledCost": "2.5",
+        "EffectiveCost": "2.5",
+    }
+    bill_path = generation_directory / "billing_charges.csv"
+    with bill_path.open("w", encoding="utf-8", newline="") as bill_file:
+        writer = csv.DictWriter(bill_file, fieldnames=list(GENERATED_CHARGE))
+        writer.writeheader()
+        writer.writerows([GENERATED_CHARGE, december_charge])
+    provenance_run = ProvenanceRun.start(tmp_path / "events.jsonl")
+    generation = record_file_generation(
+        provenance_run,
+        generator="generate_synthetic_data.py",
+        file_path=bill_path,
+        row_count=2,
+        generation_parameters={},
+        duration_seconds=1.0,
+    )
+
+    focus_paths = prepare_focus_bill(generation_directory, tmp_path / "prepared", provenance_run)
+
+    assert [path.name for path in focus_paths] == [
+        "sunstone-focus_2025-11_20261124T100000Z.csv",
+        "sunstone-focus_2025-12_20261124T100000Z.csv",
+    ]
+    for focus_path in focus_paths:
+        assert validate_focus_data(focus_path.read_bytes(), "1.2").ok
+        metadata = json.loads(metadata_path_for(focus_path).read_text(encoding="utf-8"))
+        assert metadata["RecordCount"] == 1
+        assert metadata["SnapshotKey"].startswith("billing-month:")
+    transformations = [
+        event
+        for event in read_provenance_events(tmp_path / "events.jsonl")
+        if event.event_type == "transformation"
+    ]
+    assert [event.inputs for event in transformations] == [(generation.event_id,)] * 2
