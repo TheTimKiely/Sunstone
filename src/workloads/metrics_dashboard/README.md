@@ -64,6 +64,47 @@ recorded in `data/generation_summary.json`.
 - Leads and deals opened in October 2025 were already open when the data starts.
 - Lost and open deals name prospects that never appear in `customer_subscriptions.csv`.
 
+## Decisions and assumptions
+
+The use-case prompt left these open. They were decided while building it; the full reasoning is in
+`docs/decisions/use_cases_and_value_rules.md` at the repository root.
+
+Decisions agreed before building:
+
+1. **Deal-won no-AI groups.** Lead qualification, proposals and quotes, and follow-ups each hold out
+   50% of opportunities, drawn independently. A 20% holdout would leave some of the eight on/off
+   combinations too small for a Shapley split.
+2. **Shared renewal outcome.** The two Support use cases share one renewal outcome, split equally
+   between them.
+3. **Value captured uses margin, not revenue.** Retained revenue became retained annual margin
+   (`annual_margin_usd`), and extra sales margin is the sum of the deal-won Shapley credits.
+4. **Money is float64** in this module, not `Decimal`. It is synthetic data for a mock dashboard,
+   and pandas and Plotly work in float64.
+5. **Scope.** All work is in `src/workloads/metrics_dashboard/`. The data dictionary lives here in
+   `docs/data_dictionary.md`. The copies in `src/workloads/data/` were left untouched.
+
+Assumptions made while building:
+
+- **UC-MKT-01 (content drafting) is always "great".** Its cost without AI is the outside agency
+  price in `content_agency_prices.csv`, which is far above in-house cost with AI.
+- **Outcome lift** (the change in renewal or win rate) is drawn per use case between −0.04 and
+  +0.10, so an outcome value can be negative.
+- **The realization rate applies only to labor savings**, not to AI cost. It turns saved hours into
+  the value view; the unit economics view counts saved hours at full cost.
+- **Deals are labelled by which steps used AI:** `ai_supported` (all three), `holdout` (none) or
+  `mixed`. The Value captured panel's holdout comparison uses the Shapley credits, which cover all
+  eight combinations.
+- **An avoided hire is counted only when Customer Support's realized saved hours average more than
+  60 a month**. Above that, its planned third hire is no longer needed.
+- **Seat cost split.** An employee's AI seat serves both use cases of their division. It is split
+  by AI requests by default, or equally if you choose. Where request counts are missing the equal
+  split is used automatically and labelled.
+- **Evidence level defaults to 90%.** An outcome value joins the headline only when that share of
+  its bootstrap range (2,000 resamples, seed 20261123) is above zero, or is subtracted when it is
+  below zero. A likely loss whose range includes zero raises a warning flag instead.
+- **Seed search.** Seeds are tried from 20261117 until each level (great, medium, low, negative)
+  appears at least twice in different divisions. The committed data uses seed 20261122.
+
 ## The dashboard
 
 ```
