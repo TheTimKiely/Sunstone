@@ -101,6 +101,25 @@ Usage leads with all-service coverage and separate service/SKU/unit quantities, 
 “Add or refresh this data” is collapsed at the bottom of each page. Full fact records, request latency details, monitoring evidence, and audit history are also collapsed and load when opened. Expanding details preserves hashes, original amounts, labels and ingestion provenance. Viewing or filtering pages never initiates new GCP collection or writes to PostgreSQL.
 
 
+## AWS and Google Cloud together
+
+The Billing and Usage pages have a **Providers** checkbox for Google Cloud and AWS, and an
+optional AWS account ID. AWS data exists only in PostgreSQL, so the AWS checkbox works with
+the **PostgreSQL imports** data source (the Billing page's default).
+
+- **Billing, Data status:** the `sunstone billing check` results for the month: each
+  provider's status (Open, Awaiting invoice, Invoiced), how recent its charges are, when it
+  was loaded, its rows, and whether anything needs attention. **Check details** lists every
+  finding with the command that fixes it. The page does not list S3; run the command for
+  AWS exports not yet downloaded.
+- **Billing, Cost by charge category** and **Usage before credits, by service:** what credits
+  hide. AWS records credits as Credit rows; Google Cloud records free-tier discounts as
+  negative Usage rows.
+- **Usage, Consumed quantity:** a Provider column keeps AWS and Google Cloud quantities apart.
+- **Usage, Amazon Bedrock usage from CloudWatch:** calls and tokens per model from
+  `sunstone usage download aws`, and daily input and output tokens for one model. This is
+  measured usage, not cost, available within minutes and separate from the bill.
+
 ## Cost estimates
 
 The Cost estimates page calculates costs on demand using dated public prices, independently of billed/effective totals. Switch between AI model calls and provider-metered usage; these scopes are never summed. Charts show the known estimate over time and by run/model or service, with coverage counts and explicit unpriced records. Estimate sections also appear in Usage and Billing. Retrieve prices with `sunstone pricing sync gcp --billing-period 2026-11`, then Refresh data. See [Pricing and estimates](PRICING.md) for historical coverage, assumptions, units, missing SKUs and tier limitations.

@@ -44,15 +44,25 @@ def imported_data(
     return data.read_postgres(project, period, providers, aws_account_id)
 
 
+@st.cache_data(ttl=60, max_entries=8)
+def billing_statuses(period: str, providers: tuple[str, ...]) -> list:
+    return data.read_billing_status(period, providers)
+
+
+@st.cache_data(ttl=60, max_entries=8)
+def provider_usage_metrics(period: str) -> list[dict] | None:
+    return data.read_provider_usage_metrics(period)
+
+
 def default_source(page: str) -> str:
     """The Billing page starts on PostgreSQL, the only source that holds AWS charges."""
     return POSTGRESQL_SOURCE if page == "billing" else DOWNLOADED_AUDIT_SOURCE
 
 
-def billing_scope(page: str) -> tuple[tuple[str, ...], str | None]:
-    """Sidebar choices for the Billing page: which providers to show, and an optional AWS account.
+def provider_scope(page: str) -> tuple[tuple[str, ...], str | None]:
+    """Sidebar choices for the Billing and Usage pages: which providers, and one AWS account.
 
-    AWS charges exist only in PostgreSQL (there are no downloaded AWS audits), so the AWS
+    AWS data exists only in PostgreSQL (there are no downloaded AWS audits), so the AWS
     checkbox is disabled while the data source is "Downloaded audit".
     """
     source = st.session_state.get(page + ":source", default_source(page))
@@ -114,7 +124,9 @@ def settings(page: str) -> tuple[str, str, list[data.Audit]]:
             "Refresh data", icon=":material/refresh:", key=page + ":refresh", width="stretch"
         ):
             audit_index.clear()
-            imported_data.clear()  # every page's cached PostgreSQL read
+            imported_data.clear()  # every page's cached PostgreSQL reads
+            billing_statuses.clear()
+            provider_usage_metrics.clear()
             from workloads.dashboard.pricing_view import refresh_prices
 
             refresh_prices()
@@ -227,6 +239,15 @@ def add_data(page: str, period: str) -> None:
                 f"sunstone billing download aws --billing-period {period}",
                 language="powershell",
             )
+        if page == "usage":
+            st.write(
+                "For AWS, download Amazon Bedrock's calls and tokens from CloudWatch and load "
+                "them in one step."
+            )
+            st.code(
+                f"sunstone usage download aws --billing-period {period}",
+                language="powershell",
+            )
         st.caption(
             "The CLI uses the project in gcp_config.json. Downloads are saved locally; --ingest "
             "also writes PostgreSQL. Viewing this dashboard does not collect new cloud data or "
@@ -249,6 +270,135 @@ def source_records(
             st.caption(
                 "Exact amounts and source details are retained. Charts use numeric values for display."
             )
+
+
+def billing_status_panel(period: str, providers: tuple[str, ...]) -> None:
+    """Is this month's loaded billing data current, complete and invoiced?
+
+    The same checks as `sunstone billing check` (see sunstone/billing_status.py), except the
+    S3 listing for AWS exports not yet downloaded: a page view does not call AWS.
+    """
+    from sunstone.billing_status import PROVIDER_LABELS, PROVISIONAL_STATUSES
+
+    with st.container(border=True):
+        st.subheader(f"Data status · {period}", anchor=False)
+        try:
+            statuses = billing_statuses(period, providers)
+        except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
+            st.error(str(exc), title="Could not check the loaded billing data")
+            return
+        if not statuses:
+            st.info(f"No provider billing data is loaded in PostgreSQL for {period}.")
+            return
+
+        def utc_text(moment: datetime | None) -> str:
+            return f"{moment:%Y-%m-%d %H:%M} UTC" if moment else "Not available"
+
+        st.dataframe(
+            [
+                {
+                    "Provider": PROVIDER_LABELS.get(status.provider, status.provider),
+                    "Status": status.status
+                    + (" (provisional)" if status.status in PROVISIONAL_STATUSES else ""),
+                    "Data through": utc_text(status.data_through),
+                    "Loaded": utc_text(status.loaded_at),
+                    "Rows": status.row_count,
+                    "Needs attention": "Yes" if status.needs_attention else "No",
+                }
+                for status in statuses
+            ],
+            hide_index=True,
+            alt="Status of each provider's loaded billing data for this month",
+        )
+        if any(status.needs_attention for status in statuses):
+            st.warning(
+                "Some loaded data needs attention. Open Check details for the command that "
+                "fixes each item."
+            )
+        with st.expander("Check details", expanded=False):
+            for status in statuses:
+                st.markdown(f"**{PROVIDER_LABELS.get(status.provider, status.provider)}**")
+                st.markdown(
+                    "\n".join(
+                        f"- {finding.level}: {finding.message}" for finding in status.findings
+                    )
+                )
+        st.caption(
+            "Open and Awaiting invoice months can still change. These are the checks of "
+            "`sunstone billing check`, except the S3 listing that finds AWS exports not yet "
+            "downloaded; run the command for that."
+        )
+
+
+def provider_usage_metrics_panel(period: str) -> None:
+    """Amazon Bedrock calls and tokens per model, as CloudWatch measured them.
+
+    Measured usage, not cost, and independent of the bill: available within minutes of the
+    calls, a day or two before the same usage reaches the AWS FOCUS export.
+    """
+    st.subheader(f"Amazon Bedrock usage from CloudWatch · {period}", anchor=False)
+    try:
+        rows = provider_usage_metrics(period)
+    except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
+        st.error(str(exc), title="Could not read the CloudWatch usage metrics")
+        return
+    if rows is None:
+        st.info(
+            "The sunstone.provider_usage_metric table does not exist yet. Run `sunstone db init`, "
+            f"then `sunstone usage download aws --billing-period {period}`."
+        )
+        return
+    if not rows:
+        st.info(
+            f"No Amazon Bedrock usage is loaded for {period}. Run "
+            f"`sunstone usage download aws --billing-period {period}`."
+        )
+        return
+    st.caption(
+        "Calls and tokens as AWS's monitoring (CloudWatch) counted them, hour by hour: measured "
+        "usage, not cost, and separate from the bill. Compare tokens with the AWS bill's "
+        "ConsumedQuantity, in 1000 Tokens, once the export arrives."
+    )
+    totals = metrics.usage_metric_totals_by_model(rows)
+    st.dataframe(
+        [
+            {
+                key: quantity_text(value) if key not in ("Region", "Model") else value
+                for key, value in row.items()
+            }
+            for row in totals
+        ],
+        hide_index=True,
+        alt="Amazon Bedrock calls and tokens per region and model for this month",
+    )
+    model_id = st.selectbox(
+        "Model", sorted({row["model_id"] for row in rows}), key="usage:bedrock-model"
+    )
+    daily = {
+        label: {
+            day["Date"]: day["Value"]
+            for day in metrics.daily_usage_metric(rows, model_id, metric_name)
+        }
+        for metric_name, label in (
+            ("InputTokenCount", "Input tokens"),
+            ("OutputTokenCount", "Output tokens"),
+        )
+    }
+    dates = sorted(set(daily["Input tokens"]) | set(daily["Output tokens"]))
+    chart(
+        [
+            {
+                "Date": date,
+                **{label: chart_number(values.get(date)) for label, values in daily.items()},
+            }
+            for date in dates
+        ],
+        "Date",
+        ["Input tokens", "Output tokens"],
+        key="usage:bedrock-daily",
+        unit="Tokens",
+    )
+    st.caption(f"Tokens per UTC day for {model_id}. Calls are in the table above.")
 
 
 def credits_and_usage_panel(selected: list[dict], currency: str) -> None:
@@ -579,6 +729,7 @@ def usage_panel(snapshot: dict) -> None:
             missing = sum(row.get("consumed_quantity") in (None, "") for row in records)
             meters.append(
                 {
+                    "Provider": records[0].get("provider") or "Not reported",
                     "Service name": service,
                     "SKU ID": sku,
                     "Consumed quantity": quantity_text(known),
@@ -591,6 +742,7 @@ def usage_panel(snapshot: dict) -> None:
             hide_index=True,
             height=280,
             column_order=[
+                "Provider",
                 "Service name",
                 "Consumed quantity",
                 "Consumed unit",

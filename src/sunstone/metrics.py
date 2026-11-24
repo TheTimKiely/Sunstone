@@ -5,6 +5,7 @@ recalculate a metric themselves.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import UTC
 from decimal import Decimal, localcontext
 from typing import Any
 
@@ -305,4 +306,67 @@ def usage_cost_by_service(rows: list[dict]) -> list[dict]:
             "Records": len(group),
         }
         for (provider, service), group in sorted(groups.items())
+    ]
+
+
+# --------------------------------------------------------------------------------------------
+# Provider-reported usage metrics
+#
+# Hourly rows from sunstone.provider_usage_metric, such as Amazon Bedrock's CloudWatch
+# metrics: dicts with region_id, model_id, metric_name, metric_unit, period_start and
+# metric_value. They are measured usage (calls and tokens), not costs, and independent of the
+# bill, so they can check the bill's ConsumedQuantity. Calls and tokens are different units
+# and are never added together: each metric keeps its own column.
+# --------------------------------------------------------------------------------------------
+
+# Each Bedrock CloudWatch metric, with the column it is shown under.
+USAGE_METRIC_LABELS = {
+    "Invocations": "Calls",
+    "InputTokenCount": "Input tokens",
+    "OutputTokenCount": "Output tokens",
+    "CacheReadInputTokenCount": "Cache read tokens",
+    "CacheWriteInputTokenCount": "Cache write tokens",
+    "InvocationClientErrors": "Client errors",
+    "InvocationServerErrors": "Server errors",
+    "InvocationThrottles": "Throttled calls",
+}
+
+
+def usage_metric_totals_by_model(rows: list[dict]) -> list[dict]:
+    """The total of each provider-reported usage metric per region and model.
+
+    Formula: the sum of metric_value over all hours of each (region_id, model_id,
+    metric_name). Not a cost: these are calls and tokens as the provider's monitoring counted
+    them. A metric with no data for a model is None ("not reported"), not 0.
+    """
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        groups.setdefault((row["region_id"], row["model_id"]), []).append(row)
+    return [
+        {
+            "Region": region_id,
+            "Model": model_id,
+            **{
+                label: exact_decimal_sum(
+                    row["metric_value"] for row in group if row["metric_name"] == metric_name
+                )
+                for metric_name, label in USAGE_METRIC_LABELS.items()
+            },
+        }
+        for (region_id, model_id), group in sorted(groups.items())
+    ]
+
+
+def daily_usage_metric(rows: list[dict], model_id: str, metric_name: str) -> list[dict]:
+    """One provider-reported usage metric for one model, per UTC day.
+
+    Formula: the sum of metric_value over each day's hours, oldest day first.
+    """
+    days: dict[str, list[Any]] = {}
+    for row in rows:
+        if row["model_id"] == model_id and row["metric_name"] == metric_name:
+            day = row["period_start"].astimezone(UTC).date().isoformat()
+            days.setdefault(day, []).append(row["metric_value"])
+    return [
+        {"Date": day, "Value": exact_decimal_sum(values)} for day, values in sorted(days.items())
     ]

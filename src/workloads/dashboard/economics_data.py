@@ -40,6 +40,67 @@ BILLING_PROVIDERS = (GOOGLE_CLOUD, AWS)
 # that starts with this prefix (see ingest_source_system in sunstone/billing/aws_focus.py and
 # sunstone/billing/gcp_focus.py).
 SOURCE_SYSTEM_PREFIX_BY_PROVIDER = {GOOGLE_CLOUD: "gcp-focus:", AWS: "aws-focus:"}
+# The provider codes Sunstone's billing status check and provenance use for each provider.
+PROVIDER_CODE_BY_PROVIDER = {GOOGLE_CLOUD: "gcp", AWS: "aws"}
+
+PROVIDER_USAGE_METRIC_SQL = """
+-- Hourly provider-reported usage for one billing month, such as Amazon Bedrock calls and
+-- tokens per model from CloudWatch (loaded by `sunstone usage download aws`).
+SELECT
+    provider,
+    service_name,
+    region_id,
+    model_id,
+    metric_name,
+    metric_unit,
+    period_start,
+    metric_value
+FROM sunstone.provider_usage_metric
+WHERE billing_period = %s
+ORDER BY period_start, region_id, model_id, metric_name
+"""
+
+
+def read_billing_status(period: str, providers: tuple[str, ...]) -> list[Any]:
+    """The `sunstone billing check` results for one billing month and the chosen providers.
+
+    The same checks as the command, read-only, except the S3 listing: a page view should not
+    call AWS. Returns billing_status.MonthStatus results.
+    """
+    from sunstone import billing_status
+    from sunstone.config import Settings
+    from sunstone.db import connection
+
+    codes = {PROVIDER_CODE_BY_PROVIDER[provider] for provider in providers}
+    settings = Settings.from_env()
+    now = datetime.now(UTC)
+    with connection() as conn:
+        months = [
+            month
+            for month in billing_status.read_loaded_months(conn)
+            if month.billing_period == period and month.provider in codes
+        ]
+    return [billing_status.check_loaded_month(month, settings, now, None) for month in months]
+
+
+def read_provider_usage_metrics(period: str) -> list[dict] | None:
+    """Hourly provider-reported usage rows for one billing month, read-only.
+
+    Returns None when the table does not exist yet, because `sunstone db init` has not added
+    it, so the page can say so rather than fail.
+    """
+    from sunstone.db import connection
+
+    with connection() as conn:
+        conn.execute("SET TRANSACTION READ ONLY")
+        table_exists = conn.execute(
+            "SELECT to_regclass('sunstone.provider_usage_metric') IS NOT NULL"
+        ).fetchone()[0]
+        if not table_exists:
+            return None
+        cursor = conn.execute(PROVIDER_USAGE_METRIC_SQL, (period,))
+        names = [column.name for column in cursor.description]
+        return [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
 
 
 @dataclass(frozen=True)

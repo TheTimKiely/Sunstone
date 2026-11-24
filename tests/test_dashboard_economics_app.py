@@ -24,6 +24,9 @@ def isolated_reads(monkeypatch):
     st.cache_data.clear()
     mock = Mock(side_effect=AssertionError("PostgreSQL must only be queried when selected"))
     monkeypatch.setattr(economics_data, "read_postgres", mock)
+    # The data status and CloudWatch usage panels read PostgreSQL too; give them nothing.
+    monkeypatch.setattr(economics_data, "read_billing_status", lambda *args: [])
+    monkeypatch.setattr(economics_data, "read_provider_usage_metrics", lambda *args: [])
     monkeypatch.setattr("workloads.dashboard.pricing_view.read_catalog", lambda *args: {})
     yield mock
     st.cache_data.clear()
@@ -235,7 +238,10 @@ def test_postgres_source_loads_only_on_selection_and_refreshes(
     isolated_reads.assert_not_called()
     app.get("button_group")[0].set_value("PostgreSQL imports").run()
     assert not app.exception
-    isolated_reads.assert_called_once_with("project-test", "2026-11", ("Google Cloud",), None)
+    # On PostgreSQL imports the AWS checkbox is enabled, so both ticked providers are read.
+    isolated_reads.assert_called_once_with(
+        "project-test", "2026-11", ("Google Cloud", "AWS"), None
+    )
     assert "older GCP application record" in text(app)
     app.run()
     isolated_reads.assert_called_once()
@@ -373,4 +379,116 @@ def test_invalid_database_connection_is_actionable_and_does_not_crash(
     app.get("button_group")[0].set_value("PostgreSQL imports").run()
     assert not app.exception
     assert "Database is unavailable" in text(app)
+    assert "sunstone db init" in text(app)
+
+
+def test_billing_shows_the_data_status_of_each_provider(monkeypatch, economics_audit):
+    from datetime import UTC, datetime
+
+    from sunstone import billing_status as bs
+
+    def status(provider: str, findings: tuple) -> bs.MonthStatus:
+        return bs.MonthStatus(
+            provider=provider,
+            billing_period="2026-11",
+            status=bs.OPEN,
+            data_through=datetime(2026, 11, 24, 8, tzinfo=UTC),
+            loaded_at=datetime(2026, 11, 24, 17, tzinfo=UTC),
+            loaded_file_name="file.csv",
+            row_count=394,
+            billed_cost_by_currency={},
+            findings=findings,
+        )
+
+    statuses = [
+        status("aws", (bs.Finding(bs.OK, "394 rows, as the load recorded."),)),
+        status("gcp", (bs.Finding(bs.ATTENTION, "A newer download has not been loaded."),)),
+    ]
+    monkeypatch.setattr(economics_data, "read_billing_status", lambda *args: statuses)
+    monkeypatch.setattr(
+        economics_data,
+        "read_postgres",
+        lambda *args: {"source": "PostgreSQL imports", "costs": [], "usage": []},
+    )
+    root, _, _ = economics_audit
+    monkeypatch.setenv("SUNSTONE_AUDIT_DIRS", str(root))
+    monkeypatch.setenv("SUNSTONE_RUNS_DIR", str(root / "no-runs"))
+    app = AppTest.from_file(str(APP), default_timeout=20).run()
+    app.switch_page("app_pages/billing.py").run()
+    app.text_input(key="billing:project").set_value("project-test").run()
+    app.text_input(key="billing:period").set_value("2026-11").run()
+
+    assert not app.exception
+    table = next(item.value for item in app.dataframe if "Needs attention" in item.value)
+    assert table["Provider"].tolist() == ["AWS", "Google Cloud"]
+    assert table["Status"].tolist() == ["Open (provisional)"] * 2
+    assert table["Needs attention"].tolist() == ["No", "Yes"]
+    assert any("needs attention" in warning.value for warning in app.warning)
+
+
+def test_usage_shows_aws_quantities_and_bedrock_usage_on_postgresql(monkeypatch, economics_audit):
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    aws_meter = {
+        "provider": "AWS",
+        "billing_currency": "USD",
+        "billed_cost": "0.0365",
+        "effective_cost": "0.0365",
+        "service_name": "Amazon Bedrock Service",
+        "sku_id": "USE2-kimi-input-tokens",
+        "consumed_quantity": "0.321",
+        "consumed_unit": "1000 Tokens",
+        "charge_category": "Usage",
+        "charge_period_start": "2026-11-16T00:00:00Z",
+        "charge_period_end": "2026-11-17T00:00:00Z",
+    }
+    monkeypatch.setattr(
+        economics_data,
+        "read_postgres",
+        lambda *args: {"source": "PostgreSQL imports", "costs": [aws_meter], "usage": []},
+    )
+    usage_rows = [
+        {
+            "region_id": "us-east-2",
+            "model_id": "anthropic.claude-3-haiku-20240307-v1:0",
+            "metric_name": name,
+            "metric_unit": unit,
+            "period_start": datetime(2026, 11, 24, 17, tzinfo=UTC),
+            "metric_value": Decimal(value),
+        }
+        for name, unit, value in (
+            ("Invocations", "Count", "11"),
+            ("InputTokenCount", "Tokens", "2420"),
+            ("OutputTokenCount", "Tokens", "1100"),
+        )
+    ]
+    monkeypatch.setattr(economics_data, "read_provider_usage_metrics", lambda *args: usage_rows)
+    root, _, _ = economics_audit
+    app = open_page(monkeypatch, root, "usage")
+    app.sidebar.segmented_control(key="usage:source").set_value("PostgreSQL imports").run()
+
+    assert not app.exception
+    meters = next(item.value for item in app.dataframe if "Consumed quantity" in item.value)
+    assert meters["Provider"].tolist() == ["AWS"]
+    bedrock = next(item.value for item in app.dataframe if "Model" in item.value)
+    assert bedrock["Calls"].tolist() == ["11"]
+    assert bedrock["Input tokens"].tolist() == ["2,420"]
+    assert "Amazon Bedrock usage from CloudWatch" in text(app)
+
+
+def test_usage_says_how_to_create_the_cloudwatch_table_when_it_is_missing(
+    monkeypatch, economics_audit
+):
+    monkeypatch.setattr(
+        economics_data,
+        "read_postgres",
+        lambda *args: {"source": "PostgreSQL imports", "costs": [], "usage": []},
+    )
+    monkeypatch.setattr(economics_data, "read_provider_usage_metrics", lambda *args: None)
+    root, _, _ = economics_audit
+    app = open_page(monkeypatch, root, "usage")
+    app.sidebar.segmented_control(key="usage:source").set_value("PostgreSQL imports").run()
+
+    assert not app.exception
     assert "sunstone db init" in text(app)

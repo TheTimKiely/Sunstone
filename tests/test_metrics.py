@@ -11,6 +11,7 @@ from sunstone.metrics import (
     cost_by_provider_and_service,
     cost_per_successful_outcome,
     daily_billed_and_effective_cost,
+    daily_usage_metric,
     effective_cost_by_service,
     effective_cost_total,
     exact_decimal_sum,
@@ -19,6 +20,7 @@ from sunstone.metrics import (
     risk_adjusted_net_value,
     roi,
     usage_cost_by_service,
+    usage_metric_totals_by_model,
 )
 
 
@@ -205,4 +207,53 @@ def test_usage_cost_by_service_leaves_out_credits():
             "List cost": Decimal("0.000688"),
             "Records": 1,
         },
+    ]
+
+
+# Provider-reported usage metrics ----------------------------------------------------------
+
+
+def usage_row(model_id: str, metric_name: str, value: str, hour: int, day: int = 24) -> dict:
+    from datetime import UTC, datetime
+
+    return {
+        "region_id": "us-east-2",
+        "model_id": model_id,
+        "metric_name": metric_name,
+        "metric_unit": "Count" if metric_name == "Invocations" else "Tokens",
+        "period_start": datetime(2026, 11, day, hour, tzinfo=UTC),
+        "metric_value": Decimal(value),
+    }
+
+
+def test_usage_metric_totals_sum_each_metric_per_model_and_keep_units_apart():
+    rows = [
+        usage_row("haiku", "Invocations", "4", hour=17),
+        usage_row("haiku", "Invocations", "7", hour=18),
+        usage_row("haiku", "InputTokenCount", "2420", hour=18),
+        usage_row("kimi", "OutputTokenCount", "1581", hour=9),
+    ]
+
+    haiku, kimi = usage_metric_totals_by_model(rows)
+
+    assert (haiku["Model"], haiku["Calls"], haiku["Input tokens"]) == (
+        "haiku",
+        Decimal("11"),
+        Decimal("2420"),
+    )
+    assert haiku["Output tokens"] is None  # not reported, which is not zero
+    assert (kimi["Model"], kimi["Output tokens"], kimi["Calls"]) == ("kimi", Decimal("1581"), None)
+
+
+def test_daily_usage_metric_adds_the_hours_of_each_day_for_one_model():
+    rows = [
+        usage_row("haiku", "InputTokenCount", "100", hour=1, day=23),
+        usage_row("haiku", "InputTokenCount", "250", hour=17),
+        usage_row("haiku", "InputTokenCount", "50", hour=18),
+        usage_row("kimi", "InputTokenCount", "999", hour=18),
+    ]
+
+    assert daily_usage_metric(rows, "haiku", "InputTokenCount") == [
+        {"Date": "2026-11-23", "Value": Decimal("100")},
+        {"Date": "2026-11-24", "Value": Decimal("300")},
     ]
