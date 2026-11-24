@@ -624,12 +624,82 @@ def test_the_command_downloads_prepares_and_prints_the_load_command(
     csv_path = tmp_path / "prepared" / "aws" / "2026-11" / "aws-focus_2026-11_20261117T180529Z.csv"
     assert csv_path.exists()
     assert f"Saved billing period 2026-11: {csv_path} (3 rows)" in result.stdout
-    assert (
-        f"sunstone billing load '{csv_path}' --focus-version 1.2"
-        " --source-system 'aws-focus:example-billing-bucket/focus-export'"
-        " --snapshot-key 'billing-month:2026-11'"
-        f" --metadata '{csv_path}.metadata.json'"
-    ) in result.stdout
+    # The file name is enough: the metadata file records the rest.
+    assert f"sunstone billing load '{csv_path}'\n" in result.stdout
+    metadata = json.loads(Path(f"{csv_path}.metadata.json").read_text(encoding="utf-8"))
+    assert metadata["SourceSystem"] == "aws-focus:example-billing-bucket/focus-export"
+    assert metadata["SnapshotKey"] == "billing-month:2026-11"
+    assert metadata["FocusVersion"] == "1.2"
+
+
+def record_loads(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Replace the database load with a recorder; returns the loads it received."""
+    from contextlib import contextmanager
+
+    from sunstone import cli
+
+    loads: list[dict[str, Any]] = []
+
+    @contextmanager
+    def no_database() -> Iterator[object]:
+        yield object()
+
+    def recorded_load(conn: object, path: Path, **options: Any) -> int:
+        loads.append({"path": path, **options})
+        return 3
+
+    monkeypatch.setattr(cli, "connection", no_database)
+    monkeypatch.setattr(cli, "ingest_focus", recorded_load)
+    return loads
+
+
+def test_load_downloads_and_loads_the_month_in_one_command(
+    tmp_path: Path,
+    config_path: Path,
+    download_times: list[datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
+    loads = record_loads(monkeypatch)
+
+    result = CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--load", "--config", str(config_path)])
+
+    assert result.exit_code == 0, result.output
+    csv_path = tmp_path / "prepared" / "aws" / "2026-11" / "aws-focus_2026-11_20261117T180529Z.csv"
+    [load] = loads
+    assert load["path"] == csv_path
+    assert load["version"] == "1.2"
+    assert load["source_system"] == "aws-focus:example-billing-bucket/focus-export"
+    assert load["snapshot_key"] == "billing-month:2026-11"
+    assert load["metadata_path"] == Path(f"{csv_path}.metadata.json")
+    assert "Ingested 3 FOCUS 1.2" in result.stdout
+    assert "sunstone billing load" not in result.stdout  # it loaded instead of printing
+
+
+def test_load_with_an_unchanged_month_loads_its_most_recent_file_again(
+    tmp_path: Path,
+    config_path: Path,
+    download_times: list[datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fake_s3(monkeypatch, FakeS3Client(dict(NOVEMBER_OBJECTS)))
+    CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--config", str(config_path)])
+    loads = record_loads(monkeypatch)
+
+    result = CliRunner().invoke(app, [*COMMAND, *NOVEMBER, "--load", "--config", str(config_path)])
+
+    assert result.exit_code == 0, result.output
+    assert "is unchanged since the last download" in result.stdout
+    [load] = loads
+    assert load["path"].name == "aws-focus_2026-11_20261117T180529Z.csv"
+
+
+def test_dry_run_and_load_cannot_be_combined(config_path: Path) -> None:
+    result = CliRunner().invoke(
+        app, [*COMMAND, *NOVEMBER, "--dry-run", "--load", "--config", str(config_path)]
+    )
+
+    assert result.exit_code == 2
 
 
 def test_the_command_reports_an_unchanged_billing_period(

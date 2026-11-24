@@ -78,6 +78,8 @@ def test_export_reads_real_line_items_with_bounded_query_and_preserves_details(
     assert records[0]["SkuId"] == "sku-test-input"
     details = json.loads(metadata.read_text())
     assert details["SourceTable"] == TABLE
+    assert details["SourceSystem"] == f"gcp-focus:{TABLE}:project=project-123"
+    assert details["SnapshotKey"] == "billing-month:2026-11"
     assert details["RecordCount"] == 2
     assert details["FocusVersion"] == "1.2"
     assert details["QueryJobId"] == "job-1"

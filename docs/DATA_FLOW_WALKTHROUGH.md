@@ -123,11 +123,16 @@ That is the lineage. The log has the before-and-after totals.
 
 ## Step 8: load into PostgreSQL
 
-The download command prints the exact load command. Run it yourself:
+Either add `--load` to the download command, or run the short command it prints:
 
 ```powershell
-sunstone billing load '<prepared or landed CSV>' --focus-version 1.2 --source-system '<source>' --snapshot-key 'billing-month:2026-10' --metadata '<CSV>.metadata.json'
+sunstone billing load '<prepared or landed CSV>'
 ```
+
+The file name is enough because the download saved a metadata file beside the CSV
+(`<CSV>.metadata.json`) that records the FOCUS version, the source system
+(`aws-focus:<bucket>/<export>` or `gcp-focus:<table>:project=<id>`) and the snapshot
+key (`billing-month:YYYY-MM`). `cli._values_from_metadata` reads them.
 
 What happens:
 

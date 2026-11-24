@@ -401,7 +401,7 @@ def fake_gcp_download(monkeypatch, row_count=3, unchanged=False):
     return calls
 
 
-def test_download_prints_a_complete_load_command_with_the_metadata_file(
+def test_download_prints_a_load_command_that_needs_only_the_file(
     tmp_path, gcp_config, monkeypatch
 ):
     from typer.testing import CliRunner
@@ -424,10 +424,52 @@ def test_download_prints_a_complete_load_command_with_the_metadata_file(
     assert result.exit_code == 0, result.output
     assert "Saved billing period 2026-11:" in result.output
     assert "(3 rows)" in result.output
-    assert "sunstone billing load" in result.output
-    assert ".metadata.json'" in result.output
-    assert f"--source-system 'gcp-focus:{FOCUS}:project={PROJECT}'" in result.output
-    assert "billing-month:2026-11" in result.output
+    landed = next((tmp_path / "raw" / "gcp" / "2026-11").glob("*.csv"))
+    assert f"sunstone billing load '{landed}'" in result.output
+    assert "--source-system" not in result.output  # the metadata file records it
+
+
+def test_load_downloads_and_loads_the_google_cloud_month_in_one_command(
+    tmp_path, gcp_config, monkeypatch
+):
+    from contextlib import contextmanager
+
+    from typer.testing import CliRunner
+
+    from sunstone import cli
+
+    fake_gcp_download(monkeypatch)
+    loads = []
+
+    @contextmanager
+    def no_database():
+        yield object()
+
+    def recorded_load(conn, path, **options):
+        loads.append({"path": path, **options})
+        return 3
+
+    monkeypatch.setattr(cli, "connection", no_database)
+    monkeypatch.setattr(cli, "ingest_focus", recorded_load)
+    result = CliRunner().invoke(
+        cli.app,
+        [
+            *GCP_DOWNLOAD,
+            "--billing-period",
+            "2026-11",
+            "--sub-account",
+            PROJECT,
+            "--load",
+            "--config",
+            str(gcp_config),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    [load] = loads
+    assert load["source_system"] == f"gcp-focus:{FOCUS}:project={PROJECT}"
+    assert load["snapshot_key"] == "billing-month:2026-11"
+    assert load["version"] == "1.2"
+    assert "Ingested 3 FOCUS 1.2" in result.output
 
 
 def test_download_takes_missing_options_from_config_toml_and_lands_under_raw_data(

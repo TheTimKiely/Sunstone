@@ -154,3 +154,38 @@ def test_billing_load_records_a_file_load_event(tmp_path: Path, monkeypatch) -> 
     failed = read_provenance_events(events_path)[-1]
     assert failed.status == "failure"
     assert "RecordCount does not match" in failed.error_message
+
+
+def test_billing_load_needs_only_the_file_when_its_metadata_records_the_rest(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("SUNSTONE_PROVENANCE_EVENTS_PATH", str(tmp_path / "events.jsonl"))
+    monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path / "logs"))
+    csv_path, _ = write_prepared_file(tmp_path)
+    metadata_path = tmp_path / (csv_path.name + ".metadata.json")
+    metadata_path.write_text(
+        '{"FocusVersion": "1.2", "SourceSystem": "' + AWS_SOURCE_SYSTEM + '", '
+        '"SnapshotKey": "billing-month:2026-10"}',
+        encoding="utf-8",
+    )
+    loads = []
+
+    @contextmanager
+    def no_database():
+        yield object()
+
+    def recorded_load(conn, path, **options):
+        loads.append(options)
+        return 1
+
+    monkeypatch.setattr(cli, "connection", no_database)
+    monkeypatch.setattr(cli, "ingest_focus", recorded_load)
+
+    result = CliRunner().invoke(cli.app, ["billing", "load", str(csv_path)])
+
+    assert result.exit_code == 0, result.output
+    [load] = loads
+    assert load["version"] == "1.2"
+    assert load["source_system"] == AWS_SOURCE_SYSTEM
+    assert load["snapshot_key"] == "billing-month:2026-10"
+    assert load["metadata_path"] == metadata_path

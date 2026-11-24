@@ -41,6 +41,15 @@ def billing_period_of_snapshot_key(snapshot_key: str) -> str | None:
     return snapshot_key.removeprefix(prefix) if snapshot_key.startswith(prefix) else None
 
 
+def metadata_path_for(csv_path: Path) -> Path:
+    """Where a FOCUS CSV's metadata file is saved: the same name with .metadata.json added.
+
+    For example aws-focus_2026-11_20261124T155047Z.csv has the metadata file
+    aws-focus_2026-11_20261124T155047Z.csv.metadata.json beside it.
+    """
+    return csv_path.with_name(csv_path.name + ".metadata.json")
+
+
 def destination_table(dataset: str) -> str:
     """The PostgreSQL table a FOCUS dataset is loaded into, such as sunstone.fact_cost."""
     return f"sunstone.{DATASETS[dataset]}"
@@ -105,6 +114,18 @@ def ingest_focus(
             raise ValueError("Metadata RecordCount does not match the imported file")
         if metadata.get("SnapshotMode", "complete-replacement") != "complete-replacement":
             raise ValueError("This importer requires a complete replacement snapshot, not a delta")
+        # Files from `sunstone billing download` record where they came from; a load must not
+        # file their charges under a different source or month.
+        if metadata.get("SourceSystem", source_system) != source_system:
+            raise ValueError(
+                f"Metadata SourceSystem {metadata['SourceSystem']!r} does not match the "
+                f"source system {source_system!r}"
+            )
+        if metadata.get("SnapshotKey", snapshot_key) != snapshot_key:
+            raise ValueError(
+                f"Metadata SnapshotKey {metadata['SnapshotKey']!r} does not match the "
+                f"snapshot key {snapshot_key!r}"
+            )
     definitions = columns(version, dataset)
     table = DATASETS[dataset]  # Only catalog-defined identifiers enter SQL.
     snapshot_id = uuid5(NAMESPACE_URL, json.dumps([source_system, dataset, snapshot_key]))

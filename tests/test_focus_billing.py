@@ -237,9 +237,11 @@ def test_focus_validate_cli_reports_schema_scope_and_cost_requires_snapshot(tmp_
     assert "ingestion schema=OK" in result.output
     assert "official FOCUS Validator" in result.output
     result = runner.invoke(cli.app, ["billing", "load", str(path), "--focus-version", "1.4"])
-    assert result.exit_code == 2  # a provider file needs its source system and snapshot key
+    # A file with no metadata file beside it needs its source system and snapshot key.
+    assert result.exit_code == 2
     without_colour = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
-    assert "Missing option" in without_colour and "--source-system" in without_colour
+    message_words = " ".join(re.sub(r"[─-╿]", " ", without_colour).split())
+    assert "so pass --source-system, --snapshot-key" in message_words
 
 
 @pytest.mark.parametrize(
@@ -249,6 +251,8 @@ def test_focus_validate_cli_reports_schema_scope_and_cost_requires_snapshot(tmp_
         {"RecordCount": 2},
         {"SourceSha256": "wrong-file"},
         {"SnapshotMode": "delta"},
+        {"SourceSystem": "another-source"},  # recorded by `sunstone billing download`
+        {"SnapshotKey": "another-month"},
     ],
 )
 def test_mismatched_or_delta_export_metadata_never_replaces_a_snapshot(metadata, tmp_path):

@@ -48,6 +48,7 @@ from sunstone.focus_dataset import (
 )
 from sunstone.logging_setup import human_size
 from sunstone.provenance import ProvenanceRun
+from sunstone.provider_billing import billing_month_snapshot_key, metadata_path_for
 
 logger = logging.getLogger(__name__)
 
@@ -367,6 +368,22 @@ def find_latest_download_record(billing_period_dir: Path) -> dict[str, Any] | No
     return latest_record
 
 
+def find_latest_prepared_file(prepared_data_dir: Path, billing_period: str) -> Path | None:
+    """The most recent prepared CSV for this billing month that has its metadata file, or None.
+
+    Prepared file names end with the download time, so the names sort in
+    download order. A CSV without its metadata file is skipped, because the
+    loader checks the two together.
+    """
+    folder = prepared_data_dir / PROVIDER / billing_period
+    prepared = [
+        path
+        for path in sorted(folder.glob(f"aws-focus_{billing_period}_*.csv"))
+        if metadata_path_for(path).exists()
+    ]
+    return prepared[-1] if prepared else None
+
+
 def is_unchanged_since_download(
     export_files: list[ExportFile], download_record: dict[str, Any]
 ) -> bool:
@@ -540,7 +557,7 @@ def prepare_billing_period(
         / landed.billing_period
         / f"aws-focus_{landed.billing_period}_{landed.download_time}.csv"
     )
-    metadata_path = csv_path.with_name(csv_path.name + ".metadata.json")
+    metadata_path = metadata_path_for(csv_path)
     started = time.monotonic()
     wrote_csv = False
     try:
@@ -589,6 +606,9 @@ def prepare_billing_period(
             "SourceSha256": csv_sha256,
             "RecordCount": len(rows),
             "SnapshotMode": SNAPSHOT_MODE,
+            # `sunstone billing load` reads these two, so the file can be loaded by name alone.
+            "SourceSystem": ingest_source_system(settings),
+            "SnapshotKey": billing_month_snapshot_key(landed.billing_period),
             "Provider": PROVIDER,
             "Dataset": "CostAndUsage",
             "BillingPeriod": landed.billing_period,

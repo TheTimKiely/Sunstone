@@ -31,6 +31,7 @@ from sunstone.focus_dataset import (
 )
 from sunstone.logging_setup import human_size
 from sunstone.provenance import BILLING_PERIOD_PATTERN, ProvenanceRun
+from sunstone.provider_billing import billing_month_snapshot_key, metadata_path_for
 
 logger = logging.getLogger(__name__)
 
@@ -205,7 +206,7 @@ def download_gcp_focus_export(
     to tell whether a month changed, so the query has already run (and been
     billed) by then; the check only avoids saving a duplicate.
     """
-    metadata_path = output.with_suffix(output.suffix + ".metadata.json")
+    metadata_path = metadata_path_for(output)
     if output.exists() or metadata_path.exists():
         raise FileExistsError("Choose a new output filename to retain earlier billing evidence")
     query, params, client, request_parameters = _prepare_query(
@@ -279,6 +280,9 @@ def download_gcp_focus_export(
             )
             return None
         metadata = {
+            # `sunstone billing load` reads these two, so the file can be loaded by name alone.
+            "SourceSystem": ingest_source_system(table, sub_account),
+            "SnapshotKey": billing_month_snapshot_key(billing_period),
             "SourceTable": table,
             "FocusVersion": GCP_FOCUS_VERSION,
             "Dataset": "CostAndUsage",

@@ -29,6 +29,7 @@ from sunstone.provider_billing import (
     billing_period_of_snapshot_key,
     destination_table,
     ingest_focus,
+    metadata_path_for,
 )
 from sunstone.validation import infer_domain, validate_csv, validate_database
 
@@ -285,22 +286,63 @@ def _load_focus_file(
         _fail(exc)
 
 
+def _values_from_metadata(
+    path: Path,
+    metadata: Path | None,
+    focus_version: str | None,
+    source_system: str | None,
+    snapshot_key: str | None,
+) -> tuple[Path | None, str, str, str]:
+    """Fill in the load options left out, from the CSV's metadata file.
+
+    The metadata file is the one given with --metadata, or else the one saved
+    beside the CSV by `sunstone billing download`. Options given on the command
+    line win; `ingest_focus` then refuses any that contradict the metadata file.
+    Returns the metadata file (or None) and the FOCUS version, source system and
+    snapshot key to load with.
+    """
+    if metadata is None and metadata_path_for(path).exists():
+        metadata = metadata_path_for(path)
+    recorded = json.loads(metadata.read_text(encoding="utf-8-sig")) if metadata else {}
+    focus_version = focus_version or recorded.get("FocusVersion")
+    source_system = source_system or recorded.get("SourceSystem")
+    snapshot_key = snapshot_key or recorded.get("SnapshotKey")
+    missing = [
+        option
+        for option, value in (
+            ("--focus-version", focus_version),
+            ("--source-system", source_system),
+            ("--snapshot-key", snapshot_key),
+        )
+        if not value
+    ]
+    if missing:
+        where = f"its metadata file {metadata}" if metadata else "no metadata file beside it"
+        raise typer.BadParameter(
+            f"{path.name} has {where} recording them, so pass " + ", ".join(missing) + "."
+        )
+    return metadata, focus_version, source_system, snapshot_key
+
+
 @billing_app.command("load")
 def billing_load_command(
     path: Path = typer.Argument(..., exists=True, dir_okay=False, help="The FOCUS CSV to load."),
-    focus_version: str = typer.Option(
-        ..., "--focus-version", help="FOCUS version of the file, 1.0 to 1.4."
+    focus_version: str | None = typer.Option(
+        None,
+        "--focus-version",
+        help="FOCUS version of the file, 1.0 to 1.4. Default: from the metadata file.",
     ),
-    source_system: str = typer.Option(
-        ...,
+    source_system: str | None = typer.Option(
+        None,
         "--source-system",
         help="Where the file came from, such as aws-focus:<bucket>/<export>. "
-        "The download commands print it.",
+        "Default: from the metadata file.",
     ),
-    snapshot_key: str = typer.Option(
-        ...,
+    snapshot_key: str | None = typer.Option(
+        None,
         "--snapshot-key",
-        help="Name of the complete scope this file replaces, such as billing-month:2026-11.",
+        help="Name of the complete scope this file replaces, such as billing-month:2026-11. "
+        "Default: from the metadata file.",
     ),
     dataset: str = typer.Option(
         "cost-and-usage",
@@ -314,7 +356,8 @@ def billing_load_command(
         "--metadata",
         exists=True,
         dir_okay=False,
-        help="The .metadata.json file saved next to the CSV; its checksum and row count are checked.",
+        help="The file's metadata; its checksum and row count are checked. "
+        "Default: <csv>.metadata.json beside the CSV, if there is one.",
     ),
     allow_empty: bool = typer.Option(
         False, "--allow-empty", help="Allow an empty file, which clears this scope's charges."
@@ -322,12 +365,16 @@ def billing_load_command(
 ) -> None:
     """Load one provider FOCUS file into PostgreSQL, replacing that scope's earlier rows.
 
-    The same command for every provider: `sunstone billing download aws` and
-    `sunstone billing download gcp` both print the exact command to run.
-    Loading the same billing month twice never duplicates charges.
+    The same command for every provider. For a file from `sunstone billing
+    download`, the file name is enough: its metadata file records the FOCUS
+    version, source system and snapshot key. Files from elsewhere need those
+    options. Loading the same billing month twice never duplicates charges.
     """
-    # DATA FLOW step 8 (both): `sunstone billing load <csv> ...` lands here, then goes to
-    # _load_focus_file and provider_billing.ingest_focus.
+    # DATA FLOW step 8 (both): `sunstone billing load <csv>` lands here. Options left out are
+    # read from the metadata file, then _load_focus_file calls provider_billing.ingest_focus.
+    metadata, focus_version, source_system, snapshot_key = _values_from_metadata(
+        path, metadata, focus_version, source_system, snapshot_key
+    )
     _load_focus_file(
         path,
         focus_version,
@@ -394,11 +441,22 @@ FORCE_OPTION = typer.Option(
     "--force",
     help="Save the month again even if it is unchanged since the last download.",
 )
+LOAD_OPTION = typer.Option(
+    False,
+    "--load",
+    help="Also load the month into PostgreSQL, as `sunstone billing load` does. "
+    "An unchanged month loads its most recent file again.",
+)
 
 
 def current_billing_period() -> str:
     """The current billing month in UTC, as YYYY-MM: the default for downloads."""
     return datetime.now(UTC).strftime("%Y-%m")
+
+
+def _refuse_dry_run_with_load(dry_run: bool, load: bool) -> None:
+    if dry_run and load:
+        raise typer.BadParameter("--dry-run saves nothing, so it cannot be combined with --load.")
 
 
 def _echo_unchanged(billing_period: str) -> None:
@@ -408,22 +466,53 @@ def _echo_unchanged(billing_period: str) -> None:
     )
 
 
-def _echo_saved_and_load_command(
-    billing_period: str,
-    csv_path: Path,
-    row_count: int,
-    focus_version: str,
-    source_system: str,
-    metadata_path: Path,
-) -> None:
+def _echo_saved(billing_period: str, csv_path: Path, row_count: int) -> None:
     typer.echo(f"Saved billing period {billing_period}: {csv_path} ({row_count:,} rows)")
-    typer.echo("Load it with (PowerShell):")
-    typer.echo(
-        f"sunstone billing load {_powershell_quote(csv_path)}"
-        f" --focus-version {focus_version}"
-        f" --source-system {_powershell_quote(source_system)}"
-        f" --snapshot-key {_powershell_quote(billing_month_snapshot_key(billing_period))}"
-        f" --metadata {_powershell_quote(metadata_path)}"
+
+
+def _load_or_show_load_command(
+    billing_period: str, csv_path: Path, focus_version: str, source_system: str, *, load: bool
+) -> None:
+    """With --load, load the month's file into PostgreSQL; otherwise print the command that does.
+
+    The command only needs the file name, because the file's metadata records
+    the rest. --load passes the values explicitly, so it also works for files
+    saved before the metadata recorded them.
+    """
+    if not load:
+        typer.echo("Load it with (PowerShell), or add --load to the download next time:")
+        typer.echo(f"sunstone billing load {_powershell_quote(csv_path)}")
+        return
+    # DATA FLOW step 8 (both): with --load, the download command loads the file itself.
+    _load_focus_file(
+        csv_path,
+        focus_version,
+        source_system,
+        billing_month_snapshot_key(billing_period),
+        "cost-and-usage",
+        None,
+        None,
+        metadata_path_for(csv_path),
+        False,
+    )
+
+
+def _load_unchanged_month(
+    billing_period: str, latest_file: Path | None, focus_version: str, source_system: str
+) -> None:
+    """With --load and an unchanged month, load the month's most recent file again.
+
+    Loading is repeatable: the month's rows are replaced, never added to.
+    """
+    if latest_file is None:
+        typer.echo(
+            f"No saved file for billing period {billing_period} to load. Run the download "
+            "again with --force to save one."
+        )
+        raise typer.Exit(code=1)
+    typer.echo(f"Loading the most recent file again: {latest_file}")
+    _load_or_show_load_command(
+        billing_period, latest_file, focus_version, source_system, load=True
     )
 
 
@@ -432,6 +521,7 @@ def download_aws_command(
     billing_period: str | None = BILLING_PERIOD_OPTION,
     dry_run: bool = DRY_RUN_OPTION,
     force: bool = FORCE_OPTION,
+    load: bool = LOAD_OPTION,
     # The backslash stops the help formatter from reading [aws] as a style tag and hiding it.
     config: Path = typer.Option(
         PROVIDER_CONFIG_PATH,
@@ -444,11 +534,13 @@ def download_aws_command(
 
     Saves the month's Parquet files unchanged under data/raw/aws/, joins them
     into one CSV under data/prepared/aws/, and prints the `sunstone billing
-    load` command. A month whose S3 files have not changed since the last
-    download is skipped without downloading anything.
+    load` command, or with --load loads it into PostgreSQL. A month whose S3
+    files have not changed since the last download is skipped without
+    downloading anything.
 
     Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
     """
+    _refuse_dry_run_with_load(dry_run, load)
     billing_period = billing_period or current_billing_period()
     try:
         from sunstone.billing import (
@@ -480,20 +572,28 @@ def download_aws_command(
         logger.exception("Downloading the AWS FOCUS export failed.")
         raise typer.Exit(code=1) from err
 
+    source_system = aws_focus.ingest_source_system(export_settings)
     if billing_period in result.unchanged_billing_periods:
         _echo_unchanged(billing_period)
+        if load:
+            _load_unchanged_month(
+                billing_period,
+                aws_focus.find_latest_prepared_file(settings.prepared_data_dir, billing_period),
+                export_settings.focus_version,
+                source_system,
+            )
         return
     if dry_run and billing_period in result.changed_billing_periods:
         typer.echo(f"Dry run: would download billing period {billing_period} from S3.")
         return
     for prepared in result.prepared_files:
-        _echo_saved_and_load_command(
+        _echo_saved(prepared.billing_period, prepared.csv_path, prepared.row_count)
+        _load_or_show_load_command(
             prepared.billing_period,
             prepared.csv_path,
-            prepared.row_count,
             export_settings.focus_version,
-            aws_focus.ingest_source_system(export_settings),
-            prepared.metadata_path,
+            source_system,
+            load=load,
         )
     if not result.prepared_files:
         typer.echo(f"No AWS FOCUS export files for billing period {billing_period} yet.")
@@ -505,6 +605,7 @@ def download_gcp_command(
     billing_period: str | None = BILLING_PERIOD_OPTION,
     dry_run: bool = DRY_RUN_OPTION,
     force: bool = FORCE_OPTION,
+    load: bool = LOAD_OPTION,
     # The backslash stops the help formatter from reading [gcp] as a style tag and hiding it.
     config: Path = typer.Option(
         PROVIDER_CONFIG_PATH,
@@ -540,11 +641,13 @@ def download_gcp_command(
     Runs a free BigQuery dry run first, logs the bytes the query would scan,
     and refuses if that is over the cap. Saves the rows unchanged as a CSV
     with a metadata file under data/raw/gcp/, and prints the `sunstone billing
-    load` command. A month whose rows match the last download is not saved
-    again; BigQuery has no free way to tell, so the query still runs.
+    load` command, or with --load loads it into PostgreSQL. A month whose rows
+    match the last download is not saved again; BigQuery has no free way to
+    tell, so the query still runs.
 
     Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet.
     """
+    _refuse_dry_run_with_load(dry_run, load)
     billing_period = billing_period or current_billing_period()
     try:
         from sunstone.billing import gcp_focus
@@ -573,13 +676,14 @@ def download_gcp_command(
                 table, billing_period, **query_options
             )
         else:
+            previous_download = gcp_focus.find_latest_download(
+                settings.raw_data_dir, billing_period
+            )
             landed = gcp_focus.download_gcp_focus_export(
                 table,
                 billing_period,
                 gcp_focus.landing_path(settings.raw_data_dir, billing_period, datetime.now(UTC)),
-                previous_download=None
-                if force
-                else gcp_focus.find_latest_download(settings.raw_data_dir, billing_period),
+                previous_download=None if force else previous_download,
                 **query_options,
             )
     except Exception as err:
@@ -592,8 +696,13 @@ def download_gcp_command(
             f"scanning {human_size(estimated_bytes)}."
         )
         return
+    source_system = gcp_focus.ingest_source_system(table, sub_account)
     if landed is None:
         _echo_unchanged(billing_period)
+        if load:
+            _load_unchanged_month(
+                billing_period, previous_download, gcp_focus.GCP_FOCUS_VERSION, source_system
+            )
         return
     csv_path, metadata_path = landed
     row_count = json.loads(metadata_path.read_text(encoding="utf-8"))["RecordCount"]
@@ -603,13 +712,9 @@ def download_gcp_command(
             f"The empty result was saved as evidence: {csv_path}"
         )
         raise typer.Exit(code=NOTHING_TO_DOWNLOAD_EXIT_CODE)
-    _echo_saved_and_load_command(
-        billing_period,
-        csv_path,
-        row_count,
-        gcp_focus.GCP_FOCUS_VERSION,
-        gcp_focus.ingest_source_system(table, sub_account),
-        metadata_path,
+    _echo_saved(billing_period, csv_path, row_count)
+    _load_or_show_load_command(
+        billing_period, csv_path, gcp_focus.GCP_FOCUS_VERSION, source_system, load=load
     )
 
 
