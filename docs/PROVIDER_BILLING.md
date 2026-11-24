@@ -440,6 +440,14 @@ last download (same ETags and sizes), nothing is downloaded unless you pass
    ingestion check; otherwise nothing is prepared and the raw files are kept.
    Rows with missing values in key columns are counted in the log.
 
+   AWS's FOCUS 1.2 export has one known gap: `ServiceSubcategory` is empty on
+   every row, which FOCUS 1.2 does not allow. The check accepts that one gap
+   through the `aws-native-focus-1.2` source profile, logs it as a warning, and
+   records it as `ProviderConformanceWarnings` in the metadata file. The empty
+   values are kept as AWS delivered them; nothing is filled in. Any other gap
+   still fails the check. `sunstone billing load` reads the profile from the
+   metadata file and applies the same rule.
+
 A billing period counts as changed when its S3 keys, ETags, or sizes differ
 from the latest download record. Unchanged periods are skipped; `--force`
 downloads them again into a new folder. A period whose preparation failed
@@ -451,8 +459,8 @@ Load each prepared file with the printed command. It uses the source system
 both stable, so that reloading a month replaces its rows instead of adding to
 them.
 
-Exit codes: 0 success, 1 error, 2 no export files found yet (Click also uses 2
-for a mistyped command line).
+Exit codes: 0 success or unchanged, 1 error, 2 nothing to download yet (Click also
+uses 2 for a mistyped command line).
 
 S3 charges a small amount per list and get request, and data transfer out of
 AWS can be charged beyond the free allowance. Unchanged billing periods are not

@@ -39,6 +39,7 @@ import pyarrow.parquet
 
 from sunstone.config import DOWNLOAD_TIME_FORMAT, AwsDataExportSettings
 from sunstone.focus_dataset import (
+    AWS_NATIVE_PROFILE,
     focus_csv_bytes,
     plain_decimal_text,
     read_focus_csv,
@@ -563,7 +564,13 @@ def prepare_billing_period(
                 f"cost totals changed from {cost_totals_before} to {cost_totals_after}"
             )
 
-        report = validate_focus_data(csv_bytes, settings.focus_version, target=str(csv_path))
+        # AWS's FOCUS 1.2 export has a known gap (an empty ServiceSubcategory). The AWS profile
+        # accepts it as a warning and keeps the values as delivered; any other version is
+        # checked strictly.
+        source_profile = AWS_NATIVE_PROFILE if settings.focus_version == "1.2" else None
+        report = validate_focus_data(
+            csv_bytes, settings.focus_version, target=str(csv_path), source_profile=source_profile
+        )
         for warning in report.warnings:
             logger.warning(
                 "FOCUS %s check of %s: %s", settings.focus_version, csv_path.name, warning
@@ -608,6 +615,10 @@ def prepare_billing_period(
                 for currency, totals in cost_totals_after.items()
             },
             "ProvenanceRunId": provenance_run.run_id,
+            # `sunstone billing load` validates with the same profile, so it accepts the same
+            # known provider gaps and nothing else.
+            "SourceProfile": source_profile,
+            "ProviderConformanceWarnings": report.warnings,
         }
         csv_path.parent.mkdir(parents=True, exist_ok=True)
         with csv_path.open("xb") as csv_file:

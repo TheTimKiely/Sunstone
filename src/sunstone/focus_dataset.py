@@ -16,6 +16,7 @@ import json
 import re
 import sys
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import cache
@@ -36,6 +37,44 @@ GCP_NATIVE_PROFILE = "gcp-native-focus-1.2"
 # Observed gaps in Google's native preview export. Keep absent source values
 # unknown; do not invent an invoice issuer or service classification.
 GCP_MISSING_COLUMNS = {"BillingAccountName", "InvoiceIssuerName", "ServiceCategory"}
+AWS_NATIVE_PROFILE = "aws-native-focus-1.2"
+
+
+@dataclass(frozen=True)
+class NativeSourceProfile:
+    """The known ways one provider's native FOCUS export departs from the specification.
+
+    A profile lets a real provider export load while keeping its gaps visible: each gap is
+    accepted only for the named columns, reported as a warning, and the provider's values are
+    kept exactly as delivered. Nothing is filled in or dropped.
+    """
+
+    provider_name: str  # as the warnings name it, such as "Google" or "AWS"
+    focus_version: str
+    missing_mandatory_columns: frozenset[str]  # mandatory columns the export omits
+    columns_that_may_be_blank: frozenset[str]  # non-nullable columns the export leaves empty
+    accepts_lowercase_pricing_category: bool  # PricingCategory "standard"/"committed"
+
+
+NATIVE_SOURCE_PROFILES = {
+    GCP_NATIVE_PROFILE: NativeSourceProfile(
+        provider_name="Google",
+        focus_version="1.2",
+        missing_mandatory_columns=frozenset(GCP_MISSING_COLUMNS),
+        columns_that_may_be_blank=frozenset({"BillingAccountType", "PublisherName"}),
+        accepts_lowercase_pricing_category=True,
+    ),
+    # Observed in the AWS Data Exports FOCUS 1.2 export delivered on 2026-11-24: every row
+    # has an empty ServiceSubcategory, which FOCUS 1.2 does not allow. ServiceCategory and
+    # ServiceName are present, so services can still be classified.
+    AWS_NATIVE_PROFILE: NativeSourceProfile(
+        provider_name="AWS",
+        focus_version="1.2",
+        missing_mandatory_columns=frozenset(),
+        columns_that_may_be_blank=frozenset({"ServiceSubcategory"}),
+        accepts_lowercase_pricing_category=False,
+    ),
+}
 JSON_SCHEMAS = {
     "AllocatedMethodDetails": "allocatedmethoddetailsobjectschema",
     "CommitmentProgramEligibilityDetails": "commitmentprogrameligibilitydetailsobjectschema",
@@ -122,11 +161,13 @@ def validate_focus_data(
     source_profile: str | None = None,
 ) -> ValidationReport:
     definitions = columns(version, dataset)
-    allowed_missing = set()
+    profile = None
+    allowed_missing: frozenset[str] = frozenset()
     if source_profile is not None:
-        if source_profile != GCP_NATIVE_PROFILE or version != "1.2" or dataset != "cost_and_usage":
+        profile = NATIVE_SOURCE_PROFILES.get(source_profile)
+        if profile is None or version != profile.focus_version or dataset != "cost_and_usage":
             raise ValueError("Unsupported source profile for this FOCUS version/dataset")
-        allowed_missing = GCP_MISSING_COLUMNS
+        allowed_missing = profile.missing_mandatory_columns
     report = ValidationReport(domain=dataset, target=target)
     try:
         headers, rows = read_focus_csv(data)
@@ -141,7 +182,7 @@ def validate_focus_data(
     gaps = missing & allowed_missing
     if gaps:
         report.warnings.append(
-            "Native Google FOCUS conformance gaps; preserved as unknown: "
+            f"Native {profile.provider_name} FOCUS conformance gaps; preserved as unknown: "
             + ", ".join(sorted(gaps))
         )
     missing -= allowed_missing
@@ -180,10 +221,7 @@ def validate_focus_data(
                 parsed[name] = value
                 if value is None:
                     if not col["nullable"]:
-                        if source_profile == GCP_NATIVE_PROFILE and name in {
-                            "BillingAccountType",
-                            "PublisherName",
-                        }:
+                        if profile is not None and name in profile.columns_that_may_be_blank:
                             provider_value_gaps.add(f"{name} is blank")
                         else:
                             raise ValueError("null is not allowed")
@@ -192,7 +230,8 @@ def validate_focus_data(
                     raise ValueError("expected a nonblank string without surrounding whitespace")
                 if "allowed_values" in col and value not in col["allowed_values"]:
                     if (
-                        source_profile == GCP_NATIVE_PROFILE
+                        profile is not None
+                        and profile.accepts_lowercase_pricing_category
                         and name == "PricingCategory"
                         and value in {"standard", "committed"}
                     ):
@@ -219,8 +258,8 @@ def validate_focus_data(
                 report.errors.append(f"row {index}: {prefix}End must not precede {prefix}Start")
     if provider_value_gaps:
         report.warnings.append(
-            "Native Google FOCUS value conformance gaps; source values preserved: "
-            + "; ".join(sorted(provider_value_gaps))
+            f"Native {profile.provider_name} FOCUS value conformance gaps; source values "
+            "preserved: " + "; ".join(sorted(provider_value_gaps))
         )
     return report
 

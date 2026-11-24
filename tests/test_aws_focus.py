@@ -35,7 +35,12 @@ from focus_fixtures import cost_row  # noqa: E402
 from sunstone.billing import aws_focus  # noqa: E402
 from sunstone.cli import app  # noqa: E402
 from sunstone.config import AwsDataExportSettings  # noqa: E402
-from sunstone.focus_dataset import columns  # noqa: E402
+from sunstone.focus_dataset import (  # noqa: E402
+    AWS_NATIVE_PROFILE,
+    columns,
+    focus_csv_bytes,
+    validate_focus_data,
+)
 from sunstone.provenance import ProvenanceRun, read_provenance_events  # noqa: E402
 
 FOCUS_VERSION = "1.2"
@@ -511,6 +516,45 @@ def test_a_file_failing_the_focus_checks_is_not_prepared(
     assert not list((tmp_path / "prepared").rglob("*.csv"))
     transformation = read_provenance_events(tmp_path / "provenance" / "events.jsonl")[-1]
     assert (transformation.event_type, transformation.status) == ("transformation", "failure")
+
+
+def test_an_empty_service_subcategory_is_prepared_as_a_recorded_aws_gap(
+    tmp_path: Path, download_times: list[datetime]
+) -> None:
+    # The real AWS FOCUS 1.2 export leaves ServiceSubcategory empty on every row.
+    charge = {**BEDROCK_CHARGE, "ServiceSubcategory": None}
+    objects = {NOVEMBER_PART_1: parquet_bytes([charge])}
+
+    result, _ = run_download(tmp_path, FakeS3Client(objects))
+
+    [prepared] = result.prepared_files
+    metadata = json.loads(prepared.metadata_path.read_text(encoding="utf-8"))
+    assert metadata["SourceProfile"] == "aws-native-focus-1.2"
+    assert metadata["ProviderConformanceWarnings"] == [
+        "Native AWS FOCUS value conformance gaps; source values preserved: "
+        "ServiceSubcategory is blank"
+    ]
+    with prepared.csv_path.open(newline="", encoding="utf-8") as csv_file:
+        [row] = list(csv.DictReader(csv_file))
+    assert row["ServiceSubcategory"] == ""  # kept as AWS delivered it, not filled in
+
+
+def test_the_aws_profile_accepts_only_the_known_gap() -> None:
+    def csv_for(**changes: Any) -> bytes:
+        row = {**BEDROCK_CHARGE, **changes}
+        return focus_csv_bytes(list(row), [row])
+
+    accepted = validate_focus_data(
+        csv_for(ServiceSubcategory=None), "1.2", source_profile=AWS_NATIVE_PROFILE
+    )
+    strict = validate_focus_data(csv_for(ServiceSubcategory=None), "1.2")
+    other_gap = validate_focus_data(
+        csv_for(PublisherName=None), "1.2", source_profile=AWS_NATIVE_PROFILE
+    )
+
+    assert accepted.ok
+    assert not strict.ok
+    assert not other_gap.ok  # a gap Google's profile allows is still refused for AWS
 
 
 # --- Cost totals ----------------------------------------------------------
