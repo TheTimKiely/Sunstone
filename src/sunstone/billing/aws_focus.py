@@ -51,8 +51,10 @@ from sunstone.provenance import ProvenanceRun
 logger = logging.getLogger(__name__)
 
 PROVIDER = "aws"
-# AWS Data Exports puts each billing period's files under a folder named BILLING_PERIOD=YYYY-MM.
-BILLING_PERIOD_FOLDER_PATTERN = re.compile(r"BILLING_PERIOD=(\d{4}-\d{2})/(.+)$")
+# AWS Data Exports puts each billing period's files under a folder named billing_period=YYYY-MM.
+# The FOCUS export writes it in lowercase; other exports have used BILLING_PERIOD=, so either
+# case is accepted.
+BILLING_PERIOD_FOLDER_PATTERN = re.compile(r"billing_period=(\d{4}-\d{2})/(.+)$", re.IGNORECASE)
 PARQUET_SUFFIX = ".parquet"
 # File endings AWS uses when an export is set to CSV instead of Parquet.
 CSV_DELIVERY_SUFFIXES = (".csv", ".csv.gz", ".csv.zip")

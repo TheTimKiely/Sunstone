@@ -246,6 +246,27 @@ def test_listing_groups_parquet_files_by_billing_period_and_skips_versioned_ones
     )
 
 
+def test_listing_accepts_the_lowercase_billing_period_folder_the_focus_export_writes(
+    tmp_path: Path,
+) -> None:
+    # The layout an AWS FOCUS export delivered on 2026-11-24, with the folder in lowercase.
+    lowercase_part = DATA_PREFIX + "billing_period=2026-11/focus-export-00001.snappy.parquet"
+    s3_client = FakeS3Client(
+        {
+            lowercase_part: b"november",
+            "focus/focus-export/metadata/billing_period=2026-11/focus-export-Manifest.json": b"{}",
+        }
+    )
+
+    files_by_billing_period = aws_focus.list_export_files(
+        s3_client, SETTINGS, ProvenanceRun.start(tmp_path / "events.jsonl")
+    )
+
+    assert {
+        period: [f.s3_key for f in files] for period, files in files_by_billing_period.items()
+    } == {"2026-11": [lowercase_part]}
+
+
 def test_listing_rejects_an_export_delivered_as_csv(tmp_path: Path) -> None:
     s3_client = FakeS3Client(
         {DATA_PREFIX + "BILLING_PERIOD=2026-11/focus-export-00001.csv.gz": b"csv"}

@@ -90,7 +90,7 @@ class AwsDataExportSettings:
     """The AWS Data Exports export to download, from the [aws] section of config.toml.
 
     AWS Data Exports writes billing data as files to an S3 bucket on a
-    schedule, under <prefix>/<export_name>/data/BILLING_PERIOD=YYYY-MM/.
+    schedule, under <prefix>/<export_name>/data/billing_period=YYYY-MM/.
     These values must match the export as it was created in the AWS Billing console.
     """
 

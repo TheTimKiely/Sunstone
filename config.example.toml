@@ -17,7 +17,8 @@ profile = ""
 bucket = "my-finops-exports"
 # The "S3 path prefix" you typed when you created the data export.
 prefix = "focus"
-# The "Export name" you typed when you created the data export.
+# The "Export name" shown in the AWS Billing console, exactly (it is also the S3
+# folder name). If downloads find no files, list the bucket and compare.
 export_name = "focus-export"
 # FOCUS version of the table you chose when you created the data export.
 # It is recorded with every download, because column names can change

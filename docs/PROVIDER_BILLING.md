@@ -421,7 +421,9 @@ last download (same ETags and sizes), nothing is downloaded unless you pass
 `--force`. Otherwise the command:
 
 1. **Lists** the export's Parquet files under
-   `<prefix>/<export_name>/data/BILLING_PERIOD=YYYY-MM/`.
+   `<prefix>/<export_name>/data/billing_period=YYYY-MM/` (the folder name is accepted
+   in either case). `export_name` must be the export's name exactly as it appears in
+   the AWS Billing console, which is also the name of its S3 folder.
 2. **Lands** them byte-for-byte in a new folder,
    `data/raw/aws/2026-11/<download time>/`, as
    `aws-focus_2026-11_<download time>_part-00001.parquet` and so on. Each file's
