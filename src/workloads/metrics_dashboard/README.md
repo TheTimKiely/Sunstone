@@ -143,6 +143,31 @@ The page header shows "Synthetic: effects assigned at random." with the seed fro
 | `ai_value_charts.py` | Colours, fonts and chart types. Add a chart type by writing one function and adding it to `SHARE_CHART_BUILDERS` |
 | `ai_value_metrics.py` | How spend, impact and value are calculated. No chart code |
 
+## Your cloud accounts: real data
+
+The **Data** choice at the top of the sidebar switches between the **Example company
+(synthetic)**, which shows every panel, and **Your cloud accounts (PostgreSQL)**, which
+reads the real charges `sunstone billing download` loaded into `sunstone.fact_cost`.
+
+Real data has only half of the value equation: spend, but no tasks, labor hours, deals
+or renewals. So the real view shows the **AI spend** panel and, on every other tab, a
+note that it needs real business data. It never sets real spend against synthetic
+value.
+
+| Setting | Choices |
+| --- | --- |
+| Billing month | `YYYY-MM`, the month the provider bills the charges in |
+| Group by | Provider, Service, Division or Project. Division and project come from the `division` and `project` tags; untagged charges are grouped as Untagged, with the tag coverage in the caption |
+| AI spend includes | AI only, or Cloud and AI |
+| Cost basis | **Usage before credits** (the default): effective cost of Usage charges, what it costs once credits run out. **Billed cost**: what is paid, credits included |
+
+AI means a FOCUS `ServiceCategory` of "AI and Machine Learning", or a service name
+containing Amazon Bedrock or Vertex AI. The list is in `src/sunstone/ai_services.py`,
+because providers do not use the category consistently: AWS files Bedrock under Other,
+and Google Cloud leaves `ServiceCategory` empty. The figures come from
+`sunstone.metrics.ai_and_cloud_spend_by_group`; `real_data_panels.py` only shapes them
+for the charts.
+
 ## Regenerate or change the data
 
 ```

@@ -191,6 +191,13 @@ it loaded. Follow its `inputs` back through `events.jsonl` to the provider reque
 
 ## Step 9: the dashboard reads the data
 
+The main dashboard is the **AI value explorer**,
+`src/workloads/metrics_dashboard/ai_value_dashboard.py`
+(`streamlit run ai_value_dashboard.py` from that folder). Its **Your cloud accounts**
+view reads the loaded charges through `sunstone.reporting.read_provider_charges`; see
+its README. The Workload Inspector below is the technical view of the Google Cloud
+workload, and reads the same tables.
+
 ```powershell
 scripts\run_dashboard.bat
 ```

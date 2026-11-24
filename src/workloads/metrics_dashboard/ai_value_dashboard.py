@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -44,6 +46,15 @@ from ai_value_metrics import (
     build_value_captured_panel,
     load_input_tables,
 )
+from real_data_panels import (
+    COST_BASIS_OPTIONS,
+    DATA_OPTIONS,
+    DATA_REAL,
+    NEEDS_BUSINESS_DATA,
+    REAL_GROUP_BY_OPTIONS,
+    REAL_SPEND_SCOPE_OPTIONS,
+    build_real_spend_panel,
+)
 from use_case_panels import (
     AI_PERIOD_LABEL,
     COST_TYPE_LABEL,
@@ -56,6 +67,8 @@ from use_case_panels import (
     use_case_label,
 )
 from value_calculations import CREDIT_SHAPLEY
+
+from sunstone import reporting
 
 DATA_DIRECTORY = Path(__file__).resolve().parent / "data"
 UNIT_ECONOMICS_TAB_LABEL = "Unit economics"
@@ -322,9 +335,89 @@ def render_outcome_value_tab() -> None:
         )
 
 
+@st.cache_data(ttl=60)
+def cached_real_charges(billing_period: str) -> list[dict]:
+    return reporting.read_provider_charges(billing_period)
+
+
+def render_real_data_view() -> None:
+    """The view of your own cloud accounts: real spend only, with the value panels explained."""
+    st.caption(
+        "Your cloud accounts: real charges loaded into PostgreSQL by `sunstone billing "
+        "download`. The value panels need real business data, so only spend is shown."
+    )
+    st.sidebar.header("View settings")
+    billing_period = st.sidebar.text_input(
+        "Billing month",
+        datetime.now(UTC).strftime("%Y-%m"),
+        help="YYYY-MM, the month the provider bills the charges in.",
+    )
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", billing_period):
+        st.info("Enter a billing month such as 2026-11.")
+        st.stop()
+    group_by = st.sidebar.radio("Group by", REAL_GROUP_BY_OPTIONS, horizontal=True)
+    spend_scope = st.sidebar.radio("AI spend includes", REAL_SPEND_SCOPE_OPTIONS)
+    cost_basis = st.sidebar.radio(
+        "Cost basis",
+        COST_BASIS_OPTIONS,
+        help="Usage before credits: what the usage costs without credits, which is what AI "
+        "will cost once credits run out. Billed cost: what is paid, credits included.",
+    )
+    try:
+        rows = cached_real_charges(billing_period)
+    except Exception as exc:  # noqa: BLE001 - shown to the person viewing the dashboard
+        st.error(str(exc), title="Could not read the charges from PostgreSQL")
+        st.caption("Check DATABASE_URL in .env, and that `sunstone db init` has run.")
+        st.stop()
+    if not rows:
+        st.info(
+            f"No provider charges are loaded for {billing_period}. Run `sunstone billing "
+            f"download aws --billing-period {billing_period}` (or gcp), then reload."
+        )
+        st.stop()
+    currencies = sorted({row["billing_currency"] for row in rows})
+    currency = (
+        currencies[0]
+        if len(currencies) == 1
+        else st.sidebar.selectbox("Billing currency", currencies)
+    )
+    panel = build_real_spend_panel(
+        [row for row in rows if row["billing_currency"] == currency],
+        group_by,
+        cost_basis,
+        spend_scope,
+        billing_period,
+        currency,
+    )
+
+    tab_labels = [PANEL_TAB_LABELS[panel_id] for panel_id in PANEL_ORDER] + [
+        OVERVIEW_TAB_LABEL,
+        UNIT_ECONOMICS_TAB_LABEL,
+        OUTCOME_VALUE_TAB_LABEL,
+    ]
+    spend_tab, *other_tabs = st.tabs(tab_labels)
+    with spend_tab:
+        render_panel(panel, location="real-tab", chart_height=SINGLE_PANEL_CHART_HEIGHT)
+    for other_tab, label in zip(other_tabs, tab_labels[1:], strict=True):
+        with other_tab:
+            if label == OVERVIEW_TAB_LABEL:
+                render_panel(panel, location="real-overview", chart_height=OVERVIEW_CHART_HEIGHT)
+            st.info(NEEDS_BUSINESS_DATA)
+
+
 def render_dashboard() -> None:
     st.set_page_config(page_title="AI value explorer", layout="wide")
     st.title("AI value explorer")
+    data_source = st.sidebar.radio(
+        "Data",
+        DATA_OPTIONS,
+        key="data-source",
+        help="The example company is synthetic and shows every panel. Your cloud accounts "
+        "shows the real charges loaded into PostgreSQL.",
+    )
+    if data_source == DATA_REAL:
+        render_real_data_view()
+        return
     summary = load_generation_summary(DATA_DIRECTORY)
     st.caption(f"{summary['label']} Seed {summary['seed']}.")
     tables = load_cached_input_tables(DATA_DIRECTORY)

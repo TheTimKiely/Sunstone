@@ -119,6 +119,9 @@ class PanelData:
     amount_is_dollars: bool
     description: str
     amounts_by_group: pd.DataFrame  # columns: group, amount, bar_label, then any detail columns
+    # Plotly tick format for the amount axis. Empty means whole dollars (or whole numbers);
+    # real cloud charges can be fractions of a cent, so their panel sets a finer format.
+    axis_tick_format: str = ""
 
 
 def format_amount(amount: float, is_dollars: bool) -> str:

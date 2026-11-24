@@ -4,7 +4,7 @@ recalculate a metric themselves.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC
 from decimal import Decimal, localcontext
 from typing import Any
@@ -370,3 +370,58 @@ def daily_usage_metric(rows: list[dict], model_id: str, metric_name: str) -> lis
     return [
         {"Date": day, "Value": exact_decimal_sum(values)} for day, values in sorted(days.items())
     ]
+
+
+# --------------------------------------------------------------------------------------------
+# AI and cloud spend from real provider charges
+# --------------------------------------------------------------------------------------------
+
+# The two cost bases the AI value explorer offers for real charges.
+COST_BASIS_USAGE_BEFORE_CREDITS = "Usage before credits"
+COST_BASIS_BILLED = "Billed cost"
+
+
+def ai_and_cloud_spend_by_group(
+    rows: list[dict], group_of: Callable[[dict], str], cost_basis: str
+) -> list[dict]:
+    """AI spend and other cloud spend per group, in one currency.
+
+    Formula, per group (group_of(row) names each charge's group):
+    - Billed cost: billed_cost_total of every charge, credits included: what is paid.
+    - Usage before credits: effective_cost_total of the Usage charges only. Credits are
+      separate Credit rows in FOCUS, so leaving them out gives what the usage costs without
+      credits, which is what AI will cost once credits run out.
+    A charge is AI spend when sunstone.ai_services.is_ai_service counts its ServiceCategory or
+    ServiceName as AI; every other charge is other cloud spend. A group with no amounts of a
+    kind gets None ("not reported"), not 0.
+    """
+    from sunstone.ai_services import is_ai_service
+
+    _require_one_currency(rows)
+    if cost_basis == COST_BASIS_USAGE_BEFORE_CREDITS:
+        rows = [row for row in rows if row.get("charge_category") == CHARGE_CATEGORY_USAGE]
+        total = effective_cost_total
+    elif cost_basis == COST_BASIS_BILLED:
+        total = billed_cost_total
+    else:
+        raise ValueError(f"Unknown cost basis {cost_basis!r}")
+    groups: dict[str, list[dict]] = {}
+    for row in rows:
+        groups.setdefault(group_of(row), []).append(row)
+    result = []
+    for group, group_rows in sorted(groups.items()):
+        is_ai = [
+            is_ai_service(row.get("service_category"), row.get("service_name"))
+            for row in group_rows
+        ]
+        result.append(
+            {
+                "Group": group,
+                "AI spend": total([row for row, ai in zip(group_rows, is_ai, strict=True) if ai]),
+                "Other cloud spend": total(
+                    [row for row, ai in zip(group_rows, is_ai, strict=True) if not ai]
+                ),
+                "Records": len(group_rows),
+            }
+        )
+    return result

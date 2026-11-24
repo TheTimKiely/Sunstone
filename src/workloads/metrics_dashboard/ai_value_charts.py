@@ -73,6 +73,8 @@ def colour_by_group(panel: PanelData) -> dict[str, str]:
 
 
 def axis_tick_format(panel: PanelData) -> dict:
+    if panel.axis_tick_format:
+        return {"tickformat": panel.axis_tick_format}
     return {"tickformat": "$,.0f" if panel.amount_is_dollars else ",.0f"}
 
 
