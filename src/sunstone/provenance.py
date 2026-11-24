@@ -174,9 +174,41 @@ PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {
     "aws-focus:": "aws",
     "gcp-focus:": "gcp",
     "aws-cloudwatch:": "aws",
+    "sunstone-example:": "sunstone",  # `sunstone example load` (example_company.py)
 }
-# The events that can have written a file the loader reads: a download, or a transformation.
-FILE_WRITING_EVENT_TYPES = ("file_download", "transformation")
+# The events that can have written a file the loader reads: a download, a transformation, or
+# a generation by Sunstone itself.
+FILE_WRITING_EVENT_TYPES = ("file_download", "transformation", "file_generation")
+
+
+def record_file_generation(
+    provenance_run: ProvenanceRun,
+    *,
+    generator: str,
+    file_path: Path,
+    row_count: int,
+    generation_parameters: dict[str, Any],
+    duration_seconds: float,
+) -> ProvenanceEvent:
+    """Record one file_generation event: a file Sunstone wrote itself, such as the company data.
+
+    The event plays the part a file_download plays for provider data: a later file_load of the
+    same file (same path and SHA-256) lists this event as its input. generation_parameters
+    says how the file was made, for example the generator's version and the random seed.
+    """
+    file_bytes = file_path.read_bytes()
+    return provenance_run.record_event(
+        event_type="file_generation",
+        provider="sunstone",
+        source=generator,
+        destination=str(file_path),
+        status="success",
+        request_parameters=generation_parameters,
+        row_count=row_count,
+        size_bytes=len(file_bytes),
+        sha256=hashlib.sha256(file_bytes).hexdigest(),
+        duration_seconds=duration_seconds,
+    )
 
 
 def record_file_load(
@@ -201,7 +233,7 @@ def record_file_load(
     failed; the event is then a failure with that error's message.
 
     Returns None, and logs a warning, when source_system belongs to no known provider, because
-    an event's provider must be aws or gcp.
+    an event's provider must be one of PROVIDERS.
     """
     provider = next(
         (

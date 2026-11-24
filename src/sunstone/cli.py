@@ -108,6 +108,11 @@ provenance_app = typer.Typer(
     help="The provenance log: where every piece of data came from and what was done to it.",
 )
 app.add_typer(provenance_app, name="provenance")
+example_app = typer.Typer(
+    no_args_is_help=True,
+    help="The example company: generate its operational data and load it into PostgreSQL.",
+)
+app.add_typer(example_app, name="example")
 
 
 @app.callback()
@@ -189,6 +194,49 @@ def _fail(exc: Exception) -> None:
     traceback.print_exc()
     typer.secho(f"ERROR: {exc}", fg=typer.colors.RED, err=True)
     raise typer.Exit(code=1)
+
+
+@example_app.command("generate")
+def example_generate_command() -> None:
+    """Generate the example company's data into data/raw/synthetic/<generation time>/.
+
+    Records a file_generation provenance event per file (generator version, random seed,
+    rows, SHA-256), so a later load can be traced back to how the file was made.
+    """
+    try:
+        from sunstone.example_company import generate_example_company
+
+        settings = Settings.from_env()
+        provenance_run = ProvenanceRun.start(settings.provenance_events_path)
+        generation_directory = generate_example_company(settings.raw_data_dir, provenance_run)
+        typer.echo(f"Generated the example company into {generation_directory}.")
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@example_app.command("load")
+def example_load_command() -> None:
+    """Load the latest generated example company into PostgreSQL, replacing earlier loads.
+
+    Runs in one transaction and records an ingestion batch and a file_load provenance
+    event per file, linked to the event that generated it.
+    """
+    try:
+        from sunstone.example_company import latest_generation_directory, load_example_company
+
+        settings = Settings.from_env()
+        generation_directory = latest_generation_directory(settings.raw_data_dir)
+        provenance_run = ProvenanceRun.start(settings.provenance_events_path)
+        with connection(settings) as conn:
+            loaded_files = load_example_company(conn, generation_directory, provenance_run)
+        for loaded_file in loaded_files:
+            typer.echo(
+                f"  {loaded_file.file_name} -> sunstone.{loaded_file.destination_table} "
+                f"({loaded_file.row_count:,} rows)"
+            )
+        typer.echo(f"Loaded the example company from {generation_directory}.")
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
 
 
 @provenance_app.command("load")

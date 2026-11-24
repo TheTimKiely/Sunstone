@@ -1,0 +1,1055 @@
+"""The example company: generate its operational data, and load it into PostgreSQL.
+
+Sunstone models one company with five divisions. Its operations (tasks, timesheets, sales
+deals, renewals, defects, finance) come from a generator, src/workloads/metrics_dashboard/
+generate_synthetic_data.py, because a learning project has no real business systems. Once
+loaded, the data is treated like any other source: every row records its source system and
+the load (ingestion batch) that brought it in, and the provenance log records how each file
+was made (generator version and random seed) and when it was loaded.
+
+Two steps, like a provider download and load:
+
+1. ``generate_example_company`` writes the CSV files to data/raw/synthetic/<generation time>/
+   and records one file_generation provenance event per file.
+2. ``load_example_company`` loads the latest generation in one transaction, replacing rows from
+   earlier loads of the example company, and records one file_load event per file.
+
+The company's cloud bill (billing_charges.csv) is not loaded here: it goes into fact_cost as
+FOCUS rows through the billing load, in a later step.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import logging
+import sys
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from .provenance import ProvenanceRun, record_file_generation, record_file_load
+
+logger = logging.getLogger(__name__)
+
+GENERATOR_DIRECTORY = Path(__file__).resolve().parents[1] / "workloads" / "metrics_dashboard"
+GENERATOR_PATH = GENERATOR_DIRECTORY / "generate_synthetic_data.py"
+GENERATION_SUMMARY_FILE_NAME = "generation_summary.json"  # written by the generator: the seed
+GENERATION_DIRECTORY_TIME_FORMAT = "%Y%m%dT%H%M%SZ"  # sorts by time, such as 20261124T150000Z
+
+# Recorded on every ingestion batch; bump it when the CSV-to-table mapping below changes.
+TRANSFORMATION_VERSION = "example-company-csv-v1"
+INGESTION_BATCH_DOMAIN = "operations"
+# Names the load in provenance; the prefix ties it to provider "sunstone" (see provenance.py).
+SOURCE_SYSTEM_PREFIX = "sunstone-example:"
+# Source system for rows whose CSV names none: the organization, finance and reference files.
+ORGANIZATION_SOURCE_SYSTEM = "HR and finance systems"
+AI_USAGE_SOURCE_SYSTEM = "AI tool usage log"
+# The AI model vendor in the generated data: AI_VENDOR_NAME in generate_synthetic_data.py.
+AI_USAGE_PROVIDER = "Example AI Vendor"
+CURRENCY = "USD"  # every amount the generator writes is in US dollars (columns end in _usd)
+# The generator's measurement_period value for the AI period; measurement_period rows use "ai".
+GENERATOR_AI_PERIOD = "ai_period"
+NOT_LOADED_HERE = ("billing_charges.csv",)  # loaded as FOCUS billing data in a later step
+
+
+@dataclass(frozen=True)
+class LoadedFile:
+    """One CSV file loaded: where it came from, where it went, and how many rows."""
+
+    file_name: str
+    destination_table: str
+    row_count: int
+
+
+# Converting CSV text to typed values -------------------------------------------------------
+
+
+def text_or_none(value: str) -> str | None:
+    return value.strip() or None
+
+
+def decimal_or_none(value: str) -> Decimal | None:
+    return Decimal(value) if value.strip() else None
+
+
+def integer_or_none(value: str) -> int | None:
+    return int(value) if value.strip() else None
+
+
+def boolean_or_none(value: str) -> bool | None:
+    """The generator writes Python booleans as True and False; an empty cell is unknown."""
+    if not value.strip():
+        return None
+    if value not in ("True", "False"):
+        raise ValueError(f"Expected True or False, got {value!r}")
+    return value == "True"
+
+
+def date_or_none(value: str) -> date | None:
+    return date.fromisoformat(value) if value.strip() else None
+
+
+def utc_timestamp_or_none(value: str) -> datetime | None:
+    """The generator writes times without a zone, meaning UTC, such as 2025-11-03 08:32:00."""
+    if not value.strip():
+        return None
+    return datetime.fromisoformat(value).replace(tzinfo=UTC)
+
+
+# Generating --------------------------------------------------------------------------------
+
+
+def generate_example_company(raw_data_directory: Path, provenance_run: ProvenanceRun) -> Path:
+    """Run the generator into data/raw/synthetic/<generation time>/ and record each file.
+
+    Returns the new generation directory. Files there are never changed afterwards; a new
+    generation gets a new directory.
+    """
+    generation_time = datetime.now(UTC)
+    output_directory = (
+        raw_data_directory
+        / "synthetic"
+        / generation_time.strftime(GENERATION_DIRECTORY_TIME_FORMAT)
+    )
+    logger.info("Generating the example company's data into %s.", output_directory)
+    started = time.perf_counter()
+    generate_synthetic_data = _import_generator()
+    generate_synthetic_data(output_directory)
+    duration_seconds = time.perf_counter() - started
+
+    summary = json.loads((output_directory / GENERATION_SUMMARY_FILE_NAME).read_text("utf-8"))
+    generation_parameters = {
+        "Generator": str(GENERATOR_PATH.relative_to(GENERATOR_DIRECTORY.parents[2])),
+        # The generator's own SHA-256 is its version: the same code and seed give the same files.
+        "GeneratorSha256": hashlib.sha256(GENERATOR_PATH.read_bytes()).hexdigest(),
+        "RandomSeed": summary["seed"],
+        "GenerationTimeUtc": generation_time.isoformat(timespec="seconds").replace("+00:00", "Z"),
+    }
+    csv_paths = sorted(output_directory.glob("*.csv"))
+    for csv_path in csv_paths:
+        row_count = _count_csv_rows(csv_path)
+        record_file_generation(
+            provenance_run,
+            generator=generation_parameters["Generator"],
+            file_path=csv_path,
+            row_count=row_count,
+            generation_parameters=generation_parameters,
+            duration_seconds=duration_seconds,
+        )
+        logger.debug("Recorded the generation of %s (%d rows).", csv_path, row_count)
+    logger.info(
+        "Generated %d example company files with seed %s into %s in %.1f seconds.",
+        len(csv_paths),
+        summary["seed"],
+        output_directory,
+        duration_seconds,
+    )
+    return output_directory
+
+
+def _import_generator() -> Any:
+    """Import generate_synthetic_data from its folder, which imports its neighbours by name."""
+    if str(GENERATOR_DIRECTORY) not in sys.path:
+        sys.path.insert(0, str(GENERATOR_DIRECTORY))
+    import generate_synthetic_data  # noqa: PLC0415 - only importable once its folder is on the path
+
+    return generate_synthetic_data.generate_synthetic_data
+
+
+def _count_csv_rows(csv_path: Path) -> int:
+    return len(_read_csv(csv_path))
+
+
+def _read_csv(csv_path: Path) -> list[dict[str, str]]:
+    with csv_path.open(encoding="utf-8", newline="") as csv_file:
+        return list(csv.DictReader(csv_file))
+
+
+def latest_generation_directory(raw_data_directory: Path) -> Path:
+    """The newest generation under data/raw/synthetic/, by its time-stamped folder name."""
+    synthetic_directory = raw_data_directory / "synthetic"
+    generations = sorted(p for p in synthetic_directory.glob("*T*Z") if p.is_dir())
+    if not generations:
+        raise FileNotFoundError(
+            f"No generated example company data in {synthetic_directory}. "
+            "Run `sunstone example generate` first."
+        )
+    return generations[-1]
+
+
+# Loading -----------------------------------------------------------------------------------
+
+# Earlier loads' rows, removed before loading again so loading is repeatable. Facts that
+# point at other facts come first. Dimensions are upserted instead, because allocation rules
+# and measurement periods refer to them.
+FACT_TABLES_REPLACED_ON_LOAD = (
+    "fact_ai_usage",
+    "fact_task",
+    "fact_timesheet",
+    "fact_sales_deal",
+    "fact_lead",
+    "fact_customer_subscription",
+    "fact_defect",
+    "fact_payment_error",
+    "fact_overtime_contractor_month",
+    "fact_headcount_plan_month",
+    "fact_ledger_month",
+    "ref_agency_price",
+)
+
+
+def load_example_company(
+    conn: Any, generation_directory: Path, provenance_run: ProvenanceRun
+) -> list[LoadedFile]:
+    """Load one generation of the example company into PostgreSQL, in one transaction.
+
+    Rows from earlier loads of the example company are replaced, so loading twice gives the
+    same result. Each file gets an ingestion batch and a file_load provenance event linked to
+    the event that generated it. Commits on success; rolls back everything on any failure.
+    """
+    if getattr(conn, "autocommit", False) is True:
+        raise ValueError("Loading the example company requires autocommit=False")
+    logger.info("Loading the example company from %s into PostgreSQL.", generation_directory)
+    started = time.perf_counter()
+    tables = {path.name: _read_csv(path) for path in sorted(generation_directory.glob("*.csv"))}
+    for file_name in NOT_LOADED_HERE:
+        if file_name in tables:
+            logger.info(
+                "Skipped %s (%d rows): the company's cloud bill is loaded as FOCUS billing data.",
+                file_name,
+                len(tables.pop(file_name)),
+            )
+
+    try:
+        _delete_earlier_example_rows(conn)
+        loaded_files = [
+            _load_file(conn, generation_directory, file_name, destination_table, loader, tables)
+            for file_name, destination_table, loader in FILE_LOADERS
+        ]
+        _replace_measurement_periods(conn, tables["tasks.csv"])
+        conn.commit()
+    except Exception as error:
+        conn.rollback()
+        logger.exception("Loading the example company failed; nothing was changed.")
+        _record_failed_load(
+            provenance_run, generation_directory, time.perf_counter() - started, error
+        )
+        raise
+
+    duration_seconds = time.perf_counter() - started
+    for loaded_file in loaded_files:
+        record_file_load(
+            provenance_run,
+            source_path=generation_directory / loaded_file.file_name,
+            destination_table=f"sunstone.{loaded_file.destination_table}",
+            source_system=SOURCE_SYSTEM_PREFIX + loaded_file.file_name,
+            snapshot_key=generation_directory.name,
+            dataset="example_company",
+            focus_version=None,
+            billing_period=None,
+            row_count=loaded_file.row_count,
+            duration_seconds=duration_seconds,
+        )
+    logger.info(
+        "Loaded the example company from %s into PostgreSQL (%d files, %d rows) in %.1f seconds.",
+        generation_directory,
+        len(loaded_files),
+        sum(loaded_file.row_count for loaded_file in loaded_files),
+        duration_seconds,
+    )
+    return loaded_files
+
+
+def _record_failed_load(
+    provenance_run: ProvenanceRun,
+    generation_directory: Path,
+    duration_seconds: float,
+    error: Exception,
+) -> None:
+    provenance_run.record_event(
+        event_type="file_load",
+        provider="sunstone",
+        source=str(generation_directory),
+        destination="sunstone (example company tables)",
+        status="failure",
+        request_parameters={
+            "SnapshotKey": generation_directory.name,
+            "Dataset": "example_company",
+        },
+        duration_seconds=duration_seconds,
+        error_message=f"{type(error).__name__}: {error}",
+    )
+
+
+def _delete_earlier_example_rows(conn: Any) -> None:
+    earlier_batches = (
+        "SELECT ingestion_batch_id FROM sunstone.ingestion_batch "
+        "WHERE transformation_version = %(version)s"
+    )
+    for table in FACT_TABLES_REPLACED_ON_LOAD:
+        deleted = conn.execute(
+            f"DELETE FROM sunstone.{table} WHERE ingestion_batch_id IN ({earlier_batches})",
+            {"version": TRANSFORMATION_VERSION},
+        ).rowcount
+        logger.info(
+            "Removed %d rows of earlier example company loads from sunstone.%s before reloading.",
+            deleted,
+            table,
+        )
+
+
+def _load_file(
+    conn: Any,
+    generation_directory: Path,
+    file_name: str,
+    destination_table: str,
+    loader: Any,
+    tables: dict[str, list[dict[str, str]]],
+) -> LoadedFile:
+    if file_name not in tables:
+        raise FileNotFoundError(
+            f"{generation_directory / file_name} is missing from the generation"
+        )
+    rows = tables[file_name]
+    ingestion_batch_id = _insert_ingestion_batch(conn, generation_directory / file_name, len(rows))
+    row_count = loader(conn, rows, ingestion_batch_id, tables)
+    logger.info(
+        "Loaded %s from %s to PostgreSQL table sunstone.%s (%d rows).",
+        file_name,
+        generation_directory,
+        destination_table,
+        row_count,
+    )
+    return LoadedFile(file_name, destination_table, row_count)
+
+
+def _insert_ingestion_batch(conn: Any, csv_path: Path, row_count: int) -> uuid.UUID:
+    ingestion_batch_id = uuid.uuid4()
+    conn.execute(
+        """
+        INSERT INTO sunstone.ingestion_batch (
+            ingestion_batch_id, domain, source_filename, source_sha256, record_count,
+            transformation_version
+        ) VALUES (%s, %s, %s, %s, %s, %s)
+        """,
+        (
+            ingestion_batch_id,
+            INGESTION_BATCH_DOMAIN,
+            str(csv_path),
+            hashlib.sha256(csv_path.read_bytes()).hexdigest(),
+            row_count,
+            TRANSFORMATION_VERSION,
+        ),
+    )
+    return ingestion_batch_id
+
+
+def _insert_rows(conn: Any, sql: str, records: list[dict[str, Any]]) -> int:
+    with conn.cursor() as cursor:
+        cursor.executemany(sql, records)
+    return len(records)
+
+
+# One loader per file. Each maps the CSV's columns to the table's, renaming where the
+# generator's name differs (employee_id is a person_id; amounts drop their _usd suffix and
+# carry a currency column instead).
+
+
+def load_divisions(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "division_id": row["division_id"],
+            "division_name": row["division_name"],
+            "work_system": text_or_none(row["work_system"]),
+            "primary_value_type": text_or_none(row["primary_value_type"]),
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.dim_division (
+            division_id, division_name, work_system, primary_value_type, source_system,
+            ingestion_batch_id
+        ) VALUES (
+            %(division_id)s, %(division_name)s, %(work_system)s, %(primary_value_type)s,
+            %(source_system)s, %(ingestion_batch_id)s
+        )
+        ON CONFLICT (division_id) DO UPDATE SET
+            division_name = EXCLUDED.division_name,
+            work_system = EXCLUDED.work_system,
+            primary_value_type = EXCLUDED.primary_value_type,
+            source_system = EXCLUDED.source_system,
+            ingestion_batch_id = EXCLUDED.ingestion_batch_id
+        """,
+        records,
+    )
+
+
+def load_projects(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {**row, "source_system": ORGANIZATION_SOURCE_SYSTEM, "ingestion_batch_id": batch_id}
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.dim_project (
+            project_id, project_name, division_id, source_system, ingestion_batch_id
+        ) VALUES (
+            %(project_id)s, %(project_name)s, %(division_id)s, %(source_system)s,
+            %(ingestion_batch_id)s
+        )
+        ON CONFLICT (project_id) DO UPDATE SET
+            project_name = EXCLUDED.project_name,
+            division_id = EXCLUDED.division_id,
+            source_system = EXCLUDED.source_system,
+            ingestion_batch_id = EXCLUDED.ingestion_batch_id
+        """,
+        records,
+    )
+
+
+def load_people(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "person_id": row["employee_id"],
+            "person_name": row["employee_name"],
+            "division_id": row["division_id"],
+            "job_title": text_or_none(row["job_title"]),
+            "loaded_hourly_rate": Decimal(row["loaded_hourly_rate_usd"]),
+            "currency": CURRENCY,
+            "ai_seat_start_date": date_or_none(row["ai_seat_start_date"]),
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.dim_person (
+            person_id, person_name, division_id, job_title, loaded_hourly_rate, currency,
+            ai_seat_start_date, source_system, ingestion_batch_id
+        ) VALUES (
+            %(person_id)s, %(person_name)s, %(division_id)s, %(job_title)s,
+            %(loaded_hourly_rate)s, %(currency)s, %(ai_seat_start_date)s, %(source_system)s,
+            %(ingestion_batch_id)s
+        )
+        ON CONFLICT (person_id) DO UPDATE SET
+            person_name = EXCLUDED.person_name,
+            division_id = EXCLUDED.division_id,
+            job_title = EXCLUDED.job_title,
+            loaded_hourly_rate = EXCLUDED.loaded_hourly_rate,
+            currency = EXCLUDED.currency,
+            ai_seat_start_date = EXCLUDED.ai_seat_start_date,
+            source_system = EXCLUDED.source_system,
+            ingestion_batch_id = EXCLUDED.ingestion_batch_id
+        """,
+        records,
+    )
+
+
+def workload_id_for(use_case_id: str) -> str:
+    """Each use case's AI tool is recorded as one AI workload, as fact_ai_usage requires one."""
+    return f"WL-{use_case_id}"
+
+
+def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, _: Any) -> int:
+    """Upsert use cases and one AI workload each. dim_use_case has no ingestion batch column."""
+    records = [
+        {
+            "use_case_id": row["use_case_id"],
+            "name": row["name"],
+            "division_id": row["division"],
+            "project_id": row["project"],
+            "ai_tool": row["ai_tool"],
+            "value_unit": row["value_unit"],
+            "headline_value_rule": row["headline_value_rule"],
+            "outcome_metric": text_or_none(row["outcome_metric"]),
+            "evidence_level": Decimal(row["evidence_level"]),
+            "realization_rate": Decimal(row["realization_rate"]),
+            # Where the outcome's margin comes from, kept for the value calculations.
+            "metadata": json.dumps(
+                {
+                    "outcome_margin_source": text_or_none(row["outcome_margin_source"]),
+                    "outcome_credit_group": text_or_none(row["outcome_credit_group"]),
+                }
+            ),
+            "workload_id": workload_id_for(row["use_case_id"]),
+            "provider": AI_USAGE_PROVIDER,
+        }
+        for row in rows
+    ]
+    _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.dim_use_case (
+            use_case_id, name, division_id, project_id, ai_tool, value_unit,
+            headline_value_rule, outcome_metric, evidence_level, realization_rate, metadata
+        ) VALUES (
+            %(use_case_id)s, %(name)s, %(division_id)s, %(project_id)s, %(ai_tool)s,
+            %(value_unit)s, %(headline_value_rule)s, %(outcome_metric)s, %(evidence_level)s,
+            %(realization_rate)s, %(metadata)s
+        )
+        ON CONFLICT (use_case_id) DO UPDATE SET
+            name = EXCLUDED.name,
+            division_id = EXCLUDED.division_id,
+            project_id = EXCLUDED.project_id,
+            ai_tool = EXCLUDED.ai_tool,
+            value_unit = EXCLUDED.value_unit,
+            headline_value_rule = EXCLUDED.headline_value_rule,
+            outcome_metric = EXCLUDED.outcome_metric,
+            evidence_level = EXCLUDED.evidence_level,
+            realization_rate = EXCLUDED.realization_rate,
+            -- Merge, so keys other loads put in metadata are kept.
+            metadata = sunstone.dim_use_case.metadata || EXCLUDED.metadata,
+            updated_at = now()
+        """,
+        records,
+    )
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.dim_ai_workload (workload_id, use_case_id, name, provider)
+        VALUES (%(workload_id)s, %(use_case_id)s, %(ai_tool)s, %(provider)s)
+        ON CONFLICT (workload_id) DO UPDATE SET
+            use_case_id = EXCLUDED.use_case_id,
+            name = EXCLUDED.name,
+            provider = EXCLUDED.provider,
+            updated_at = now()
+        """,
+        records,
+    )
+
+
+def load_agency_prices(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "asset_type": row["asset_type"],
+            "agency_price": Decimal(row["agency_price_usd"]),
+            "currency": CURRENCY,
+            "price_basis": text_or_none(row["price_basis"]),
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.ref_agency_price (
+            asset_type, agency_price, currency, price_basis, source_system, ingestion_batch_id
+        ) VALUES (
+            %(asset_type)s, %(agency_price)s, %(currency)s, %(price_basis)s, %(source_system)s,
+            %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_timesheets(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "timesheet_entry_id": row["timesheet_entry_id"],
+            "person_id": row["employee_id"],
+            "project_id": row["project_id"],
+            "week_start_date": date.fromisoformat(row["week_start_date"]),
+            "hours_worked": Decimal(row["hours_worked"]),
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_timesheet (
+            timesheet_entry_id, person_id, project_id, week_start_date, hours_worked,
+            source_system, ingestion_batch_id
+        ) VALUES (
+            %(timesheet_entry_id)s, %(person_id)s, %(project_id)s, %(week_start_date)s,
+            %(hours_worked)s, %(source_system)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_tasks(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "task_id": row["task_id"],
+            "use_case_id": row["use_case_id"],
+            "task_type": row["task_type"],
+            "started_at": utc_timestamp_or_none(row["created_at"]),
+            "completed_at": utc_timestamp_or_none(row["completed_at"]),
+            "source_system": row["source_system"],
+            "source_record_id": row["source_record_id"],
+            "division_id": row["division_id"],
+            "project_id": text_or_none(row["project_id"]),
+            "person_id": text_or_none(row["employee_id"]),
+            "complexity": text_or_none(row["complexity"]),
+            "hands_on_hours": decimal_or_none(row["hands_on_hours"]),
+            "needed_rework": boolean_or_none(row["needed_rework"]),
+            "quality_score": decimal_or_none(row["quality_score"]),
+            "quality_status": text_or_none(row["quality_status"]),
+            "measurement_period": text_or_none(row["measurement_period"]),
+            "assignment_group": text_or_none(row["assignment_group"]),
+            "ai_was_used": boolean_or_none(row["ai_was_used"]),
+            "ai_request_count": integer_or_none(row["ai_request_count"]),
+            "customer_id": text_or_none(row["customer_id"]),
+            "deal_id": text_or_none(row["deal_id"]),
+            "lead_id": text_or_none(row["lead_id"]),
+            "rework_of_task_id": text_or_none(row["rework_of_task_id"]),
+            "shipped_at": utc_timestamp_or_none(row["shipped_at"]),
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_task (
+            task_id, use_case_id, task_type, started_at, completed_at, source_system,
+            source_record_id, division_id, project_id, person_id, complexity, hands_on_hours,
+            needed_rework, quality_score, quality_status, measurement_period, assignment_group,
+            ai_was_used, ai_request_count, customer_id, deal_id, lead_id, rework_of_task_id,
+            shipped_at, ingestion_batch_id
+        ) VALUES (
+            %(task_id)s, %(use_case_id)s, %(task_type)s, %(started_at)s, %(completed_at)s,
+            %(source_system)s, %(source_record_id)s, %(division_id)s, %(project_id)s,
+            %(person_id)s, %(complexity)s, %(hands_on_hours)s, %(needed_rework)s,
+            %(quality_score)s, %(quality_status)s, %(measurement_period)s,
+            %(assignment_group)s, %(ai_was_used)s, %(ai_request_count)s, %(customer_id)s,
+            %(deal_id)s, %(lead_id)s, %(rework_of_task_id)s, %(shipped_at)s,
+            %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_ai_usage(
+    conn: Any,
+    rows: list[dict[str, str]],
+    batch_id: uuid.UUID,
+    tables: dict[str, list[dict[str, str]]],
+) -> int:
+    """AI usage events carry no use case; each takes its task's use case."""
+    use_case_by_task = {task["task_id"]: task["use_case_id"] for task in tables["tasks.csv"]}
+    records = [
+        {
+            "usage_id": row["usage_event_id"],
+            "use_case_id": use_case_by_task[row["task_id"]],
+            "workload_id": workload_id_for(use_case_by_task[row["task_id"]]),
+            "task_id": row["task_id"],
+            "occurred_at": utc_timestamp_or_none(row["event_timestamp"]),
+            "provider": AI_USAGE_PROVIDER,
+            "model_id": row["model_name"],
+            "operation_name": row["ai_tool_name"],
+            "input_tokens": integer_or_none(row["input_tokens"]),
+            "output_tokens": integer_or_none(row["output_tokens"]),
+            "successful": True,  # the generator records only completed requests
+            "source_system": AI_USAGE_SOURCE_SYSTEM,
+            "source_record_id": row["usage_event_id"],
+            "person_id": text_or_none(row["employee_id"]),
+            "usage_cost": decimal_or_none(row["usage_cost_usd"]),
+            "currency": CURRENCY,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_ai_usage (
+            usage_id, use_case_id, workload_id, task_id, occurred_at, provider, model_id,
+            operation_name, input_tokens, output_tokens, successful, source_system,
+            source_record_id, person_id, usage_cost, currency, ingestion_batch_id
+        ) VALUES (
+            %(usage_id)s, %(use_case_id)s, %(workload_id)s, %(task_id)s, %(occurred_at)s,
+            %(provider)s, %(model_id)s, %(operation_name)s, %(input_tokens)s,
+            %(output_tokens)s, %(successful)s, %(source_system)s, %(source_record_id)s,
+            %(person_id)s, %(usage_cost)s, %(currency)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_sales_deals(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "deal_id": row["deal_id"],
+            "customer_id": text_or_none(row["customer_id"]),
+            "lead_id": text_or_none(row["lead_id"]),
+            "person_id": text_or_none(row["employee_id"]),
+            "project_id": text_or_none(row["project_id"]),
+            "created_date": date.fromisoformat(row["created_date"]),
+            "close_date": date_or_none(row["close_date"]),
+            "deal_outcome": row["deal_outcome"],
+            "list_price": decimal_or_none(row["list_price_usd"]),
+            "discount_percent": decimal_or_none(row["discount_percent"]),
+            "deal_amount": decimal_or_none(row["deal_amount_usd"]),
+            "cost_to_deliver": decimal_or_none(row["cost_to_deliver_usd"]),
+            "deal_margin": decimal_or_none(row["deal_margin_usd"]),
+            "currency": CURRENCY,
+            "measurement_period": text_or_none(row["measurement_period"]),
+            "assignment_group": text_or_none(row["assignment_group"]),
+            "lead_qualification_assignment_group": text_or_none(
+                row["lead_qualification_assignment_group"]
+            ),
+            "proposal_and_quote_assignment_group": text_or_none(
+                row["proposal_and_quote_assignment_group"]
+            ),
+            "follow_up_assignment_group": text_or_none(row["follow_up_assignment_group"]),
+            "source_system": "Salesforce",  # where the company tracks sales (divisions.csv)
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_sales_deal (
+            deal_id, customer_id, lead_id, person_id, project_id, created_date, close_date,
+            deal_outcome, list_price, discount_percent, deal_amount, cost_to_deliver,
+            deal_margin, currency, measurement_period, assignment_group,
+            lead_qualification_assignment_group, proposal_and_quote_assignment_group,
+            follow_up_assignment_group, source_system, ingestion_batch_id
+        ) VALUES (
+            %(deal_id)s, %(customer_id)s, %(lead_id)s, %(person_id)s, %(project_id)s,
+            %(created_date)s, %(close_date)s, %(deal_outcome)s, %(list_price)s,
+            %(discount_percent)s, %(deal_amount)s, %(cost_to_deliver)s, %(deal_margin)s,
+            %(currency)s, %(measurement_period)s, %(assignment_group)s,
+            %(lead_qualification_assignment_group)s, %(proposal_and_quote_assignment_group)s,
+            %(follow_up_assignment_group)s, %(source_system)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_leads(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "lead_id": row["lead_id"],
+            "created_at": utc_timestamp_or_none(row["created_at"]),
+            "qualification_task_id": text_or_none(row["qualification_task_id"]),
+            "was_qualified": boolean_or_none(row["was_qualified"]),
+            "deal_id": text_or_none(row["deal_id"]),
+            "lead_qualification_assignment_group": text_or_none(
+                row["lead_qualification_assignment_group"]
+            ),
+            "measurement_period": text_or_none(row["measurement_period"]),
+            "source_system": "Salesforce",
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_lead (
+            lead_id, created_at, qualification_task_id, was_qualified, deal_id,
+            lead_qualification_assignment_group, measurement_period, source_system,
+            ingestion_batch_id
+        ) VALUES (
+            %(lead_id)s, %(created_at)s, %(qualification_task_id)s, %(was_qualified)s,
+            %(deal_id)s, %(lead_qualification_assignment_group)s, %(measurement_period)s,
+            %(source_system)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_customer_subscriptions(
+    conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any
+) -> int:
+    records = [
+        {
+            "customer_id": row["customer_id"],
+            "subscription_start_date": date.fromisoformat(row["subscription_start_date"]),
+            "monthly_recurring_revenue": decimal_or_none(row["monthly_recurring_revenue_usd"]),
+            "renewal_date": date_or_none(row["renewal_date"]),
+            "renewal_outcome": text_or_none(row["renewal_outcome"]),
+            "cancellation_date": date_or_none(row["cancellation_date"]),
+            "cancellation_reason": text_or_none(row["cancellation_reason"]),
+            "assignment_group": text_or_none(row["assignment_group"]),
+            "annual_margin": decimal_or_none(row["annual_margin_usd"]),
+            "currency": CURRENCY,
+            "source_system": "Zendesk",  # where Customer Support tracks customers (divisions.csv)
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_customer_subscription (
+            customer_id, subscription_start_date, monthly_recurring_revenue, renewal_date,
+            renewal_outcome, cancellation_date, cancellation_reason, assignment_group,
+            annual_margin, currency, source_system, ingestion_batch_id
+        ) VALUES (
+            %(customer_id)s, %(subscription_start_date)s, %(monthly_recurring_revenue)s,
+            %(renewal_date)s, %(renewal_outcome)s, %(cancellation_date)s,
+            %(cancellation_reason)s, %(assignment_group)s, %(annual_margin)s, %(currency)s,
+            %(source_system)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_defects(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "defect_id": row["defect_id"],
+            "code_review_task_id": text_or_none(row["code_review_task_id"]),
+            "was_caught_in_review": boolean_or_none(row["was_caught_in_review"]),
+            "rework_hours_if_not_caught": decimal_or_none(row["rework_hours_if_not_caught"]),
+            "found_at": utc_timestamp_or_none(row["found_at"]),
+            "source_system": "Jira",  # where Engineering tracks work (divisions.csv)
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_defect (
+            defect_id, code_review_task_id, was_caught_in_review, rework_hours_if_not_caught,
+            found_at, source_system, ingestion_batch_id
+        ) VALUES (
+            %(defect_id)s, %(code_review_task_id)s, %(was_caught_in_review)s,
+            %(rework_hours_if_not_caught)s, %(found_at)s, %(source_system)s,
+            %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_payment_errors(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "payment_error_id": row["payment_error_id"],
+            "task_id": text_or_none(row["task_id"]),
+            "error_amount": decimal_or_none(row["error_amount_usd"]),
+            "currency": CURRENCY,
+            "was_caught": boolean_or_none(row["was_caught"]),
+            "found_at": utc_timestamp_or_none(row["found_at"]),
+            "source_system": "Jira",  # where Finance Operations tracks work (divisions.csv)
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_payment_error (
+            payment_error_id, task_id, error_amount, currency, was_caught, found_at,
+            source_system, ingestion_batch_id
+        ) VALUES (
+            %(payment_error_id)s, %(task_id)s, %(error_amount)s, %(currency)s, %(was_caught)s,
+            %(found_at)s, %(source_system)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_overtime_and_contractor_spend(
+    conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any
+) -> int:
+    records = [
+        {
+            "month_start_date": date.fromisoformat(row["month_start_date"]),
+            "division_id": row["division_id"],
+            "overtime_hours": decimal_or_none(row["overtime_hours"]),
+            "overtime_cost": decimal_or_none(row["overtime_cost_usd"]),
+            "contractor_hours": decimal_or_none(row["contractor_hours"]),
+            "contractor_cost": decimal_or_none(row["contractor_cost_usd"]),
+            "currency": CURRENCY,
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_overtime_contractor_month (
+            month_start_date, division_id, overtime_hours, overtime_cost, contractor_hours,
+            contractor_cost, currency, source_system, ingestion_batch_id
+        ) VALUES (
+            %(month_start_date)s, %(division_id)s, %(overtime_hours)s, %(overtime_cost)s,
+            %(contractor_hours)s, %(contractor_cost)s, %(currency)s, %(source_system)s,
+            %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_headcount_plan(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "month_start_date": date.fromisoformat(row["month_start_date"]),
+            "division_id": row["division_id"],
+            "planned_headcount": decimal_or_none(row["planned_headcount"]),
+            "actual_headcount": decimal_or_none(row["actual_headcount"]),
+            "planned_hire_annual_cost": decimal_or_none(row["planned_hire_annual_cost_usd"]),
+            "currency": CURRENCY,
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_headcount_plan_month (
+            month_start_date, division_id, planned_headcount, actual_headcount,
+            planned_hire_annual_cost, currency, source_system, ingestion_batch_id
+        ) VALUES (
+            %(month_start_date)s, %(division_id)s, %(planned_headcount)s,
+            %(actual_headcount)s, %(planned_hire_annual_cost)s, %(currency)s,
+            %(source_system)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+def load_ledger(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    records = [
+        {
+            "month_start_date": date.fromisoformat(row["month_start_date"]),
+            "division_id": row["division_id"],
+            "account_category": row["account_category"],
+            "actual_amount": decimal_or_none(row["actual_amount_usd"]),
+            "budget_amount": decimal_or_none(row["budget_amount_usd"]),
+            "currency": CURRENCY,
+            "source_system": ORGANIZATION_SOURCE_SYSTEM,
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_ledger_month (
+            month_start_date, division_id, account_category, actual_amount, budget_amount,
+            currency, source_system, ingestion_batch_id
+        ) VALUES (
+            %(month_start_date)s, %(division_id)s, %(account_category)s, %(actual_amount)s,
+            %(budget_amount)s, %(currency)s, %(source_system)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
+# (file, destination table, loader), in an order that satisfies the foreign keys:
+# the organization first, then tasks before the AI usage that points at them.
+FILE_LOADERS = (
+    ("divisions.csv", "dim_division", load_divisions),
+    ("projects.csv", "dim_project", load_projects),
+    ("employees.csv", "dim_person", load_people),
+    ("use_cases.csv", "dim_use_case", load_use_cases),
+    ("content_agency_prices.csv", "ref_agency_price", load_agency_prices),
+    ("timesheet_entries.csv", "fact_timesheet", load_timesheets),
+    ("tasks.csv", "fact_task", load_tasks),
+    ("ai_usage_events.csv", "fact_ai_usage", load_ai_usage),
+    ("sales_deals.csv", "fact_sales_deal", load_sales_deals),
+    ("leads.csv", "fact_lead", load_leads),
+    ("customer_subscriptions.csv", "fact_customer_subscription", load_customer_subscriptions),
+    ("defects.csv", "fact_defect", load_defects),
+    ("payment_errors.csv", "fact_payment_error", load_payment_errors),
+    (
+        "overtime_and_contractor_spend.csv",
+        "fact_overtime_contractor_month",
+        load_overtime_and_contractor_spend,
+    ),
+    ("headcount_plan.csv", "fact_headcount_plan_month", load_headcount_plan),
+    ("ledger_monthly.csv", "fact_ledger_month", load_ledger),
+)
+
+
+# Measurement periods -----------------------------------------------------------------------
+
+MEASUREMENT_PERIOD_SOURCE_SYSTEM = SOURCE_SYSTEM_PREFIX + "tasks.csv"
+
+
+def measurement_periods_from_tasks(task_rows: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """Each division's baseline and AI period: the months its tasks were created in.
+
+    A period runs from the first day of its first month up to, not including, the first day
+    of the month after its last task, like a FOCUS billing period.
+    """
+    months: dict[tuple[str, str], list[date]] = {}
+    for task in task_rows:
+        created = utc_timestamp_or_none(task["created_at"])
+        if created is None:
+            raise ValueError(f"Task {task['task_id']} in tasks.csv has no created_at")
+        key = (task["division_id"], task["measurement_period"])
+        months.setdefault(key, []).append(created.date().replace(day=1))
+    periods = []
+    for (division_id, generator_period), division_months in sorted(months.items()):
+        period_type = "ai" if generator_period == GENERATOR_AI_PERIOD else generator_period
+        last_month = max(division_months)
+        periods.append(
+            {
+                "measurement_period_id": f"{division_id}:{period_type}",
+                "period_type": period_type,
+                "division_id": division_id,
+                "period_start": min(division_months),
+                "period_end": _first_day_of_next_month(last_month),
+                "source_system": MEASUREMENT_PERIOD_SOURCE_SYSTEM,
+            }
+        )
+    return periods
+
+
+def _first_day_of_next_month(month_start: date) -> date:
+    if month_start.month == 12:
+        return date(month_start.year + 1, 1, 1)
+    return date(month_start.year, month_start.month + 1, 1)
+
+
+def _replace_measurement_periods(conn: Any, task_rows: list[dict[str, str]]) -> None:
+    periods = measurement_periods_from_tasks(task_rows)
+    conn.execute(
+        "DELETE FROM sunstone.measurement_period WHERE source_system = %s",
+        (MEASUREMENT_PERIOD_SOURCE_SYSTEM,),
+    )
+    _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.measurement_period (
+            measurement_period_id, period_type, division_id, period_start, period_end,
+            source_system
+        ) VALUES (
+            %(measurement_period_id)s, %(period_type)s, %(division_id)s, %(period_start)s,
+            %(period_end)s, %(source_system)s
+        )
+        """,
+        periods,
+    )
+    logger.info(
+        "Derived %d measurement periods (baseline and AI, per division) from tasks.csv into "
+        "sunstone.measurement_period.",
+        len(periods),
+    )
