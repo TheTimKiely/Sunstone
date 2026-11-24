@@ -10,6 +10,7 @@ from typing import Any
 
 import typer
 
+from sunstone import billing_status
 from sunstone.config import (
     GCP_CONFIG_PATH,
     PROVIDER_CONFIG_PATH,
@@ -38,6 +39,8 @@ logger = logging.getLogger(__name__)
 # Exit code for "there is nothing to download for this billing month yet", so a
 # scheduler can tell it apart from success (0) and from an error (1).
 NOTHING_TO_DOWNLOAD_EXIT_CODE = 2
+# Exit code for "`sunstone billing check` found something that needs attention".
+NEEDS_ATTENTION_EXIT_CODE = 3
 
 
 # Command names follow `sunstone <data area> <action> <provider> [--options]`: each word is a
@@ -386,6 +389,136 @@ def billing_load_command(
         metadata,
         allow_empty,
     )
+
+
+@billing_app.command("check")
+def billing_check_command(
+    billing_period: str | None = typer.Option(
+        None,
+        "--billing-period",
+        callback=_check_billing_period,
+        metavar="YYYY-MM",
+        help="Only this billing month. Default: every month loaded.",
+    ),
+    provider: str | None = typer.Option(
+        None,
+        "--provider",
+        metavar="aws|gcp",
+        help="Only this provider. Default: every provider loaded.",
+    ),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="Skip listing the AWS export in S3, which finds exports not yet downloaded.",
+    ),
+    # The backslash stops the help formatter from reading [aws] as a style tag and hiding it.
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        dir_okay=False,
+        help="Settings file with the \\[aws] section, for the S3 listing.",
+    ),
+) -> None:
+    """Check that each loaded billing month is current, complete and invoiced.
+
+    For each provider and billing month in PostgreSQL: its status (Open,
+    Awaiting invoice or Invoiced), how recent its charges are, whether the
+    loaded file is the newest download, whether rows and BilledCost still match
+    that file, and for AWS whether S3 holds a newer export. Prints BilledCost
+    per currency to compare with the provider's billing console. Reads only.
+
+    Exit codes: 0 everything consistent, 1 error, 3 something needs attention.
+    """
+    if provider is not None and provider not in billing_status.PROVIDER_LABELS:
+        raise typer.BadParameter(f"{provider!r} is not a provider; use aws or gcp.")
+    started = time.monotonic()
+    logger.info("Checking that the loaded billing months are current and complete.")
+    try:
+        settings = Settings.from_env()
+        now = datetime.now(UTC)
+        with connection() as conn:
+            loaded_months = [
+                month
+                for month in billing_status.read_loaded_months(conn)
+                if (billing_period is None or month.billing_period == billing_period)
+                and (provider is None or month.provider == provider)
+            ]
+        # List S3 when AWS is set up or asked about, so months delivered but never loaded
+        # show up too. Without an [aws] section and AWS months, there is nothing to list.
+        has_aws_months = any(month.provider == "aws" for month in loaded_months)
+        lists_s3 = (
+            not offline
+            and provider in (None, "aws")
+            and (
+                provider == "aws"
+                or has_aws_months
+                or billing_status.aws_export_is_configured(config)
+            )
+        )
+        aws_export = billing_status.list_aws_export(config, settings) if lists_s3 else None
+        statuses = [
+            billing_status.check_loaded_month(month, settings, now, aws_export)
+            for month in loaded_months
+        ]
+        if aws_export is not None:
+            statuses += [
+                status
+                for status in billing_status.months_only_in_s3(aws_export, loaded_months)
+                if billing_period is None or status.billing_period == billing_period
+            ]
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+    statuses.sort(key=lambda status: (status.billing_period, status.provider))
+    _echo_billing_statuses(statuses, offline=offline)
+    attention_count = sum(1 for status in statuses if status.needs_attention)
+    logger.info(
+        "Checked %d billing month(s) in %.1f seconds; %d need attention.",
+        len(statuses),
+        time.monotonic() - started,
+        attention_count,
+    )
+    if attention_count:
+        raise typer.Exit(code=NEEDS_ATTENTION_EXIT_CODE)
+
+
+def _echo_billing_statuses(statuses: list[billing_status.MonthStatus], *, offline: bool) -> None:
+    """Print one block per provider and billing month, then a one-line summary."""
+    if not statuses:
+        typer.echo("No provider billing months are loaded in PostgreSQL yet.")
+        return
+    for status in statuses:
+        label = billing_status.PROVIDER_LABELS.get(status.provider, status.provider)
+        provisional = (
+            " (provisional)" if status.status in billing_status.PROVISIONAL_STATUSES else ""
+        )
+        data_through = (
+            f" | data through {status.data_through:%Y-%m-%d %H:%M} UTC"
+            if status.data_through
+            else ""
+        )
+        typer.echo(
+            f"\n{label} | billing period {status.billing_period} | "
+            f"{status.status}{provisional}{data_through}"
+        )
+        if status.loaded_at is not None:
+            typer.echo(
+                f"  Loaded {status.loaded_at:%Y-%m-%d %H:%M} UTC from {status.loaded_file_name}"
+            )
+        if status.billed_cost_by_currency:
+            typer.echo(
+                "  BilledCost: "
+                + billing_status.format_amounts(status.billed_cost_by_currency)
+                + f" (compare with the {label} billing console)"
+            )
+        for finding in status.findings:
+            typer.echo(f"  {finding.level:<9}  {finding.message}")
+    attention_count = sum(1 for status in statuses if status.needs_attention)
+    typer.echo(f"\nChecked {len(statuses)} billing month(s); {attention_count} need attention.")
+    if offline:
+        typer.echo(
+            "S3 was not listed (--offline), so AWS exports not yet downloaded are not shown."
+        )
 
 
 @focus_app.command("validate")

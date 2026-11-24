@@ -66,14 +66,19 @@ def ingest_source_system(table: str, sub_account: str | None) -> str:
     return f"gcp-focus:{table}:project={sub_account or '*'}"
 
 
-def find_latest_download(raw_data_dir: Path, billing_period: str) -> Path | None:
-    """The most recent landed CSV for this billing month, or None if there is none.
+def landed_files(raw_data_dir: Path, billing_period: str) -> list[Path]:
+    """Every landed CSV for this billing month, oldest first.
 
     Landed file names end with the download time (see landing_path), so the
     names sort in download order.
     """
     folder = raw_data_dir / PROVIDER / billing_period
-    downloads = sorted(folder.glob(f"gcp-focus_{billing_period}_*.csv"))
+    return sorted(folder.glob(f"gcp-focus_{billing_period}_*.csv"))
+
+
+def find_latest_download(raw_data_dir: Path, billing_period: str) -> Path | None:
+    """The most recent landed CSV for this billing month, or None if there is none."""
+    downloads = landed_files(raw_data_dir, billing_period)
     return downloads[-1] if downloads else None
 
 

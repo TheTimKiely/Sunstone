@@ -27,6 +27,7 @@ a `run_id`.
 | 8 | Load into PostgreSQL | `sunstone billing load` → `cli._load_focus_file` → `provider_billing.ingest_focus` → `bulk.bulk_upsert` |
 | 9 | Dashboard reads the data | `src/workloads/dashboard/app.py` → `economics_view.load_data` → `economics_data.read_postgres` |
 | 10 | Totals are calculated | `economics_view.provider_panel` → `src/sunstone/metrics.py` (provider billing metrics) |
+| 11 | Check that the data is current and complete | `sunstone billing check` → `src/sunstone/billing_status.py` |
 
 ## Step 1: the command starts
 
@@ -227,6 +228,38 @@ reported. Charts convert to floats only for drawing; the tables show the exact a
 
 Inspect: each provider's row in Cost by provider should equal the step 8 SQL for the same
 month, currency and account.
+
+## Step 11: check that the data is current and complete
+
+```powershell
+sunstone billing check
+```
+
+For each provider and billing month loaded in PostgreSQL, `billing_status.py`
+reports:
+
+- **Status:** Open (the billing period has not ended), Awaiting invoice (ended,
+  but `InvoiceId` is still empty) or Invoiced. Open and Awaiting invoice numbers
+  are provisional.
+- **Data through:** the latest `ChargePeriodEnd`, which shows how recent the
+  charges are.
+- **Completeness:**
+  - the rows in `sunstone.fact_cost` still match the row count the load recorded
+  - rows and `BilledCost` match the loaded file on disk
+  - days of the month with no charges are listed
+- **Currentness:** whether the loaded file is the newest download, and for AWS
+  whether S3 holds an export that has not been downloaded. Listing S3 costs a
+  fraction of a cent and is recorded as an `api_request` event; `--offline` skips
+  it. S3 is listed whenever `config.toml` has an `[aws]` section, so a month AWS
+  has delivered but nobody has loaded shows as Not loaded. The check never
+  queries BigQuery, because every query is billed; instead, an open month whose
+  newest charge is more than two days old gets a note to check with `--dry-run`.
+- **BilledCost per currency**, to compare with the provider's billing console
+  (reconciliation).
+
+Each finding is OK, Attention or Info. Exit codes: 0 everything consistent, 1
+error, 3 something needs attention. Each Attention line names the command that
+fixes it.
 
 ## Known gaps
 

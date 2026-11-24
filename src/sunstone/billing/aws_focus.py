@@ -368,19 +368,24 @@ def find_latest_download_record(billing_period_dir: Path) -> dict[str, Any] | No
     return latest_record
 
 
-def find_latest_prepared_file(prepared_data_dir: Path, billing_period: str) -> Path | None:
-    """The most recent prepared CSV for this billing month that has its metadata file, or None.
+def prepared_files(prepared_data_dir: Path, billing_period: str) -> list[Path]:
+    """Every prepared CSV for this billing month that has its metadata file, oldest first.
 
     Prepared file names end with the download time, so the names sort in
     download order. A CSV without its metadata file is skipped, because the
     loader checks the two together.
     """
     folder = prepared_data_dir / PROVIDER / billing_period
-    prepared = [
+    return [
         path
         for path in sorted(folder.glob(f"aws-focus_{billing_period}_*.csv"))
         if metadata_path_for(path).exists()
     ]
+
+
+def find_latest_prepared_file(prepared_data_dir: Path, billing_period: str) -> Path | None:
+    """The most recent prepared CSV for this billing month, or None."""
+    prepared = prepared_files(prepared_data_dir, billing_period)
     return prepared[-1] if prepared else None
 
 

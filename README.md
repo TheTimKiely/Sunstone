@@ -128,6 +128,7 @@ sunstone billing download aws --help
 | `billing download aws` | Download one billing month of the AWS Data Exports FOCUS export from S3; `--load` also loads it | `sunstone billing download aws --billing-period 2026-11 --load` |
 | `billing download gcp` | Download one billing month of Google Cloud's FOCUS billing export from BigQuery; `--load` also loads it | `sunstone billing download gcp --billing-period 2026-11 --load` |
 | `billing load` | Load one provider FOCUS file into PostgreSQL, replacing that month's earlier rows. For a downloaded file the name is enough; files from elsewhere need `--focus-version`, `--source-system` and `--snapshot-key` | `sunstone billing load <csv>` |
+| `billing check` | Check that each loaded billing month is current, complete and invoiced; prints BilledCost to compare with the provider's console | `sunstone billing check` |
 | `billing sync gcp` | Audit and download Google Cloud billing in one step; `--ingest` also loads it | `sunstone billing sync gcp --billing-period 2026-11 --ingest` |
 | `usage sync gcp` | Google Cloud cost-and-usage for one month; `--telemetry` adds application and Cloud Monitoring evidence | `sunstone usage sync gcp --billing-period 2026-11 --telemetry` |
 | `pricing sync gcp` | Retrieve dated public Google Cloud prices for one month | `sunstone pricing sync gcp --billing-period 2026-11` |

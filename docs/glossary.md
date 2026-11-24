@@ -32,6 +32,14 @@ number just "cost".
 The currency a charge is billed in. Amounts in different currencies are never
 added together; totals are kept per currency.
 
+**Billing month status (Open, Awaiting invoice, Invoiced)**
+How final a billing month's numbers are. **Open**: the billing period has not
+ended, so charges are still arriving. **Awaiting invoice**: it has ended, but not
+every charge has an `InvoiceId` yet. **Invoiced**: every charge has an
+`InvoiceId`, so the provider has issued the invoice. Open and Awaiting invoice
+numbers are provisional. Shown by `sunstone billing check`. Code:
+`billing_status.py`.
+
 **Billing period**
 The month an invoice covers, written `YYYY-MM` in Sunstone (for example
 `2026-11`). Billing data for the current month keeps changing until the month
@@ -42,9 +50,22 @@ closes, and can be restated after that. FOCUS columns: `BillingPeriodStart`,
 The time span a single charge applies to, such as one hour of usage. Start is
 included, end is not. FOCUS columns: `ChargePeriodStart`, `ChargePeriodEnd`.
 
+**Completeness**
+Whether everything that should be in the data is there. `sunstone billing check`
+tests it by comparing the rows and `BilledCost` in PostgreSQL with the file they
+were loaded from, and lists days of the month with no charges. A completeness
+test is also one of the assertions auditors make about financial data, and a
+data quality characteristic in ISO/IEC 25012.
+
 **Contracted cost (`ContractedCost`)**
 The cost at prices negotiated with the provider, after negotiated discounts.
 Answers "what does our contract say this costs?".
+
+**Currentness**
+How up to date data is: ISO/IEC 25012's name for what the FinOps Principles call
+timely data. `sunstone billing check` shows how recent each month's charges are
+(the latest `ChargePeriodEnd`), and whether a newer download, or a newer AWS
+export in S3, has not been loaded yet.
 
 **Data lineage**
 The chain of steps that produced a piece of data. In Sunstone, a provenance
@@ -93,6 +114,11 @@ The Google Cloud feature that writes billing data to a BigQuery table. Its FOCUS
 version presents the data with FOCUS column names. Settings: `[gcp]` in
 `config.toml`. Code: `billing/gcp_focus.py`.
 
+**Invoice ID (`InvoiceId`)**
+The provider's identifier for the invoice a charge appears on. FOCUS added it in
+version 1.2. It is empty until the provider issues the invoice, which is how
+`sunstone billing check` tells an invoiced month from one awaiting its invoice.
+
 **List cost (`ListCost`)**
 The cost at the provider's public, on-demand prices, before any discount.
 Answers "what would this cost a customer with no deal?".
@@ -131,6 +157,12 @@ appears in the log.
 A file saved exactly as the provider delivered it, under `data/raw/<provider>/`,
 with the provider, billing period, and download time in its name. Raw files are
 never changed; any reshaping produces a new, prepared file.
+
+**Reconciliation**
+Checking that two records of the same money agree: here, that the `BilledCost`
+loaded for a billing month matches what the provider's billing console or
+invoice shows. `sunstone billing check` prints `BilledCost` per currency for that
+comparison.
 
 **Snapshot (complete-replacement snapshot)**
 A file that holds all the charges for one scope, such as one source system's
