@@ -32,6 +32,10 @@ logger = logging.getLogger(__name__)
 NO_EXPORT_FILES_EXIT_CODE = 2
 
 
+# DATA FLOW step 1 (both): the `sunstone` command starts here. pyproject.toml maps
+# `sunstone = "sunstone.cli:app"`, and Typer dispatches `sunstone billing ...` to billing_app
+# and `sunstone ingest ...` to ingest_app (see the add_typer calls below).
+# Full walkthrough: docs/DATA_FLOW_WALKTHROUGH.md. List every step: grep -rn "DATA FLOW" src
 app = typer.Typer(no_args_is_help=True, help="Sunstone AI value-realization toolkit.")
 db_app = typer.Typer(no_args_is_help=True, help="Database commands.")
 ingest_app = typer.Typer(no_args_is_help=True, help="Ingest starter data domains.")
@@ -173,6 +177,9 @@ def ingest_cost_command(
     metadata: Path | None = typer.Option(None, "--metadata", exists=True, dir_okay=False),
     allow_empty: bool = typer.Option(False, "--allow-empty"),
 ) -> None:
+    # DATA FLOW step 8 (both): `sunstone ingest cost <csv> --focus-version ...` lands here.
+    # The download commands print this command line; you run it yourself. With
+    # --focus-version it goes to _ingest_focus, then provider_billing.ingest_focus.
     if focus_version:
         _ingest_focus(
             path,
@@ -197,6 +204,7 @@ def _ingest_focus(
     try:
         if not source_system or not snapshot_key:
             raise ValueError("Provider snapshots require --source-system and --snapshot-key")
+        # DATA FLOW step 8 (both): open PostgreSQL with DATABASE_URL from .env (db.connection).
         with connection() as conn:
             count = ingest_focus(
                 conn,
@@ -356,6 +364,11 @@ def download_gcp_focus_command(
             landing_path,
         )
 
+        # DATA FLOW step 2 (GCP): `sunstone billing download-gcp-focus` lands here.
+        # DATA FLOW step 3 (GCP): settings. Options left out come from the [gcp] section of
+        # config.toml (BigQuery table, query project, byte cap); .env gives the data folders.
+        # Steps 4 to 6 (authenticate, dry run and query, land) happen in download_gcp_focus_export.
+        # There is no step 7 for Google Cloud: the landed CSV is loaded as it is.
         if table is None or project is None or maximum_bytes_billed is None:
             gcp_settings = load_gcp_billing_export_settings(config)
             table = table or gcp_settings.table
@@ -427,9 +440,14 @@ def download_aws_focus_command(
         logger.exception('AWS support is not installed. Run: pip install -e ".[aws]"')
         raise typer.Exit(code=1) from err
     try:
+        # DATA FLOW step 2 (AWS): `sunstone billing download-aws-focus` lands here.
+        # DATA FLOW step 3 (AWS): settings. The [aws] section of config.toml gives the bucket,
+        # export name and AWS profile; .env gives the data folders. One ProvenanceRun (run_id)
+        # ties together every event this command writes to data/provenance/events.jsonl.
         export_settings = load_aws_data_export_settings(config)
         settings = Settings.from_env()
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
+        # Steps 4 to 7 (authenticate, list, download, prepare) happen inside this call.
         result = aws_focus.download_aws_focus_export(
             aws_focus.s3_client_for_profile(export_settings.profile),
             export_settings,

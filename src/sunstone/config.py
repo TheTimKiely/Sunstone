@@ -56,6 +56,8 @@ class Settings:
         The SUNSTONE_* folder settings exist mainly so tests can send files to
         a temporary folder instead of the real logs/ and data/ folders.
         """
+        # DATA FLOW step 3 (both): .env supplies DATABASE_URL (used at step 8 and 9) and the
+        # data folders. config.toml's [aws] and [gcp] sections are read by the loaders below.
         load_dotenv(REPO_ROOT / ".env")
         return cls(
             database_url=os.getenv("DATABASE_URL"),

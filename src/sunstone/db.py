@@ -27,6 +27,8 @@ def _import_psycopg():
 
 @contextmanager
 def connection(settings: Settings | None = None) -> Iterator[object]:
+    # DATA FLOW steps 8 and 9 (both): every PostgreSQL connection, for loading and for the
+    # dashboard, is opened here from DATABASE_URL in .env.
     settings = settings or Settings.from_env()
     psycopg = _import_psycopg()
     conn = psycopg.connect(settings.require_database_url())

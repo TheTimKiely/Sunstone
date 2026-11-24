@@ -100,6 +100,9 @@ def load_data(page: str, project: str, period: str, audits: list[data.Audit]) ->
             default="Downloaded audit",
             key=page + ":source",
         )
+    # DATA FLOW step 9 (both): choose where the page's data comes from. The default,
+    # "Downloaded audit", reads files on disk; "PostgreSQL imports" reads what step 8 loaded,
+    # through economics_data.read_postgres.
     try:
         with st.spinner("Reading evidence…"):
             result = (
@@ -202,6 +205,8 @@ def provider_panel(snapshot: dict, page: str) -> None:
         )
         return
     selected, currency = currency_rows(snapshot, page)
+    # DATA FLOW step 10 (both): the calculation. Billed, effective and list cost are summed here
+    # with Decimal, one currency at a time (economics_data.total), not in sunstone/metrics.py.
     cost_totals = [
         data.total(r.get(field) for r in selected)
         for field in ("billed_cost", "effective_cost", "list_cost")

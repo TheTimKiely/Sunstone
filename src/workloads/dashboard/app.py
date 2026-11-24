@@ -9,6 +9,8 @@ SRC_ROOT = Path(__file__).resolve().parents[2]
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
+# DATA FLOW step 9 (both): the dashboard starts here (scripts/run_dashboard.bat). The Billing
+# page is app_pages/billing.py, which calls economics_view.load_data.
 st.set_page_config(
     page_title="Workload Inspector · Sunstone",
     page_icon=":material/account_tree:",

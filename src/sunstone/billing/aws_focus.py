@@ -145,6 +145,7 @@ def download_aws_focus_export(
     even unchanged billing periods again. dry_run only lists what would be
     downloaded; the S3 listing itself is still a real request.
     """
+    # DATA FLOW step 5 (AWS): ask S3 which export files exist (list_export_files).
     files_found = list_export_files(s3_client, settings, provenance_run)
     files_by_billing_period = files_found
     if billing_periods:
@@ -183,9 +184,11 @@ def download_aws_focus_export(
                 human_size(sum(f.size_bytes for f in export_files)),
             )
             continue
+        # DATA FLOW step 6 (AWS): copy the Parquet files unchanged into data/raw/aws/.
         landed = land_billing_period(
             s3_client, settings, provenance_run, export_files, raw_data_dir
         )
+        # DATA FLOW step 7 (AWS): join them into one CSV under data/prepared/aws/ for loading.
         prepared_files.append(
             prepare_billing_period(landed, settings, provenance_run, prepared_data_dir)
         )
@@ -210,6 +213,8 @@ def s3_client_for_profile(profile: str | None) -> Any:
     Credentials come from the AWS credentials file, never from Sunstone's own settings.
     """
     try:
+        # DATA FLOW step 4 (AWS): authentication. boto3 reads the named profile's credentials
+        # from ~/.aws/credentials or an SSO cache; Sunstone never sees or stores them.
         import boto3
     except ImportError as err:
         raise RuntimeError('AWS support is not installed. Run: pip install -e ".[aws]"') from err
@@ -240,6 +245,8 @@ def list_export_files(
     data_uri = f"s3://{settings.bucket}/{data_prefix}"
     started = time.monotonic()
     try:
+        # DATA FLOW step 5 (AWS): the request to AWS. S3 ListObjectsV2 on the export's data
+        # prefix; written to the provenance log as an api_request event.
         paginator = s3_client.get_paginator("list_objects_v2")
         s3_objects = [
             s3_object
@@ -450,6 +457,8 @@ def _download_export_file(
     partial_path = destination.with_name(destination.name + ".part")
     started = time.monotonic()
     try:
+        # DATA FLOW step 6 (AWS): the download. S3 GetObject, streamed byte-for-byte to
+        # data/raw/aws/<billing period>/<download time>/; a file_download event records its SHA-256.
         response = s3_client.get_object(Bucket=settings.bucket, Key=export_file.s3_key)
         checksum = hashlib.sha256()
         with partial_path.open("xb") as partial_file:
@@ -532,6 +541,9 @@ def prepare_billing_period(
     started = time.monotonic()
     wrote_csv = False
     try:
+        # DATA FLOW step 7 (AWS): the only transformation before loading. Parquet files are
+        # joined into one CSV; row count and BilledCost/EffectiveCost totals per currency are
+        # checked before and after, and a transformation event lists the download events as inputs.
         table = _join_parquet_files(landed.files)
         rows = _python_rows(table)
         cost_totals_before = _cost_totals_by_currency(rows)

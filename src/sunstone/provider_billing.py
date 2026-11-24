@@ -64,6 +64,10 @@ def ingest_focus(
         raise ValueError("use_case_id must be nonblank when supplied")
     if workload_id and not use_case_id:
         raise ValueError("An explicit workload requires an explicit use case")
+    # DATA FLOW step 8 (both): load. Read the CSV and its metadata file, validate them against
+    # the FOCUS catalogue, then in one transaction: add a row to sunstone.ingestion_batch,
+    # upsert every charge into sunstone.fact_cost, and delete this snapshot's older rows.
+    # Note: this step writes no provenance event, so lineage in events.jsonl stops at step 7.
     data = path.read_bytes()
     metadata_bytes = metadata_path.read_bytes() if metadata_path else None
     metadata = (
@@ -199,6 +203,9 @@ def ingest_focus(
                     )
                 yield values
 
+        # DATA FLOW step 8 (both): the per-row transformation. Each FOCUS column is parsed to
+        # its SQL type, the raw row is kept in source_payload, and unattributed charges get
+        # use_case_id UC-UNALLOCATED. bulk_upsert COPYs the rows into fact_cost.
         bulk_upsert(
             conn,
             table,

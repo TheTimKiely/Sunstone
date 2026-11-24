@@ -168,6 +168,9 @@ def read_postgres(project: str, period: str) -> dict:
             )
         return records
 
+    # DATA FLOW step 9 (both): the dashboard's read from PostgreSQL. A read-only SELECT of
+    # sunstone.fact_cost joined to sunstone.ingestion_batch for one project and billing month.
+    # Note: the filter source_system LIKE 'gcp-focus:%' means AWS rows never reach this page.
     connect: Any = connection
     with connect() as conn:
         conn.execute("SET TRANSACTION READ ONLY")

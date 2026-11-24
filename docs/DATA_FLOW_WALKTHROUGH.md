@@ -1,0 +1,201 @@
+# Data flow walkthrough: from the CLI to the dashboard
+
+A step-by-step guide to following one billing month of provider charges through Sunstone, for AWS
+and Google Cloud, and checking it by hand at each step.
+
+Every step is marked in the code with a `DATA FLOW step N` comment. To list them all in order:
+
+```powershell
+git grep -n "DATA FLOW" -- src
+```
+
+While a command runs, `logs/sunstone.log` has every detail (DEBUG level), and each retrieval or
+transformation adds one line to `data/provenance/events.jsonl`. All events from one command share
+a `run_id`.
+
+## Overview
+
+| Step | What happens | Where in the code |
+| --- | --- | --- |
+| 1 | The `sunstone` command starts | `pyproject.toml` → `src/sunstone/cli.py` `app` |
+| 2 | Typer dispatches the download command | `cli.py` `download_aws_focus_command`, `download_gcp_focus_command` |
+| 3 | Settings are read | `config.toml` `[aws]` / `[gcp]`, `.env` → `src/sunstone/config.py` |
+| 4 | Authentication | AWS: `aws_focus.s3_client_for_profile`. Google Cloud: `bigquery.Client` in `gcp_focus.download_gcp_focus_export` |
+| 5 | Request to the provider | AWS: S3 ListObjectsV2 (`aws_focus.list_export_files`). Google Cloud: BigQuery dry run, then the query |
+| 6 | Download, saved unchanged | AWS: `aws_focus._download_export_file` → `data/raw/aws/`. Google Cloud: `gcp_focus._write_landing_files` → `data/raw/gcp/` |
+| 7 | Prepare (AWS only) | `aws_focus.prepare_billing_period` → `data/prepared/aws/` |
+| 8 | Load into PostgreSQL | `sunstone ingest cost` → `cli._ingest_focus` → `provider_billing.ingest_focus` → `bulk.bulk_upsert` |
+| 9 | Dashboard reads the data | `src/workloads/dashboard/app.py` → `economics_view.load_data` → `economics_data.read_postgres` |
+| 10 | Totals are calculated | `economics_view.provider_panel` → `economics_data.total` |
+
+## Step 1: the command starts
+
+`pyproject.toml` has `sunstone = "sunstone.cli:app"`. `cli.py` builds `app` from sub-apps with
+`add_typer`: `billing` (downloads), `ingest` (loads), `db`, `metrics` and others.
+
+Inspect: `sunstone --help`, then `sunstone billing --help`.
+
+## Step 2: dispatch
+
+```powershell
+sunstone billing download-aws-focus --billing-period 2026-10
+```
+
+```powershell
+sunstone billing download-gcp-focus --billing-period 2026-10
+```
+
+Typer calls `download_aws_focus_command` or `download_gcp_focus_command` in `cli.py`. Each one
+starts a `ProvenanceRun`, which gives the run its `run_id`. AWS also supports `--dry-run`, which
+lists what would be downloaded and writes no files.
+
+## Step 3: settings
+
+- `config.toml`, `[aws]`: bucket, export name, AWS profile, FOCUS version. Read by
+  `config.load_aws_data_export_settings`.
+- `config.toml`, `[gcp]`: BigQuery table, query project, `maximum_bytes_billed`. Read by
+  `config.load_gcp_billing_export_settings`.
+- `.env`: `DATABASE_URL` and the optional `SUNSTONE_*` folder overrides. Read by `Settings.from_env`.
+
+Inspect: open `config.toml` and check the section for the provider. Never paste its contents
+anywhere public.
+
+## Step 4: authentication
+
+Sunstone holds no credentials itself.
+
+- **AWS:** `boto3.Session(profile_name=...)` uses the named profile from `~/.aws/config`, either
+  from `~/.aws/credentials` or an SSO login (`aws sso login --profile <name>`).
+- **Google Cloud:** `bigquery.Client` uses the application-default login
+  (`gcloud auth application-default login`).
+
+Inspect: `aws sts get-caller-identity --profile <name>` and `gcloud auth application-default print-access-token`
+(this only checks that a login works; don't share the token).
+
+## Step 5: the request to the provider
+
+- **AWS:** one S3 `ListObjectsV2` request on `s3://<bucket>/<prefix>/<export name>/data/`. The
+  files are grouped by billing period. A period whose files match the last download record is
+  skipped unless you pass `--force`.
+- **Google Cloud:** first a free dry run that reports the bytes the query would scan. The query is
+  refused if that is over `maximum_bytes_billed`. Then the real query, for one billing month,
+  with the same byte cap enforced by BigQuery.
+
+Inspect: in `events.jsonl`, find the `api_request` events for your `run_id`. They show `source`
+(the S3 URI or BigQuery table) and `request_parameters`.
+
+## Step 6: download, saved unchanged
+
+- **AWS:** each Parquet file is streamed with S3 `GetObject` into a new folder,
+  `data/raw/aws/<billing period>/<download time>/aws-focus_<billing period>_<download time>_part-NNNNN.parquet`.
+  A `..._download.json` record lists every file, its size and its SHA-256.
+- **Google Cloud:** the query result is saved as
+  `data/raw/gcp/<billing period>/gcp-focus_<billing period>_<download time>.csv`, with a
+  `.metadata.json` file beside it.
+
+Files in `data/raw/` are never changed afterwards.
+
+Inspect: the `file_download` event's `sha256` should match the file
+(`Get-FileHash <file> -Algorithm SHA256`), and its `row_count` and `size_bytes` should match too.
+
+## Step 7: prepare (AWS only)
+
+`prepare_billing_period` joins one download's Parquet files into a single CSV at
+`data/prepared/aws/<billing period>/aws-focus_<billing period>_<download time>.csv`, with a
+`.metadata.json` file. It does not change any values. It checks that the row count, and the
+`BilledCost` and `EffectiveCost` totals per `BillingCurrency`, are the same before and after,
+and writes nothing if they differ. Rows with missing key values are counted and logged.
+
+Google Cloud skips this step: the landed CSV is already in the shape the loader expects.
+
+Inspect: the `transformation` event. Its `inputs` are the `event_id`s of the step 6 downloads.
+That is the lineage. The log has the before-and-after totals.
+
+## Step 8: load into PostgreSQL
+
+The download command prints the exact load command. Run it yourself:
+
+```powershell
+sunstone ingest cost '<prepared or landed CSV>' --focus-version 1.2 --source-system '<source>' --snapshot-key 'billing-month:2026-10' --metadata '<CSV>.metadata.json'
+```
+
+What happens:
+
+1. **`cli.ingest_cost_command`:** with `--focus-version` set, it passes the file to
+   `_ingest_focus`. `_ingest_focus` opens PostgreSQL through `db.connection`, using `DATABASE_URL`.
+2. **`provider_billing.ingest_focus`, checks:**
+   - the CSV is validated against the FOCUS catalogue for that version (`focus_dataset.validate_focus_data`)
+   - the metadata file's `SourceSha256`, `RecordCount` and `FocusVersion` must match the CSV
+3. **`provider_billing.ingest_focus`, the writes, in one transaction:**
+   - one row in `sunstone.ingestion_batch` (file name, SHA-256, row count, metadata)
+   - one row per billing scope in `sunstone.provider_billing_snapshot`
+   - every charge upserted into `sunstone.fact_cost` by `bulk.bulk_upsert`. Each FOCUS column is
+     parsed to its SQL type, and the raw row is kept in `source_payload`.
+   - then the older rows of the same snapshot are deleted, so loading a month twice never
+     duplicates it.
+4. **Source system and snapshot key:** the `--source-system` (`aws-focus:<bucket>/<export>` or
+   `gcp-focus:<table>:project=<id>`) and the `--snapshot-key` together name the scope that gets
+   replaced.
+5. **Use case:** charges without a Sunstone use case are given `use_case_id = 'UC-UNALLOCATED'`.
+
+Inspect: these queries compare totals with the provider console (reconciliation).
+
+```sql
+SELECT source_filename, source_sha256, record_count, ingested_at
+FROM sunstone.ingestion_batch
+ORDER BY ingested_at DESC
+LIMIT 5;
+
+-- Billed cost per billing month, source and currency
+SELECT source_system,
+       date_trunc('month', billing_period_start) AS billing_period,
+       billing_currency,
+       count(*) AS charge_rows,
+       sum(billed_cost) AS billed_cost,
+       sum(effective_cost) AS effective_cost
+FROM sunstone.fact_cost
+WHERE provider_snapshot_id IS NOT NULL
+GROUP BY 1, 2, 3
+ORDER BY 2, 1;
+```
+
+**Gap:** this step writes no provenance event, so `events.jsonl` stops at step 7. Use
+`ingestion_batch.source_sha256` to link a loaded batch back to the file's `sha256` in
+`events.jsonl`.
+
+## Step 9: the dashboard reads the data
+
+```powershell
+scripts\run_dashboard.bat
+```
+
+1. `app.py` sets up the pages. The **Billing** page is `app_pages/billing.py`.
+2. `economics_view.settings` gives the project and billing month you pick in the sidebar.
+3. `economics_view.load_data` reads from the sidebar's **Data source**:
+   - **Downloaded audit (the default):** files on disk found by `economics_data.discover_audits`,
+     not PostgreSQL.
+   - **PostgreSQL imports:** `economics_data.read_postgres` runs a read-only `SELECT` of
+     `sunstone.fact_cost` joined to `sunstone.ingestion_batch` for that project and month. The
+     result is cached for 60 seconds.
+
+**Gap:** `read_postgres` filters on `source_system LIKE 'gcp-focus:%'`, so AWS charges loaded at
+step 8 never appear on this page. Use the step 8 SQL to see them.
+
+## Step 10: totals are calculated
+
+`economics_view.provider_panel` picks one currency (`currency_rows`), then sums `billed_cost`,
+`effective_cost` and `list_cost` with `economics_data.total`, using `Decimal`. These are the
+"Billed cost", "Effective cost" and "List cost" figures at the top of the page.
+
+Inspect: the "PostgreSQL imports" totals should equal the step 8 SQL for the same project, month
+and currency.
+
+**Gap:** these totals are calculated in dashboard code, not in `src/sunstone/metrics.py`, contrary
+to the rule that every metric is defined once in `metrics.py`.
+
+## Known gaps (not fixed yet)
+
+1. The Billing page shows only Google Cloud from PostgreSQL. AWS data stops at `fact_cost`.
+2. The dashboard's default data source is files on disk, not PostgreSQL.
+3. Loading (step 8) writes no provenance event.
+4. Billing totals are calculated in the dashboard, not in `metrics.py`.

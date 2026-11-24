@@ -113,6 +113,8 @@ def download_gcp_focus_export(
     if sub_account:
         query += " AND SubAccountId = @sub_account"
         params.append(bigquery.ScalarQueryParameter("sub_account", "STRING", sub_account))
+    # DATA FLOW step 4 (GCP): authentication. bigquery.Client uses the gcloud
+    # application-default login (`gcloud auth application-default login`); no key file in code.
     client = (
         client
         if client is not None
@@ -125,6 +127,7 @@ def download_gcp_focus_export(
         "MaximumBytesBilled": maximum_bytes_billed,
     }
 
+    # DATA FLOW step 5 (GCP): the requests to Google Cloud, a free dry run and then the query.
     # Step 1: the dry run, so the cost of the query is known before it runs.
     estimated_bytes = _estimate_bytes_processed(
         client,
@@ -190,6 +193,8 @@ def download_gcp_focus_export(
             ],
             "ProvenanceRunId": provenance_run.run_id,
         }
+        # DATA FLOW step 6 (GCP): the download lands as a CSV plus metadata file under
+        # data/raw/gcp/<billing period>/; a file_download event records its SHA-256.
         _write_landing_files(output, data, metadata_path, metadata)
     except Exception as err:
         provenance_run.record_event(
