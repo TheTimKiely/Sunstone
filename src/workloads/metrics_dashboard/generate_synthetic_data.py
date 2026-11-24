@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from use_cases import USE_CASE_ID_BY_TASK_TYPE, use_cases_table
 
 logger = logging.getLogger("synthetic_data_generator")
 
@@ -920,6 +921,16 @@ def build_tasks(
     tasks["quality_score"] = tasks["quality_score"].astype("Int64")
 
     tasks.insert(0, "task_id", [f"TASK-{number:06d}" for number in range(1, len(tasks) + 1)])
+    tasks.insert(
+        tasks.columns.get_loc("task_type") + 1,
+        "use_case_id",
+        tasks["task_type"].map(USE_CASE_ID_BY_TASK_TYPE),
+    )
+    # A unit counts once it meets the quality bar, even after rework (decision 2).
+    tasks["quality_status"] = np.where(tasks["needed_rework"], "after_rework", "first_time")
+    tasks["rework_of_task_id"] = (
+        ""  # rework records that point to an original task come in phase 2
+    )
     record_number_within_division = tasks.groupby("division_id").cumcount() + 1
     record_prefix = tasks["division_id"].map(SOURCE_RECORD_PREFIX_BY_DIVISION)
     tasks.insert(
@@ -1372,7 +1383,8 @@ def build_ledger_monthly(
 # ==========================================================================
 def write_table_to_csv(table: pd.DataFrame, table_name: str, output_directory: Path) -> None:
     destination = output_directory / f"{table_name}.csv"
-    table.to_csv(destination, index=False)
+    # Unix line endings, so the same seed writes byte-identical files on every operating system.
+    table.to_csv(destination, index=False, lineterminator="\n")
     logger.info(
         "Wrote table %-30s -> %s (%d rows, %d columns, %d bytes)",
         table_name,
@@ -1461,6 +1473,10 @@ def generate_synthetic_data(output_directory: Path) -> None:
         len(customer_subscriptions),
     )
     ai_usage_events = build_ai_usage_events(rng, tasks)
+    # The number of AI requests each task made: 0 where AI was not used.
+    tasks["ai_request_count"] = (
+        tasks["task_id"].map(ai_usage_events["task_id"].value_counts()).fillna(0).astype(int)
+    )
     logger.info(
         "Built %d AI usage events from %d tasks where AI was used",
         len(ai_usage_events),
@@ -1488,6 +1504,7 @@ def generate_synthetic_data(output_directory: Path) -> None:
     )
 
     tables = {
+        "use_cases": use_cases_table(),
         "divisions": build_divisions(),
         "projects": build_projects(),
         "employees": build_employees(),

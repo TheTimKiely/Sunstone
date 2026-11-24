@@ -1,7 +1,9 @@
 # AI value dashboard: synthetic input data
 
-Twelve CSV files for a mock company with 5 divisions, 10 employees (2 per division) and 4 projects.
-The files follow the "AI Value Dashboard: Input Data Dictionary".
+CSV files for a mock company with 5 divisions, 10 employees (2 per division), 4 projects and ten
+AI use cases, two per division. Every column is described in `docs/data_dictionary.md`. The use
+cases are defined once in `use_cases.py`, and their value rules are decided in
+`docs/decisions/use_cases_and_value_rules.md` at the repository root.
 
 ## Timeline
 
