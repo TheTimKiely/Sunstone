@@ -201,62 +201,90 @@ def _fail(exc: Exception) -> None:
     raise typer.Exit(code=1)
 
 
-@example_app.command("generate")
-def example_generate_command() -> None:
-    """Generate the example company's data into data/raw/synthetic/<generation time>/.
+@example_app.command("advance")
+def example_advance_command(
+    through: str | None = typer.Option(
+        None,
+        "--through",
+        help="Simulate the weeks that ended by this date, YYYY-MM-DD. Default: today.",
+    ),
+) -> None:
+    """Bring the example company up to the last complete week, then load it.
 
-    Records a file_generation provenance event per file (generator version, random seed,
-    rows, SHA-256), so a later load can be traced back to how the file was made.
+    The first run chooses the company's seed and simulates its whole history; later runs add
+    only the weeks that have ended since, leaving earlier weeks unchanged. Each week is
+    written to data/raw/synthetic/weeks/<week>/ with provenance, the weeks are assembled into
+    the company's tables, and those are loaded into PostgreSQL with the provenance log.
     """
     try:
-        from sunstone.example_company import generate_example_company
+        import pandas as pd
+
+        from sunstone.company_simulation.advance import advance_company
+        from sunstone.provenance import load_provenance_events
 
         settings = Settings.from_env()
+        now = pd.Timestamp(through) + pd.Timedelta(days=1) if through else pd.Timestamp.now(tz=UTC).tz_localize(None)
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
-        generation_directory = generate_example_company(settings.raw_data_dir, provenance_run)
-        typer.echo(f"Generated the example company into {generation_directory}.")
+        result = advance_company(
+            settings.raw_data_dir, settings.prepared_data_dir, provenance_run, now
+        )
+        if result.company_directory is None:
+            typer.echo(f"The example company is up to date (seed {result.company_seed}).")
+            return
+        typer.echo(
+            f"Added {len(result.weeks_added)} weeks (seed {result.company_seed}); assembled into "
+            f"{result.company_directory}."
+        )
+        _load_example_company(settings, result.company_directory, provenance_run)
+        with connection(settings) as conn:
+            in_file, added = load_provenance_events(conn, settings.provenance_events_path)
+        typer.echo(f"Loaded {added:,} new provenance events ({in_file:,} in the file).")
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 
 
 @example_app.command("load")
 def example_load_command() -> None:
-    """Load the latest generated example company into PostgreSQL, replacing earlier loads.
+    """Load the latest assembled example company into PostgreSQL, replacing earlier loads.
 
     The operations load in one transaction, with an ingestion batch and a file_load
-    provenance event per file, linked to the event that generated it. The cloud bill is then
+    provenance event per file, linked to the event that assembled it. The cloud bill is then
     written as one FOCUS 1.2 file per month under data/prepared/ and loaded into fact_cost
     the way `sunstone billing load` loads a provider's bill.
     """
     try:
-        from sunstone.example_company import (
-            latest_generation_directory,
-            load_example_company,
-            load_focus_bill,
-            prepare_focus_bill,
-        )
+        from sunstone.company_simulation.advance import latest_company_directory
 
         settings = Settings.from_env()
-        generation_directory = latest_generation_directory(settings.raw_data_dir)
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
-        with connection(settings) as conn:
-            loaded_files = load_example_company(conn, generation_directory, provenance_run)
-            focus_paths = prepare_focus_bill(
-                generation_directory, settings.prepared_data_dir, provenance_run
-            )
-            charge_count = load_focus_bill(conn, focus_paths, provenance_run)
-        for loaded_file in loaded_files:
-            typer.echo(
-                f"  {loaded_file.file_name} -> sunstone.{loaded_file.destination_table} "
-                f"({loaded_file.row_count:,} rows)"
-            )
-        typer.echo(
-            f"  billing_charges.csv -> {len(focus_paths)} monthly FOCUS 1.2 files -> "
-            f"sunstone.fact_cost ({charge_count:,} rows)"
+        _load_example_company(
+            settings, latest_company_directory(settings.prepared_data_dir), provenance_run
         )
-        typer.echo(f"Loaded the example company from {generation_directory}.")
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
+
+
+def _load_example_company(
+    settings: Settings, company_directory: Path, provenance_run: ProvenanceRun
+) -> None:
+    from sunstone.example_company import load_example_company, load_focus_bill, prepare_focus_bill
+
+    with connection(settings) as conn:
+        loaded_files = load_example_company(conn, company_directory, provenance_run)
+        focus_paths = prepare_focus_bill(
+            company_directory, settings.prepared_data_dir, provenance_run
+        )
+        charge_count = load_focus_bill(conn, focus_paths, provenance_run)
+    for loaded_file in loaded_files:
+        typer.echo(
+            f"  {loaded_file.file_name} -> sunstone.{loaded_file.destination_table} "
+            f"({loaded_file.row_count:,} rows)"
+        )
+    typer.echo(
+        f"  billing_charges.csv -> {len(focus_paths)} monthly FOCUS 1.2 files -> "
+        f"sunstone.fact_cost ({charge_count:,} rows)"
+    )
+    typer.echo(f"Loaded the example company from {company_directory}.")
 
 
 @allocation_app.command("load-rules")

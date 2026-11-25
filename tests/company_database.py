@@ -22,7 +22,8 @@ from sunstone.db import initialize_database
 from sunstone.example_company import load_example_company, load_focus_bill, prepare_focus_bill
 from sunstone.provenance import ProvenanceRun
 
-# The example company's files, as `sunstone example generate` writes them (seed 20261122).
+# The example company's files, as `sunstone example advance` assembles them (seed 20261143,
+# weeks through 2026-W47).
 GENERATED_DATA = REPO_ROOT / "tests" / "data" / "example_company"
 
 

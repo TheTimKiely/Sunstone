@@ -6,7 +6,7 @@ belongs to exactly one use case, through its task type.
 
 The source of truth for these definitions and their value rules is
 docs/decisions/use_cases_and_value_rules.md at the repository root. The generator writes this
-catalogue to use_cases.csv, which `sunstone example load` puts in the database.
+catalogue to use_cases.csv, which `sunstone example advance` puts in the database.
 """
 
 from __future__ import annotations

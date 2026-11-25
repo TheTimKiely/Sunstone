@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -213,17 +212,3 @@ def test_ai_replaces_part_of_the_work_and_adds_review_time() -> None:
     # 2 hours, of which 0.6 x 0.5 = 30% is replaced, plus 0.1 x 2 hours of review.
     assert ai_effects.hands_on_hours_with_ai(drivers, 2.0, 2.0) == pytest.approx(1.6)
     assert ai_effects.quality_score_mean(drivers, True, False) == pytest.approx(3.85)
-
-
-def test_the_history_generator_still_makes_the_committed_company(tmp_path: Path) -> None:
-    """Moving the effect model must not change one byte of the generated data."""
-    sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
-    import generate_synthetic_data as generator  # noqa: PLC0415 - needs its folder on the path
-
-    tables, _ = generator.build_tables(20261122)
-    for table_name, table in generator.format_for_csv(tables).items():
-        generator.write_table_to_csv(table, table_name, tmp_path)
-    fixture = REPO_ROOT / "tests" / "data" / "example_company"
-    for written in sorted(tmp_path.glob("*.csv")):
-        expected = (fixture / written.name).read_bytes().replace(b"\r\n", b"\n")
-        assert written.read_bytes() == expected, written.name

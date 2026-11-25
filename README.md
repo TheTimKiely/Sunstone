@@ -201,8 +201,7 @@ numbers be trusted? Start it with `scriptsun_ai_value_explorer.bat`
 
 ```powershell
 sunstone db init
-sunstone example generate
-sunstone example load
+sunstone example advance
 sunstone billing download aws
 sunstone billing download gcp
 sunstone allocation load-rules
@@ -296,7 +295,8 @@ Sunstone/
 │   ├── validation.py        # CSV and database checks
 │   ├── metrics.py           # metric calculations
 │   ├── cost_allocation.py   # allocation rules: which division each charge belongs to
-│   ├── example_company.py   # `example generate` and `example load`: the company's data
+│   ├── example_company.py   # loads the example company's tables into PostgreSQL
+│   ├── company_simulation/  # the example company, simulated a week at a time
 │   ├── company_tables.py    # the company's tables, as the value calculations read them
 │   ├── pricing.py           # dated public price catalogs
 │   ├── estimates.py         # on-demand estimates from those prices

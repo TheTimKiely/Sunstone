@@ -424,3 +424,29 @@ def read_provenance_trail(conn: Any) -> list[dict[str, Any]]:
         len(rows),
     )
     return rows
+
+
+def events_that_wrote_files(
+    events_path: Path, file_paths: list[Path]
+) -> dict[Path, tuple[str, ...]]:
+    """For each file, the IDs of the successful events that wrote it as it is now (same path and
+    SHA-256). Reads the events file once, for linking many files at a time."""
+    if not events_path.is_file():
+        return {path: () for path in file_paths}
+    writers: dict[tuple[Path, str], list[str]] = {}
+    for event in read_provenance_events(events_path):
+        if (
+            event.event_type in FILE_WRITING_EVENT_TYPES
+            and event.status == "success"
+            and event.sha256
+            and event.destination
+        ):
+            writers.setdefault((Path(event.destination).resolve(), event.sha256), []).append(
+                event.event_id
+            )
+    return {
+        path: tuple(
+            writers.get((path.resolve(), hashlib.sha256(path.read_bytes()).hexdigest()), [])
+        )
+        for path in file_paths
+    }

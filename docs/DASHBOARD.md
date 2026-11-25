@@ -9,8 +9,7 @@ Load the data first, in this order:
 
 ```powershell
 sunstone db init
-sunstone example generate
-sunstone example load
+sunstone example advance
 sunstone billing download aws
 sunstone billing download gcp
 sunstone allocation load-rules
@@ -72,7 +71,9 @@ an expander with the SQL that read its data, which you can run yourself.
 ## Where the data comes from
 
 The company's operations (tasks, timesheets, deals, renewals, finance) and its cloud bill
-come from `sunstone example generate`; your real AWS and Google Cloud bills come from
+are simulated a week at a time by `sunstone example advance`, which adds each week once it
+has ended (see [the plan](weekly_synthetic_data_plan.md)); your real AWS and Google Cloud
+bills come from
 `sunstone billing download`. All are loaded into the same tables and treated as one company.
 
 Each charge's division comes from its own `division` tag first, then from the allocation

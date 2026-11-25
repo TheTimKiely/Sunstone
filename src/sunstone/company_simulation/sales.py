@@ -201,7 +201,9 @@ def _new_deal(
     cycle_days = max(
         MINIMUM_SALES_CYCLE_DAYS, int(round(rng.normal(cycle_days_mean, SALES_CYCLE_DAYS_SPREAD)))
     )
-    close_date = _pull_to_quarter_end(context, rng, created + pd.Timedelta(days=cycle_days))
+    close_date = _pull_to_quarter_end(
+        context, rng, created, created + pd.Timedelta(days=cycle_days)
+    )
     list_price = float(round(rng.lognormal(np.log(LIST_PRICE_MEDIAN_USD), LIST_PRICE_SPREAD), -2))
     discount_mean = DISCOUNT_PERCENT_MEAN - (
         DISCOUNT_PERCENT_LOWER_WITH_PROPOSAL_AI if proposal_group == AI_SUPPORTED else 0
@@ -260,10 +262,13 @@ def _days_to_quarter_end(day: pd.Timestamp) -> int:
 
 
 def _pull_to_quarter_end(
-    context: WeekContext, rng: np.random.Generator, close_date: pd.Timestamp
+    context: WeekContext,
+    rng: np.random.Generator,
+    created: pd.Timestamp,
+    close_date: pd.Timestamp,
 ) -> pd.Timestamp:
     """A deal due in the first days of a quarter is, by the given chance, closed on one of the
-    last working days of the quarter before."""
+    last working days of the quarter before, if any of them falls after the deal opened."""
     sales = context.parameters.sales
     quarter_start = pd.Timestamp(close_date).to_period("Q").start_time
     if (
@@ -275,8 +280,10 @@ def _pull_to_quarter_end(
         for day in pd.date_range(
             quarter_start - pd.Timedelta(days=7), quarter_start - pd.Timedelta(days=1)
         )
-        if is_working_day(day)
+        if is_working_day(day) and day > created
     ]
+    if not last_working_days:
+        return close_date
     return last_working_days[int(rng.integers(len(last_working_days)))]
 
 

@@ -172,7 +172,8 @@ def _create_rework(
 ) -> None:
     """The rework of a task: a separate cost record, 1 to 20 days after the task was completed,
     in the same use case, group and measurement period, so its cost counts against the
-    original (decision 2)."""
+    original (decision 2). Rework of work done with AI is done with AI too, with its own AI
+    requests."""
     delay = pd.Timedelta(
         days=int(rng.integers(settings.REWORK_DELAY_DAYS[0], settings.REWORK_DELAY_DAYS[1] + 1))
     )
@@ -198,4 +199,7 @@ def _create_rework(
         "shipped_at": None,
         "ai_request_count": 0,
     }
+    if rework["ai_was_used"]:  # rework on AI-supported work is done with AI too
+        drivers = context.drivers[rework["use_case_id"]]
+        rework["ai_request_count"] = len(create_requests(context, rng, rework, drivers))
     context.write_when("tasks", completed_at, rework)

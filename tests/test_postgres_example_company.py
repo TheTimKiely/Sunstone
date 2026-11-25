@@ -35,7 +35,8 @@ pytestmark = pytest.mark.skipif(
     reason="Set SUNSTONE_TEST_DATABASE_URL to run disposable PostgreSQL tests",
 )
 
-# The example company's files, as `sunstone example generate` writes them (seed 20261122).
+# The example company's files, as `sunstone example advance` assembles them (seed 20261143,
+# weeks through 2026-W47).
 GENERATED_DATA = REPO_ROOT / "tests" / "data" / "example_company"
 
 

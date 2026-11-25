@@ -34,8 +34,9 @@ recorded in `generation_summary.json`.
 
 ## The company's files
 
-`sunstone example generate` writes these to `data/raw/synthetic/<generation time>/`, and
-`sunstone example load` loads them into PostgreSQL (the bill as FOCUS 1.2, through the same
+`sunstone example advance` simulates the company a week at a time (`src/sunstone/company_simulation/`),
+assembles the weeks into these files under `data/prepared/synthetic/<time>/`, and loads them
+into PostgreSQL (the bill as FOCUS 1.2, through the same
 path as a provider's). One generation is kept in `tests/data/example_company/` for the
 tests.
 
@@ -134,14 +135,16 @@ and Google Cloud leaves `ServiceCategory` empty.
 ## Regenerate or change the data
 
 ```powershell
-sunstone example generate                # writes the files to data/raw/synthetic/<time>/
-python validate_synthetic_data.py        # checks the latest generation, and prints each effect
-sunstone example load                    # loads the latest generation into PostgreSQL
+sunstone example advance                 # adds the weeks that have ended, assembles, loads
+python validate_synthetic_data.py        # checks the latest assembled company, prints each effect
+sunstone example load                    # loads the latest assembled company again
 ```
 
 No use case is given a value level. Each use case's value drivers are drawn at random from the
-ranges in `value_driver_settings.py`, and value follows from them. The generator tries seeds,
+ranges in `src/sunstone/company_simulation/value_driver_settings.py`, and value follows from
+them. The first `sunstone example advance` tries seeds,
 starting at `FIRST_RANDOM_SEED`, until each of the four levels (great, medium, low, negative)
 appears at least twice in different divisions, then records the seed, the drivers and the
-levels in `generation_summary.json`. The same seed always produces the same files.
+levels in `generation_summary.json`. The same seed and simulation version always produce
+the same weeks, and a week once written is never changed.
 The data is labelled "Synthetic: effects assigned at random."

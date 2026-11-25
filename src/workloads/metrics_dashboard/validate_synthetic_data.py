@@ -45,7 +45,8 @@ DEAL_WON_USE_CASES = {"UC-MKT-02", "UC-SALES-01", "UC-SALES-02"}
 # cases. The ranges allow for sampling noise and for baseline deals still worked in the AI period.
 NO_AI_SHARE_RANGE = (0.12, 0.28)
 DEAL_WON_NO_AI_SHARE_RANGE = (0.35, 0.62)
-UNIT_STATUSES = {"first_time", "after_rework", "abandoned", "value_lost"}
+# in_progress: work started but not completed when the data was cut off.
+UNIT_STATUSES = {"first_time", "after_rework", "abandoned", "value_lost", "in_progress"}
 
 
 def load_tables(data_directory: Path) -> dict[str, pd.DataFrame]:
@@ -233,12 +234,12 @@ def validate_synthetic_data(data_directory: Path) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    # By default, check the latest generation from `sunstone example generate`.
+    # By default, check the latest company assembled by `sunstone example advance`.
+    from sunstone.company_simulation.advance import latest_company_directory
     from sunstone.config import Settings
-    from sunstone.example_company import latest_generation_directory
 
     validate_synthetic_data(
         Path(sys.argv[1])
         if len(sys.argv) > 1
-        else latest_generation_directory(Settings.from_env().raw_data_dir)
+        else latest_company_directory(Settings.from_env().prepared_data_dir)
     )

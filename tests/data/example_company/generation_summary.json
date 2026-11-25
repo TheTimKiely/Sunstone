@@ -1,187 +1,209 @@
 {
   "label": "Synthetic: effects assigned at random.",
-  "seed": 20261122,
+  "seed": 20261143,
   "seeds_tried": [
     20261117,
     20261118,
     20261119,
     20261120,
     20261121,
-    20261122
+    20261122,
+    20261123,
+    20261124,
+    20261125,
+    20261126,
+    20261127,
+    20261128,
+    20261129,
+    20261130,
+    20261131,
+    20261132,
+    20261133,
+    20261134,
+    20261135,
+    20261136,
+    20261137,
+    20261138,
+    20261139,
+    20261140,
+    20261141,
+    20261142,
+    20261143
   ],
   "level_rule": "Each level (great 3+, medium 1-3, low 0-1, negative below 0) appears at least twice, in different divisions. Return is the value-view headline per dollar of AI cost, with seats split by AI requests.",
-  "improving_use_case": "UC-SUPPORT-01",
+  "weeks_through": "2026-W47",
+  "improving_use_case": "UC-SALES-02",
   "declining_use_case": "UC-SUPPORT-02",
   "use_cases": {
     "UC-SUPPORT-01": {
       "drivers": {
-        "adoption_rate": 0.9739,
-        "usable_output_share": 0.6727,
-        "review_share_of_task_time": 0.0873,
-        "rework_rate_ratio": 1.7033,
-        "token_cost_share_of_labor_saved": 0.7376,
-        "realization_rate": 0.5749,
-        "replaceable_time_share": 0.4019,
-        "outcome_lift": 0.0801,
+        "adoption_rate": 0.9678,
+        "usable_output_share": 0.8262,
+        "review_share_of_task_time": 0.4271,
+        "rework_rate_ratio": 1.6145,
+        "token_cost_share_of_labor_saved": 0.9501,
+        "realization_rate": 0.791,
+        "replaceable_time_share": 0.7242,
+        "outcome_lift": 0.0859,
         "catch_rate_lift": 0.0,
-        "trend": "improving",
-        "review_minutes_per_unit": 4.4511
+        "trend": "",
+        "review_minutes_per_unit": 21.7809
       },
-      "headline_return_per_ai_dollar": -0.26,
+      "headline_return_per_ai_dollar": -0.311,
       "level": "negative"
     },
     "UC-SUPPORT-02": {
       "drivers": {
-        "adoption_rate": 0.6872,
-        "usable_output_share": 0.7731,
-        "review_share_of_task_time": 0.4247,
-        "rework_rate_ratio": 0.8675,
-        "token_cost_share_of_labor_saved": 0.1099,
-        "realization_rate": 0.2664,
-        "replaceable_time_share": 0.6457,
-        "outcome_lift": 0.0927,
+        "adoption_rate": 0.7401,
+        "usable_output_share": 0.3825,
+        "review_share_of_task_time": 0.3944,
+        "rework_rate_ratio": 1.0919,
+        "token_cost_share_of_labor_saved": 0.1265,
+        "realization_rate": 0.6385,
+        "replaceable_time_share": 0.4767,
+        "outcome_lift": 0.0281,
         "catch_rate_lift": 0.0,
         "trend": "declining",
-        "review_minutes_per_unit": 38.2253
+        "review_minutes_per_unit": 35.4969
       },
-      "headline_return_per_ai_dollar": 4.387,
-      "level": "great"
+      "headline_return_per_ai_dollar": 1.244,
+      "level": "medium"
     },
     "UC-SALES-01": {
       "drivers": {
-        "adoption_rate": 0.721,
-        "usable_output_share": 0.376,
-        "review_share_of_task_time": 0.2255,
-        "rework_rate_ratio": 0.585,
-        "token_cost_share_of_labor_saved": 0.5936,
-        "realization_rate": 0.638,
-        "replaceable_time_share": 0.4806,
-        "outcome_lift": 0.0085,
+        "adoption_rate": 0.9596,
+        "usable_output_share": 0.5623,
+        "review_share_of_task_time": 0.2036,
+        "rework_rate_ratio": 0.6779,
+        "token_cost_share_of_labor_saved": 0.7659,
+        "realization_rate": 0.4013,
+        "replaceable_time_share": 0.655,
+        "outcome_lift": 0.0555,
         "catch_rate_lift": 0.0,
         "trend": "",
-        "review_minutes_per_unit": 30.4433
+        "review_minutes_per_unit": 27.4821
       },
-      "headline_return_per_ai_dollar": -1.14,
-      "level": "negative"
+      "headline_return_per_ai_dollar": 0.584,
+      "level": "low"
     },
     "UC-SALES-02": {
       "drivers": {
-        "adoption_rate": 0.8211,
-        "usable_output_share": 0.8796,
-        "review_share_of_task_time": 0.1426,
-        "rework_rate_ratio": 0.7871,
-        "token_cost_share_of_labor_saved": 0.1284,
-        "realization_rate": 0.7049,
-        "replaceable_time_share": 0.7077,
-        "outcome_lift": 0.0364,
+        "adoption_rate": 0.7507,
+        "usable_output_share": 0.3843,
+        "review_share_of_task_time": 0.2416,
+        "rework_rate_ratio": 1.2013,
+        "token_cost_share_of_labor_saved": 1.4132,
+        "realization_rate": 0.7368,
+        "replaceable_time_share": 0.6937,
+        "outcome_lift": 0.0506,
         "catch_rate_lift": 0.0,
-        "trend": "",
-        "review_minutes_per_unit": 6.4148
+        "trend": "improving",
+        "review_minutes_per_unit": 10.8699
       },
-      "headline_return_per_ai_dollar": 6.16,
-      "level": "great"
+      "headline_return_per_ai_dollar": 2.507,
+      "level": "medium"
     },
     "UC-MKT-01": {
       "drivers": {
-        "adoption_rate": 0.6217,
-        "usable_output_share": 0.6808,
-        "review_share_of_task_time": 0.3398,
-        "rework_rate_ratio": 1.4417,
-        "token_cost_share_of_labor_saved": 0.1066,
-        "realization_rate": 0.8852,
-        "replaceable_time_share": 0.5695,
+        "adoption_rate": 0.9028,
+        "usable_output_share": 0.7295,
+        "review_share_of_task_time": 0.0826,
+        "rework_rate_ratio": 1.7424,
+        "token_cost_share_of_labor_saved": 0.1008,
+        "realization_rate": 0.5476,
+        "replaceable_time_share": 0.6217,
         "outcome_lift": 0.0,
         "catch_rate_lift": 0.0,
         "trend": "",
-        "review_minutes_per_unit": 91.7469
+        "review_minutes_per_unit": 22.3032
       },
-      "headline_return_per_ai_dollar": 425.314,
+      "headline_return_per_ai_dollar": 94.381,
       "level": "great"
     },
     "UC-MKT-02": {
       "drivers": {
-        "adoption_rate": 0.7147,
-        "usable_output_share": 0.787,
-        "review_share_of_task_time": 0.4411,
-        "rework_rate_ratio": 1.6533,
-        "token_cost_share_of_labor_saved": 0.1451,
-        "realization_rate": 0.3174,
-        "replaceable_time_share": 0.4341,
-        "outcome_lift": 0.0765,
+        "adoption_rate": 0.803,
+        "usable_output_share": 0.4229,
+        "review_share_of_task_time": 0.2255,
+        "rework_rate_ratio": 2.0079,
+        "token_cost_share_of_labor_saved": 0.1119,
+        "realization_rate": 0.8801,
+        "replaceable_time_share": 0.3271,
+        "outcome_lift": -0.0305,
         "catch_rate_lift": 0.0,
         "trend": "",
-        "review_minutes_per_unit": 13.2329
+        "review_minutes_per_unit": 6.7649
       },
-      "headline_return_per_ai_dollar": 1.754,
-      "level": "medium"
+      "headline_return_per_ai_dollar": -4.185,
+      "level": "negative"
     },
     "UC-ENG-01": {
       "drivers": {
-        "adoption_rate": 0.903,
-        "usable_output_share": 0.4313,
-        "review_share_of_task_time": 0.0715,
-        "rework_rate_ratio": 0.6948,
-        "token_cost_share_of_labor_saved": 0.8998,
-        "realization_rate": 0.6176,
-        "replaceable_time_share": 0.5546,
+        "adoption_rate": 0.8391,
+        "usable_output_share": 0.7735,
+        "review_share_of_task_time": 0.3656,
+        "rework_rate_ratio": 1.349,
+        "token_cost_share_of_labor_saved": 0.6184,
+        "realization_rate": 0.4469,
+        "replaceable_time_share": 0.4144,
         "outcome_lift": 0.0,
         "catch_rate_lift": 0.0,
         "trend": "",
-        "review_minutes_per_unit": 34.3264
+        "review_minutes_per_unit": 175.4835
       },
-      "headline_return_per_ai_dollar": 0.98,
+      "headline_return_per_ai_dollar": 0.555,
       "level": "low"
     },
     "UC-ENG-02": {
       "drivers": {
-        "adoption_rate": 0.7504,
-        "usable_output_share": 0.5289,
-        "review_share_of_task_time": 0.1936,
-        "rework_rate_ratio": 2.1447,
-        "token_cost_share_of_labor_saved": 0.9519,
-        "realization_rate": 0.8289,
-        "replaceable_time_share": 0.5573,
+        "adoption_rate": 0.6162,
+        "usable_output_share": 0.8557,
+        "review_share_of_task_time": 0.2139,
+        "rework_rate_ratio": 2.342,
+        "token_cost_share_of_labor_saved": 0.2295,
+        "realization_rate": 0.402,
+        "replaceable_time_share": 0.4672,
         "outcome_lift": 0.0,
-        "catch_rate_lift": 0.1439,
+        "catch_rate_lift": 0.2525,
         "trend": "",
-        "review_minutes_per_unit": 17.4274
+        "review_minutes_per_unit": 19.2537
       },
-      "headline_return_per_ai_dollar": 7.51,
-      "level": "great"
+      "headline_return_per_ai_dollar": -12.124,
+      "level": "negative"
     },
     "UC-FIN-01": {
       "drivers": {
-        "adoption_rate": 0.7469,
-        "usable_output_share": 0.5364,
-        "review_share_of_task_time": 0.2443,
-        "rework_rate_ratio": 1.5605,
-        "token_cost_share_of_labor_saved": 0.8855,
-        "realization_rate": 0.4404,
-        "replaceable_time_share": 0.3732,
+        "adoption_rate": 0.9764,
+        "usable_output_share": 0.603,
+        "review_share_of_task_time": 0.3344,
+        "rework_rate_ratio": 1.6192,
+        "token_cost_share_of_labor_saved": 0.1058,
+        "realization_rate": 0.6858,
+        "replaceable_time_share": 0.5758,
         "outcome_lift": 0.0,
-        "catch_rate_lift": 0.1276,
+        "catch_rate_lift": 0.3224,
         "trend": "",
-        "review_minutes_per_unit": 7.3284
+        "review_minutes_per_unit": 10.032
       },
-      "headline_return_per_ai_dollar": 1.633,
-      "level": "medium"
+      "headline_return_per_ai_dollar": 17.643,
+      "level": "great"
     },
     "UC-FIN-02": {
       "drivers": {
-        "adoption_rate": 0.9033,
-        "usable_output_share": 0.795,
-        "review_share_of_task_time": 0.286,
-        "rework_rate_ratio": 2.2503,
-        "token_cost_share_of_labor_saved": 0.6534,
-        "realization_rate": 0.8409,
-        "replaceable_time_share": 0.7016,
+        "adoption_rate": 0.7843,
+        "usable_output_share": 0.4044,
+        "review_share_of_task_time": 0.3974,
+        "rework_rate_ratio": 1.3266,
+        "token_cost_share_of_labor_saved": 0.222,
+        "realization_rate": 0.7195,
+        "replaceable_time_share": 0.4508,
         "outcome_lift": 0.0,
         "catch_rate_lift": 0.0,
         "trend": "",
-        "review_minutes_per_unit": 51.4742
+        "review_minutes_per_unit": 71.524
       },
-      "headline_return_per_ai_dollar": 0.316,
-      "level": "low"
+      "headline_return_per_ai_dollar": -16.71,
+      "level": "negative"
     }
   }
 }

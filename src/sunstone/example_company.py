@@ -1,18 +1,16 @@
-"""The example company: generate its operational data, and load it into PostgreSQL.
+"""The example company in PostgreSQL: loading its assembled tables.
 
 Sunstone models one company with five divisions. Its operations (tasks, timesheets, sales
-deals, renewals, defects, finance) come from a generator, src/workloads/metrics_dashboard/
-generate_synthetic_data.py, because a learning project has no real business systems. Once
-loaded, the data is treated like any other source: every row records its source system and
-the load (ingestion batch) that brought it in, and the provenance log records how each file
-was made (generator version and random seed) and when it was loaded.
+deals, renewals, defects, finance) and its cloud bill are simulated a week at a time
+(src/sunstone/company_simulation/, `sunstone example advance`), because a learning project has
+no real business systems. The weeks are assembled into the company's tables under
+data/prepared/synthetic/<time>/. Once loaded, the data is treated like any other source: every
+row records its source system and the load (ingestion batch) that brought it in, and the
+provenance log records how each file was made (the week, the company seed and the simulation's
+version) and when it was loaded.
 
-Two steps, like a provider download and load:
-
-1. ``generate_example_company`` writes the CSV files to data/raw/synthetic/<generation time>/
-   and records one file_generation provenance event per file.
-2. ``load_example_company`` loads the latest generation in one transaction, replacing rows from
-   earlier loads of the example company, and records one file_load event per file.
+``load_example_company`` loads the assembled tables in one transaction, replacing rows from
+earlier loads of the example company, and records one file_load event per file.
 
 The company's cloud bill (billing_charges.csv) takes the same path as a provider bill:
 ``prepare_focus_bill`` reshapes it into one FOCUS 1.2 file per billing month (a transformation,
@@ -26,7 +24,6 @@ import csv
 import hashlib
 import json
 import logging
-import sys
 import time
 import uuid
 from dataclasses import dataclass
@@ -39,17 +36,11 @@ from .focus_dataset import focus_csv_bytes, validate_focus_data
 from .provenance import (
     ProvenanceRun,
     find_events_that_wrote,
-    record_file_generation,
     record_file_load,
 )
 from .provider_billing import billing_month_snapshot_key, ingest_focus, metadata_path_for
 
 logger = logging.getLogger(__name__)
-
-GENERATOR_DIRECTORY = Path(__file__).resolve().parents[1] / "workloads" / "metrics_dashboard"
-GENERATOR_PATH = GENERATOR_DIRECTORY / "generate_synthetic_data.py"
-GENERATION_SUMMARY_FILE_NAME = "generation_summary.json"  # written by the generator: the seed
-GENERATION_DIRECTORY_TIME_FORMAT = "%Y%m%dT%H%M%SZ"  # sorts by time, such as 20261124T150000Z
 
 # Recorded on every ingestion batch; bump it when the CSV-to-table mapping below changes.
 TRANSFORMATION_VERSION = "example-company-csv-v1"
@@ -59,10 +50,10 @@ SOURCE_SYSTEM_PREFIX = "sunstone-example:"
 # Source system for rows whose CSV names none: the organization, finance and reference files.
 ORGANIZATION_SOURCE_SYSTEM = "HR and finance systems"
 AI_USAGE_SOURCE_SYSTEM = "AI tool usage log"
-# The AI model vendor in the generated data: AI_VENDOR_NAME in generate_synthetic_data.py.
+# The AI model vendor in the company's data: AI_VENDOR_NAME in company_simulation/company.py.
 AI_USAGE_PROVIDER = "Example AI Vendor"
-CURRENCY = "USD"  # every amount the generator writes is in US dollars (columns end in _usd)
-# The generator's measurement_period value for the AI period; measurement_period rows use "ai".
+CURRENCY = "USD"  # every amount in the company's files is in US dollars (columns end in _usd)
+# The tasks' measurement_period value for the AI period; measurement_period rows use "ai".
 GENERATOR_AI_PERIOD = "ai_period"
 NOT_LOADED_HERE = ("billing_charges.csv",)  # loaded as FOCUS billing data by load_focus_bill
 
@@ -92,7 +83,7 @@ def integer_or_none(value: str) -> int | None:
 
 
 def boolean_or_none(value: str) -> bool | None:
-    """The generator writes Python booleans as True and False; an empty cell is unknown."""
+    """The files hold booleans as True and False; an empty cell is unknown."""
     if not value.strip():
         return None
     if value not in ("True", "False"):
@@ -105,91 +96,15 @@ def date_or_none(value: str) -> date | None:
 
 
 def utc_timestamp_or_none(value: str) -> datetime | None:
-    """The generator writes times without a zone, meaning UTC, such as 2025-11-03 08:32:00."""
+    """The files hold times without a zone, meaning UTC, such as 2025-11-03 08:32:00."""
     if not value.strip():
         return None
     return datetime.fromisoformat(value).replace(tzinfo=UTC)
 
 
-# Generating --------------------------------------------------------------------------------
-
-
-def generate_example_company(raw_data_directory: Path, provenance_run: ProvenanceRun) -> Path:
-    """Run the generator into data/raw/synthetic/<generation time>/ and record each file.
-
-    Returns the new generation directory. Files there are never changed afterwards; a new
-    generation gets a new directory.
-    """
-    generation_time = datetime.now(UTC)
-    output_directory = (
-        raw_data_directory
-        / "synthetic"
-        / generation_time.strftime(GENERATION_DIRECTORY_TIME_FORMAT)
-    )
-    logger.info("Generating the example company's data into %s.", output_directory)
-    started = time.perf_counter()
-    generate_synthetic_data = _import_generator()
-    generate_synthetic_data(output_directory)
-    duration_seconds = time.perf_counter() - started
-
-    summary = json.loads((output_directory / GENERATION_SUMMARY_FILE_NAME).read_text("utf-8"))
-    generation_parameters = {
-        "Generator": str(GENERATOR_PATH.relative_to(GENERATOR_DIRECTORY.parents[2])),
-        # The generator's own SHA-256 is its version: the same code and seed give the same files.
-        "GeneratorSha256": hashlib.sha256(GENERATOR_PATH.read_bytes()).hexdigest(),
-        "RandomSeed": summary["seed"],
-        "GenerationTimeUtc": generation_time.isoformat(timespec="seconds").replace("+00:00", "Z"),
-    }
-    csv_paths = sorted(output_directory.glob("*.csv"))
-    for csv_path in csv_paths:
-        row_count = _count_csv_rows(csv_path)
-        record_file_generation(
-            provenance_run,
-            generator=generation_parameters["Generator"],
-            file_path=csv_path,
-            row_count=row_count,
-            generation_parameters=generation_parameters,
-            duration_seconds=duration_seconds,
-        )
-        logger.debug("Recorded the generation of %s (%d rows).", csv_path, row_count)
-    logger.info(
-        "Generated %d example company files with seed %s into %s in %.1f seconds.",
-        len(csv_paths),
-        summary["seed"],
-        output_directory,
-        duration_seconds,
-    )
-    return output_directory
-
-
-def _import_generator() -> Any:
-    """Import generate_synthetic_data from its folder, which imports its neighbours by name."""
-    if str(GENERATOR_DIRECTORY) not in sys.path:
-        sys.path.insert(0, str(GENERATOR_DIRECTORY))
-    import generate_synthetic_data  # noqa: PLC0415 - only importable once its folder is on the path
-
-    return generate_synthetic_data.generate_synthetic_data
-
-
-def _count_csv_rows(csv_path: Path) -> int:
-    return len(_read_csv(csv_path))
-
-
 def _read_csv(csv_path: Path) -> list[dict[str, str]]:
     with csv_path.open(encoding="utf-8", newline="") as csv_file:
         return list(csv.DictReader(csv_file))
-
-
-def latest_generation_directory(raw_data_directory: Path) -> Path:
-    """The newest generation under data/raw/synthetic/, by its time-stamped folder name."""
-    synthetic_directory = raw_data_directory / "synthetic"
-    generations = sorted(p for p in synthetic_directory.glob("*T*Z") if p.is_dir())
-    if not generations:
-        raise FileNotFoundError(
-            f"No generated example company data in {synthetic_directory}. "
-            "Run `sunstone example generate` first."
-        )
-    return generations[-1]
 
 
 # Loading -----------------------------------------------------------------------------------
@@ -214,9 +129,9 @@ FACT_TABLES_REPLACED_ON_LOAD = (
 
 
 def load_example_company(
-    conn: Any, generation_directory: Path, provenance_run: ProvenanceRun
+    conn: Any, company_directory: Path, provenance_run: ProvenanceRun
 ) -> list[LoadedFile]:
-    """Load one generation of the example company into PostgreSQL, in one transaction.
+    """Load the assembled example company into PostgreSQL, in one transaction.
 
     Rows from earlier loads of the example company are replaced, so loading twice gives the
     same result. Each file gets an ingestion batch and a file_load provenance event linked to
@@ -224,9 +139,9 @@ def load_example_company(
     """
     if getattr(conn, "autocommit", False) is True:
         raise ValueError("Loading the example company requires autocommit=False")
-    logger.info("Loading the example company from %s into PostgreSQL.", generation_directory)
+    logger.info("Loading the example company from %s into PostgreSQL.", company_directory)
     started = time.perf_counter()
-    tables = {path.name: _read_csv(path) for path in sorted(generation_directory.glob("*.csv"))}
+    tables = {path.name: _read_csv(path) for path in sorted(company_directory.glob("*.csv"))}
     for file_name in NOT_LOADED_HERE:
         if file_name in tables:
             logger.info(
@@ -238,7 +153,7 @@ def load_example_company(
     try:
         _delete_earlier_example_rows(conn)
         loaded_files = [
-            _load_file(conn, generation_directory, file_name, destination_table, loader, tables)
+            _load_file(conn, company_directory, file_name, destination_table, loader, tables)
             for file_name, destination_table, loader in FILE_LOADERS
         ]
         _replace_measurement_periods(conn, tables["tasks.csv"])
@@ -247,7 +162,7 @@ def load_example_company(
         conn.rollback()
         logger.exception("Loading the example company failed; nothing was changed.")
         _record_failed_load(
-            provenance_run, generation_directory, time.perf_counter() - started, error
+            provenance_run, company_directory, time.perf_counter() - started, error
         )
         raise
 
@@ -255,10 +170,10 @@ def load_example_company(
     for loaded_file in loaded_files:
         record_file_load(
             provenance_run,
-            source_path=generation_directory / loaded_file.file_name,
+            source_path=company_directory / loaded_file.file_name,
             destination_table=f"sunstone.{loaded_file.destination_table}",
             source_system=SOURCE_SYSTEM_PREFIX + loaded_file.file_name,
-            snapshot_key=generation_directory.name,
+            snapshot_key=company_directory.name,
             dataset="example_company",
             focus_version=None,
             billing_period=None,
@@ -267,7 +182,7 @@ def load_example_company(
         )
     logger.info(
         "Loaded the example company from %s into PostgreSQL (%d files, %d rows) in %.1f seconds.",
-        generation_directory,
+        company_directory,
         len(loaded_files),
         sum(loaded_file.row_count for loaded_file in loaded_files),
         duration_seconds,
@@ -277,18 +192,18 @@ def load_example_company(
 
 def _record_failed_load(
     provenance_run: ProvenanceRun,
-    generation_directory: Path,
+    company_directory: Path,
     duration_seconds: float,
     error: Exception,
 ) -> None:
     provenance_run.record_event(
         event_type="file_load",
         provider="sunstone",
-        source=str(generation_directory),
+        source=str(company_directory),
         destination="sunstone (example company tables)",
         status="failure",
         request_parameters={
-            "SnapshotKey": generation_directory.name,
+            "SnapshotKey": company_directory.name,
             "Dataset": "example_company",
         },
         duration_seconds=duration_seconds,
@@ -315,23 +230,21 @@ def _delete_earlier_example_rows(conn: Any) -> None:
 
 def _load_file(
     conn: Any,
-    generation_directory: Path,
+    company_directory: Path,
     file_name: str,
     destination_table: str,
     loader: Any,
     tables: dict[str, list[dict[str, str]]],
 ) -> LoadedFile:
     if file_name not in tables:
-        raise FileNotFoundError(
-            f"{generation_directory / file_name} is missing from the generation"
-        )
+        raise FileNotFoundError(f"{company_directory / file_name} is missing from the generation")
     rows = tables[file_name]
-    ingestion_batch_id = _insert_ingestion_batch(conn, generation_directory / file_name, len(rows))
+    ingestion_batch_id = _insert_ingestion_batch(conn, company_directory / file_name, len(rows))
     row_count = loader(conn, rows, ingestion_batch_id, tables)
     logger.info(
         "Loaded %s from %s to PostgreSQL table sunstone.%s (%d rows).",
         file_name,
-        generation_directory,
+        company_directory,
         destination_table,
         row_count,
     )
@@ -1018,10 +931,13 @@ def measurement_periods_from_tasks(task_rows: list[dict[str, str]]) -> list[dict
     """Each division's baseline and AI period: the months its tasks were created in.
 
     A period runs from the first day of its first month up to, not including, the first day
-    of the month after its last task, like a FOCUS billing period.
+    of the month after its last task, like a FOCUS billing period. Only original tasks count:
+    a rework keeps its original's period but can be done after that period has ended.
     """
     months: dict[tuple[str, str], list[date]] = {}
     for task in task_rows:
+        if task.get("rework_of_task_id"):
+            continue
         created = utc_timestamp_or_none(task["created_at"])
         if created is None:
             raise ValueError(f"Task {task['task_id']} in tasks.csv has no created_at")
@@ -1163,7 +1079,7 @@ def focus_charge_from_generated_charge(charge: dict[str, str]) -> dict[str, str]
 
 
 def prepare_focus_bill(
-    generation_directory: Path, prepared_data_directory: Path, provenance_run: ProvenanceRun
+    company_directory: Path, prepared_data_directory: Path, provenance_run: ProvenanceRun
 ) -> list[Path]:
     """Write the generated bill as one FOCUS 1.2 file per billing month, with metadata files.
 
@@ -1172,9 +1088,9 @@ def prepare_focus_bill(
     specification before it is written, and recorded as a transformation event whose input
     is the event that generated billing_charges.csv.
     """
-    bill_path = generation_directory / BILL_FILE_NAME
+    bill_path = company_directory / BILL_FILE_NAME
     charges = _read_csv(bill_path)
-    output_directory = prepared_data_directory / "synthetic" / generation_directory.name
+    output_directory = prepared_data_directory / "synthetic" / company_directory.name
     output_directory.mkdir(parents=True, exist_ok=True)
     bill_sha256 = hashlib.sha256(bill_path.read_bytes()).hexdigest()
     generation_event_ids = find_events_that_wrote(
@@ -1207,7 +1123,7 @@ def prepare_focus_bill(
                 + "; ".join(report.errors[:5])
             )
         focus_path = (
-            output_directory / f"sunstone-focus_{billing_period}_{generation_directory.name}.csv"
+            output_directory / f"sunstone-focus_{billing_period}_{company_directory.name}.csv"
         )
         focus_path.write_bytes(focus_bytes)
         focus_sha256 = hashlib.sha256(focus_bytes).hexdigest()

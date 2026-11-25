@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
+from sunstone.company_simulation.advance import latest_company_directory
 from sunstone.example_company import (
     boolean_or_none,
     focus_charge_from_generated_charge,
-    latest_generation_directory,
     measurement_periods_from_tasks,
     prepare_focus_bill,
     utc_timestamp_or_none,
@@ -50,6 +50,18 @@ def _task(task_id: str, division_id: str, created_at: str, period: str) -> dict[
     }
 
 
+def test_rework_done_after_its_period_does_not_stretch_the_period() -> None:
+    late_rework = {
+        **_task("T3", "DIV-SALES", "2026-05-12 09:00:00", "baseline"),
+        "rework_of_task_id": "T2",
+    }
+    tasks = [_task("T2", "DIV-SALES", "2026-04-30 17:00:00", "baseline"), late_rework]
+
+    (baseline,) = measurement_periods_from_tasks(tasks)
+
+    assert baseline["period_end"] == date(2026, 5, 1)
+
+
 def test_measurement_periods_cover_whole_months_end_exclusive() -> None:
     tasks = [
         _task("T1", "DIV-SALES", "2025-11-03 08:00:00", "baseline"),
@@ -74,16 +86,18 @@ def test_measurement_periods_refuse_a_task_without_a_creation_time() -> None:
         measurement_periods_from_tasks([_task("T9", "DIV-SALES", "", "baseline")])
 
 
-def test_latest_generation_directory_picks_the_newest(tmp_path: Path) -> None:
+def test_the_latest_assembled_company_is_loaded(tmp_path: Path) -> None:
     for name in ("20261124T100000Z", "20261125T090000Z"):
         (tmp_path / "synthetic" / name).mkdir(parents=True)
+        (tmp_path / "synthetic" / name / "tasks.csv").write_text("task_id\n", encoding="utf-8")
+    (tmp_path / "synthetic" / "20261126T090000Z").mkdir()  # a FOCUS-only folder, no tasks
 
-    assert latest_generation_directory(tmp_path).name == "20261125T090000Z"
+    assert latest_company_directory(tmp_path).name == "20261125T090000Z"
 
 
-def test_latest_generation_directory_says_to_generate_first(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError, match="sunstone example generate"):
-        latest_generation_directory(tmp_path)
+def test_loading_before_advancing_says_to_advance_first(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="sunstone example advance"):
+        latest_company_directory(tmp_path)
 
 
 def test_a_load_of_a_generated_file_links_to_its_generation(tmp_path: Path) -> None:

@@ -26,10 +26,12 @@ pytestmark = pytest.mark.skipif(
 
 ENTRY_POINT = REPO_ROOT / "src" / "workloads" / "metrics_dashboard" / "ai_value_dashboard.py"
 # The company's AI period, the default date range, and the providers on its bill.
-AI_PERIOD = "May to October 2026"
+AI_PERIOD = "May to November 2026"
+# The sidebar's default months: the latest six with operations data.
+DEFAULT_MONTHS = "June to November 2026"
 PROVIDERS = "AWS, Example AI Vendor and Google Cloud"
 # AI seats and AI usage over the AI period, from billing_charges.csv.
-AI_SPEND_TILE = "$25,512"
+AI_SPEND_TILE = "$17,717"
 
 
 @pytest.fixture(scope="module")
@@ -84,7 +86,7 @@ def test_the_spend_page_names_cost_type_range_and_providers(explorer) -> None:
     captions = [caption.value for caption in app.caption]
     for cost_type in ("Billed cost", "Billed cost per FOCUS ProviderName"):
         assert any(
-            caption.startswith(cost_type) and AI_PERIOD in caption and PROVIDERS in caption
+            caption.startswith(cost_type) and DEFAULT_MONTHS in caption and PROVIDERS in caption
             for caption in captions
         ), cost_type
 
@@ -96,7 +98,7 @@ def test_the_spend_page_switches_to_usage_before_credits(explorer) -> None:
 
     assert not app.exception
     assert any(
-        caption.value.startswith("Usage before credits") and AI_PERIOD in caption.value
+        caption.value.startswith("Usage before credits") and DEFAULT_MONTHS in caption.value
         for caption in app.caption
     )
 

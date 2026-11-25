@@ -4,7 +4,7 @@ Run it with scripts/run_ai_value_explorer.bat, or:
     streamlit run src/workloads/metrics_dashboard/ai_value_dashboard.py
 
 Every figure comes from PostgreSQL. Load the data first:
-    sunstone example generate, sunstone example load   (the company's operations and bill)
+    sunstone example advance                            (the company, up to last week)
     sunstone billing download aws / gcp                 (your real cloud bills)
     sunstone allocation load-rules                      (which division each charge belongs to)
 
@@ -154,7 +154,7 @@ except Exception as error:  # noqa: BLE001 - shown in full to the person viewing
     st.error(f"{type(error).__name__}: {error}", title="Could not read the data from PostgreSQL")
     st.caption(
         "Check DATABASE_URL in .env, that `sunstone db init` has run, and that the company is "
-        "loaded (`sunstone example load`)."
+        "loaded (`sunstone example advance`)."
     )
     st.stop()
 st.session_state["filters"] = choose_filters_in_sidebar(company_tables)

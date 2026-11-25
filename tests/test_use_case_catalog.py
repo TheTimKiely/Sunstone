@@ -2,34 +2,26 @@
 
 from __future__ import annotations
 
-import sys
-
 import pandas as pd
 
-from sunstone.config import REPO_ROOT
-
-# The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
-METRICS_DASHBOARD_DIR = REPO_ROOT / "src" / "workloads" / "metrics_dashboard"
-sys.path.insert(0, str(METRICS_DASHBOARD_DIR))
-
-import generate_synthetic_data  # noqa: E402
-
-from sunstone.company_simulation.use_cases import (  # noqa: E402
+from sunstone.company_simulation.company import SALES_TASK_HOURS, TASK_TYPES_BY_DIVISION
+from sunstone.company_simulation.use_cases import (
     USE_CASE_ID_BY_TASK_TYPE,
     USE_CASES,
     use_cases_table,
 )
+from sunstone.config import REPO_ROOT
 
 
 def generator_task_types() -> set[str]:
     division_task_types = {
         task_type
-        for task_types in generate_synthetic_data.TASK_TYPES_BY_DIVISION.values()
+        for task_types in TASK_TYPES_BY_DIVISION.values()
         for task_type, _, _ in task_types
     }
     # Sales tasks come from deals, and lead qualification tasks one per lead.
     lead_qualification = {"Lead qualification"}
-    return division_task_types | set(generate_synthetic_data.SALES_TASK_HOURS) | lead_qualification
+    return division_task_types | set(SALES_TASK_HOURS) | lead_qualification
 
 
 def test_every_task_type_belongs_to_exactly_one_use_case() -> None:
