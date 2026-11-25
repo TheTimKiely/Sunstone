@@ -201,12 +201,16 @@ numbers be trusted? Start it with `scriptsun_ai_value_explorer.bat`
 
 ```powershell
 sunstone db init
-sunstone example advance
+sunstone example advance          # the example company, up to the last complete week
 sunstone billing download aws
 sunstone billing download gcp
 sunstone allocation load-rules
 sunstone provenance load
 ```
+
+The example company gains a week of data every week: `scripts\advance_example_company.bat`
+runs `sunstone example advance`, and a Windows scheduled task can run it every Monday morning
+(see [the weekly simulation plan](docs/weekly_synthetic_data_plan.md)).
 
 It has five pages, with shared filters for months, divisions, use cases and providers:
 **Overview** (AI spend, hours saved, value captured, net value and return, with how far

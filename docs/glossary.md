@@ -84,6 +84,12 @@ It is measured usage, available within minutes and separate from the bill, which
 makes it an independent check of what AWS billed. `sunstone usage download aws`
 reads hourly totals into `sunstone.provider_usage_metric`.
 
+**Company seed**
+The number the example company's randomness starts from. The first `sunstone example advance`
+chooses it by simulating the whole history seed by seed until each value level appears in two
+divisions, and keeps it in `data/raw/synthetic/company.json`. The same seed and simulation
+version always produce the same weeks.
+
 **Completeness**
 Whether everything that should be in the data is there. `sunstone billing check`
 tests it by comparing the rows and `BilledCost` in PostgreSQL with the file they
@@ -135,6 +141,11 @@ record to tell whether a billing period has changed.
 A column a provider adds to its FOCUS export beyond the specification, named
 with the prefix `x_` (for example AWS's `x_ServiceCode`). Sunstone keeps them.
 
+**File generation (`file_generation` event)**
+The provenance event for a file Sunstone made itself rather than downloaded: each week of the
+example company. It records the company seed, the week, and the checksums of the simulation's
+starting state and code, so the file can be traced to how it was made and made again.
+
 **File load (`file_load` event)**
 The step that copies a downloaded or prepared FOCUS file into PostgreSQL
 (`sunstone billing load`, or `sunstone billing sync gcp --ingest`). Its
@@ -171,6 +182,22 @@ A cap on how many bytes a single BigQuery query may be billed for, because
 BigQuery charges by the bytes a query scans (at least 10 MB for each table a
 query reads). Setting: `maximum_bytes_billed` in `config.toml`, or
 `--maximum-bytes-billed`.
+
+**Momentum (weekly volume)**
+The tendency of a busy week to follow a busy week. The simulation carries a small random term
+from week to week (a first-order autoregressive term on the log of the volume), so weekly counts
+drift rather than jump. Settings: `[weekly_volume]` in `company_simulation/parameters.toml`.
+
+**Open work item (`in_progress`)**
+A task started but not completed when the data was cut off at the end of the last simulated
+week: no completion date, hours or quality yet. Its AI requests so far are in the usage log and
+on the bill, as in a real work system's export of open tickets. It does not count as a unit of
+work in the value calculations.
+
+**Over-dispersion**
+Real weekly counts vary more than a Poisson count with the same average would. The simulation
+draws its counts from a gamma-Poisson (negative binomial) distribution, whose variance is the
+mean plus the mean squared divided by a dispersion setting.
 
 **Parquet**
 A compressed, column-oriented file format for large tables. AWS Data Exports can
@@ -232,6 +259,12 @@ earlier rows a load replaces.
 The account a charge belongs to below the billing account: an AWS member
 account, or a Google Cloud project.
 
+**Synthetic data (the example company)**
+Data made by a program rather than recorded from real activity. Sunstone's example company has
+no real business systems, so its operations and cloud bill are simulated one week at a time
+(`src/sunstone/company_simulation/`), from rules whose sources are written down: own data,
+published benchmarks, or assumptions. See `docs/weekly_synthetic_data_plan.md`.
+
 **Tags (`Tags`)**
 Key-value labels attached to cloud resources, such as `team: ai-platform`.
 FinOps uses them to attribute cost to teams and projects. In FOCUS, `Tags` holds
@@ -247,3 +280,20 @@ with `ConsumedUnit` `1000 Tokens`; CloudWatch counts single tokens.
 A charge with no division tag and no matching allocation rule. Sunstone keeps it
 and shows it as Untagged, never spreading it over divisions, so the gap stays
 visible in allocation coverage.
+
+**Value level**
+How a use case's headline value compares with its AI cost, per dollar of AI cost: great (3 or
+more), medium (1 to 3), low (0 to 1) or negative (below 0). No use case is assigned a level; the
+company seed is chosen so each level appears in at least two divisions.
+
+**Warm-up (burn-in)**
+The weeks a simulation runs before its first day of data, so it starts from a realistic state:
+open deals, open tickets, customers part-way through their year. The example company's
+simulation starts eight weeks before 1 November 2025; those weeks are left out of the data
+except what they carry into it.
+
+**Work pattern**
+When a kind of work happens: weights for each day of the week and hour of the day, how much a
+public holiday quietens it, and how much busier the month-end close makes it. For example,
+support tickets peak Tuesday to Thursday mornings and some arrive at night and at weekends.
+Settings and their sources: `[work_patterns]` in `company_simulation/parameters.toml`.

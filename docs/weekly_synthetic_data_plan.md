@@ -1,6 +1,6 @@
 # Plan: a new week of the example company's data, every week
 
-Status: approved (2026-11-24) with the four recommendations in section 7. Phases 1 to 4 built; phase 5 (the weekly schedule and docs) next.
+Status: approved (2026-11-24) with the four recommendations in section 7. All five phases built (2026-11-25).
 
 ## 1. The goal
 
@@ -142,6 +142,22 @@ Each phase ends with tests, a check on your database, and a commit.
 4. **Advance and load.** `sunstone example advance`, adding weeks in the database, provenance,
    and the first catch-up (1 to 22 November 2026).
 5. **Schedule and docs.** The weekly run, the dashboard guide, and glossary entries.
+
+## Running it every week
+
+`scripts\advance_example_company.bat` runs `sunstone example advance` and appends its output to
+`logs\example_advance.log`. To run it every Monday at 06:00, and as soon as the computer is on
+if it was off then, register it once in PowerShell:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "$PWD\scripts\advance_example_company.bat"
+$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At 6am
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable
+Register-ScheduledTask -TaskName "Sunstone example company weekly advance" -Action $action -Trigger $trigger -Settings $settings -Description "Adds the example company's latest complete week and loads it."
+```
+
+Run it from the repository folder. `Unregister-ScheduledTask "Sunstone example company weekly
+advance"` removes it. A missed week is caught up the next time it runs.
 
 ## 6. Mechanics settled while building
 

@@ -260,6 +260,30 @@ Each finding is OK, Attention or Info. Exit codes: 0 everything consistent, 1
 error, 3 something needs attention. Each Attention line names the command that
 fixes it.
 
+## The example company's data
+
+The example company's operations and bill reach the same tables by another road, simulated a
+week at a time rather than downloaded:
+
+```powershell
+sunstone example advance
+```
+
+1. `company_simulation/advance.py` simulates each complete week not yet written
+   (`week.simulate_week`), from the state the week before saved, and writes it to
+   `data/raw/synthetic/weeks/<week>/`: one CSV per table and `state.json`. Each file gets a
+   `file_generation` provenance event with the company seed, the week, and the checksums of the
+   starting state and of the simulation's code.
+2. `company_simulation/assembly.py` puts the weeks together into the company's tables in
+   `data/prepared/synthetic/<time>/`, each with a `transformation` event whose inputs are the
+   weekly files it was made from.
+3. `example_company.load_example_company` loads the tables; `prepare_focus_bill` and
+   `load_focus_bill` turn the bill into FOCUS 1.2 files and load them as steps 7 and 8 load a
+   provider's bill. Each load gets a `file_load` event linked to the file's transformation.
+
+Inspect: on the dashboard's Evidence page, choose a table under "Where each table's data came
+from" to follow a row's file back through its assembly to the weekly files and the seed.
+
 ## Known gaps
 
 1. Fixed: the dashboard shows AWS, Google Cloud and the company's own bill from PostgreSQL.
