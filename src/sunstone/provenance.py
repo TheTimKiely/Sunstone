@@ -364,3 +364,63 @@ def load_provenance_events(conn: Any, events_path: Path) -> tuple[int, int]:
 def _check_choice(field_name: str, value: str, allowed_values: tuple[str, ...]) -> None:
     if value not in allowed_values:
         raise ValueError(f"{field_name} must be one of {', '.join(allowed_values)}; got {value!r}")
+
+
+PROVENANCE_TRAIL_SQL = """
+-- For each file most recently loaded into each table: the load, the step that made the file
+-- (a download, a transformation or a generation), and the step before that, if any.
+WITH latest_loads AS (
+    SELECT DISTINCT ON (destination, source)
+        event_id,
+        destination,
+        source,
+        event_time_utc,
+        row_count,
+        sha256,
+        inputs
+    FROM sunstone.provenance_events
+    WHERE event_type = 'file_load'
+      AND status = 'success'
+    ORDER BY destination, source, event_time_utc DESC
+)
+SELECT
+    load.destination AS loaded_into,
+    load.event_time_utc AS loaded_at,
+    load.source AS loaded_file,
+    load.row_count,
+    load.sha256,
+    made.event_type AS file_made_by,
+    made.event_time_utc AS file_made_at,
+    made.source AS file_made_from,
+    made.request_parameters AS how_the_file_was_made,
+    earlier.event_type AS earlier_step,
+    earlier.event_time_utc AS earlier_step_at,
+    earlier.source AS earlier_step_source,
+    earlier.request_parameters AS earlier_step_parameters
+FROM latest_loads AS load
+-- A load lists the event that wrote its file; follow that link, then one more.
+LEFT JOIN LATERAL unnest(load.inputs) AS made_input(event_id) ON true
+LEFT JOIN sunstone.provenance_events AS made
+    ON made.event_id = made_input.event_id::uuid
+LEFT JOIN LATERAL unnest(made.inputs) AS earlier_input(event_id) ON true
+LEFT JOIN sunstone.provenance_events AS earlier
+    ON earlier.event_id = earlier_input.event_id::uuid
+ORDER BY loaded_into, loaded_file
+"""
+
+
+def read_provenance_trail(conn: Any) -> list[dict[str, Any]]:
+    """Where each loaded file came from: its load, the step that made it, and the step before.
+
+    Read from sunstone.provenance_events, so run `sunstone provenance load` after loading to
+    bring it up to date. Read-only.
+    """
+    conn.execute("SET TRANSACTION READ ONLY")
+    cursor = conn.execute(PROVENANCE_TRAIL_SQL)
+    names = [column.name for column in cursor.description]
+    rows = [dict(zip(names, values, strict=True)) for values in cursor.fetchall()]
+    logger.info(
+        "Read the provenance trail of %d loaded files from sunstone.provenance_events.",
+        len(rows),
+    )
+    return rows

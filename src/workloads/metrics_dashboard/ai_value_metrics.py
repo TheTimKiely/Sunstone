@@ -9,7 +9,7 @@ Every panel is built the same way:
    one or more dollar or count columns that can be added up.
 2. Add the contributions up by division or by project (total_by_group).
 
-All panels cover the AI period (May through October 2026).
+All panels cover the AI period, read from the data (value_calculations.ai_period_start).
 """
 
 from __future__ import annotations
@@ -46,7 +46,6 @@ TABLE_NAMES = [
     "ledger_monthly",
 ]
 
-AI_PERIOD_LABEL = "May to October 2026"
 UNTAGGED_GROUP = "Untagged"
 AI_SEAT_SERVICE_NAME = "AI Assistant Seats"
 
@@ -227,13 +226,13 @@ def total_by_group(
 # --------------------------------------------------------------------------
 # Panel 1: AI spend
 # --------------------------------------------------------------------------
-def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """AI-period charges, split into AI seats, AI usage and cloud."""
-    charges = tables["billing_charges"]
-    charges = charges[charges["charge_period_start"] >= value_calculations.ai_period_start(tables)]
-    # What counts as AI is defined once, in sunstone.ai_services: by ServiceCategory, or by
-    # name for services such as Amazon Bedrock that AWS files under "Other".
-    is_ai_charge = pd.Series(
+def ai_charges(charges: pd.DataFrame) -> pd.Series:
+    """Whether each charge is for an AI service, as True or False per row.
+
+    What counts as AI is defined once, in sunstone.ai_services: by ServiceCategory, or by
+    name for services such as Amazon Bedrock that AWS files under "Other".
+    """
+    return pd.Series(
         [
             is_ai_service(category, name)
             for category, name in zip(
@@ -245,6 +244,13 @@ def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFra
         index=charges.index,
         dtype=bool,
     )
+
+
+def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """AI-period charges, split into AI seats, AI usage and cloud."""
+    charges = tables["billing_charges"]
+    charges = charges[charges["charge_period_start"] >= value_calculations.ai_period_start(tables)]
+    is_ai_charge = ai_charges(charges)
     is_seat_charge = charges["ServiceName"] == AI_SEAT_SERVICE_NAME
     return pd.DataFrame(
         {
@@ -274,7 +280,8 @@ def build_ai_spend_panel(
         title=f"{spend_name} by {group_by.label.lower()}",
         amount_label=f"{spend_name} (USD)",
         amount_is_dollars=True,
-        description=f"Billed cost from the cloud and AI bills, {AI_PERIOD_LABEL}. "
+        description="Billed cost from the cloud and AI bills, "
+        f"{value_calculations.ai_period_label(tables)}. "
         "AI seats are monthly licences; AI usage is billed per token.",
         amounts_by_group=spend,
     )
@@ -384,7 +391,7 @@ def build_operational_impact_panel(
         amount_label=measure.improvement_label,
         amount_is_dollars=False,
         description=f"{comparison_description} A positive bar is an improvement. "
-        f"The percentage is the change in {measure.label.lower()}. {AI_PERIOD_LABEL}.",
+        f"The percentage is the change in {measure.label.lower()}. {value_calculations.ai_period_label(tables)}.",
         amounts_by_group=impact,
     )
 
@@ -539,7 +546,7 @@ def build_value_captured_panel(
         amount_label="Value captured (USD)",
         amount_is_dollars=True,
         description=f"{VALUE_DESCRIPTION} Sales and retention gains are measured against "
-        f"{comparison_basis.lower()}. {AI_PERIOD_LABEL}.",
+        f"{comparison_basis.lower()}. {value_calculations.ai_period_label(tables)}.",
         amounts_by_group=value,
     )
 
@@ -583,6 +590,6 @@ def build_net_value_panel(
         amount_label="Net value (USD)",
         amount_is_dollars=True,
         description=f"Value captured minus AI spend (seats and usage). Cloud spend is left out because it "
-        f"was there before AI. {AI_PERIOD_LABEL}.",
+        f"was there before AI. {value_calculations.ai_period_label(tables)}.",
         amounts_by_group=net_value,
     )

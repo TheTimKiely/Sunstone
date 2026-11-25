@@ -10,26 +10,16 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
-from uuid import uuid4
 
 import pandas as pd
 import pytest
 
 psycopg = pytest.importorskip("psycopg")
-from psycopg import sql  # noqa: E402 - imported after the setup above, on purpose
-from psycopg.conninfo import make_conninfo  # noqa: E402 - imported after the setup above, on purpose
+from company_database import GENERATED_DATA, company_database  # noqa: E402
 
 from sunstone.company_tables import read_company_tables  # noqa: E402
-from sunstone.config import REPO_ROOT, Settings  # noqa: E402
-from sunstone.db import initialize_database  # noqa: E402
-from sunstone.example_company import (  # noqa: E402
-    load_example_company,
-    load_focus_bill,
-    prepare_focus_bill,
-)
-from sunstone.provenance import ProvenanceRun  # noqa: E402
+from sunstone.config import REPO_ROOT  # noqa: E402
 
 # The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
 sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
@@ -42,7 +32,6 @@ pytestmark = pytest.mark.skipif(
     reason="Set SUNSTONE_TEST_DATABASE_URL to run disposable PostgreSQL tests",
 )
 
-GENERATED_DATA = REPO_ROOT / "src" / "workloads" / "metrics_dashboard" / "data"
 # Charges are added up in a different row order from each source, so sums of floats can
 # differ in the last digits; anything larger is a real difference.
 RELATIVE_TOLERANCE = 1e-9
@@ -51,33 +40,10 @@ SEAT_SPLIT_METHODS = [calculations.SEAT_SPLIT_BY_REQUESTS, calculations.SEAT_SPL
 
 @pytest.fixture(scope="module")
 def tables_from_both_sources(tmp_path_factory: pytest.TempPathFactory):
-    admin_dsn = os.environ["SUNSTONE_TEST_DATABASE_URL"]
-    database_name = "sunstone_test_" + uuid4().hex
-    work_directory = tmp_path_factory.mktemp("company")
-    generation_directory = work_directory / "raw" / "synthetic" / "20261124T100000Z"
-    shutil.copytree(GENERATED_DATA, generation_directory)
-    provenance_run = ProvenanceRun.start(work_directory / "events.jsonl")
-    with psycopg.connect(admin_dsn, autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database_name)))
-        try:
-            settings = Settings(
-                database_url=make_conninfo(admin_dsn, dbname=database_name),
-                sql_dir=REPO_ROOT / "sql",
-            )
-            initialize_database(settings)
-            with psycopg.connect(settings.database_url) as conn:
-                load_example_company(conn, generation_directory, provenance_run)
-                focus_paths = prepare_focus_bill(
-                    generation_directory, work_directory / "prepared", provenance_run
-                )
-                load_focus_bill(conn, focus_paths, provenance_run)
-            with psycopg.connect(settings.database_url) as conn:
-                from_database = metrics.prepare_input_tables(read_company_tables(conn))
-            yield metrics.load_input_tables(GENERATED_DATA), from_database
-        finally:
-            admin.execute(
-                sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database_name))
-            )
+    with company_database(tmp_path_factory.mktemp("company")) as settings:
+        with psycopg.connect(settings.database_url) as conn:
+            from_database = metrics.prepare_input_tables(read_company_tables(conn))
+        yield metrics.load_input_tables(GENERATED_DATA), from_database
 
 
 def _sorted(frame: pd.DataFrame) -> pd.DataFrame:

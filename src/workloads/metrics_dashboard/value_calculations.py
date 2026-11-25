@@ -526,6 +526,16 @@ def ai_period_start(tables: dict[str, pd.DataFrame]) -> pd.Timestamp:
     return starts.pop()
 
 
+def ai_period_label(tables: dict[str, pd.DataFrame]) -> str:
+    """The AI period in words, such as "May to October 2026": from its first month to the
+    last month with tasks. Shown in the panels' descriptions."""
+    start = ai_period_start(tables)
+    last_month = pd.to_datetime(tables["tasks"]["created_at"]).max().to_period("M")
+    if start.year == last_month.year:
+        return f"{start:%B} to {last_month.strftime('%B %Y')}"
+    return f"{start:%B %Y} to {last_month.strftime('%B %Y')}"
+
+
 def renewal_outcome(tables: dict[str, pd.DataFrame]) -> dict:
     """The renewal outcome value shared by the two Support use cases, with bootstrap resamples.
 

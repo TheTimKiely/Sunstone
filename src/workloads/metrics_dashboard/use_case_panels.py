@@ -10,7 +10,6 @@ import pandas as pd
 import value_calculations as vc
 from ai_value_metrics import PanelData, format_amount
 
-AI_PERIOD_LABEL = "May to October 2026"
 COST_TYPE_LABEL = "labor at loaded hourly rates plus AI cost (AI vendor seats and usage)"
 GROUP_BY_USE_CASE = "Use case"
 GROUP_BY_DIVISION = "Division"
@@ -56,7 +55,7 @@ def build_unit_economics_panel(
         amount_is_dollars=True,
         description=(
             f"Headline value per unit times units, net of AI cost. Cost per unit is {COST_TYPE_LABEL}. "
-            f"AI-supported work against the no-AI group in the same months, {AI_PERIOD_LABEL}. "
+            f"AI-supported work against the no-AI group in the same months, {vc.ai_period_label(tables)}. "
             f"AI seats split {seat_split_method}."
         ),
         amounts_by_group=amounts,
