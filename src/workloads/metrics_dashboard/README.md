@@ -1,6 +1,9 @@
-# AI value dashboard: synthetic input data
+# AI value explorer: the example company and its dashboard
 
-CSV files for a mock company with 5 divisions, 10 employees (2 per division), 4 projects and ten
+The AI value explorer (`ai_value_dashboard.py` and `app_pages/`) is Sunstone's dashboard. It
+reads only PostgreSQL; see [the dashboard guide](../../../docs/DASHBOARD.md) for its pages.
+This folder also holds the value calculations it uses and the generator of the example
+company: CSV files for a mock company with 5 divisions, 10 employees (2 per division), 4 projects and ten
 AI use cases, two per division. Every column is described in `docs/data_dictionary.md`. The use
 cases are defined once in `use_cases.py`, and their value rules are decided in
 `docs/decisions/use_cases_and_value_rules.md` at the repository root.
@@ -27,9 +30,15 @@ definitions, value units and value rules are in `use_cases.py`, and the decision
 | `UC-FIN-01` / `-02` | Checks invoices and expenses / matches reconciliations | Invoice or expense processed correctly / account reconciled correctly |
 
 Which level (great, medium, low or negative) each use case reaches depends on the seed, and is
-recorded in `data/generation_summary.json`.
+recorded in `generation_summary.json`.
 
-## Files in `data/`
+## The company's files
+
+`sunstone example generate` writes these to `data/raw/synthetic/<generation time>/`, and
+`sunstone example load` loads them into PostgreSQL (the bill as FOCUS 1.2, through the same
+path as a provider's). One generation is kept in `tests/data/example_company/` for the
+tests.
+
 
 | File | One row is |
 | --- | --- |
@@ -105,93 +114,34 @@ Assumptions made while building:
 - **Seed search.** Seeds are tried from 20261117 until each level (great, medium, low, negative)
   appears at least twice in different divisions. The committed data uses seed 20261122.
 
-## The dashboard
+## Where the dashboard's figures come from
 
-```
-pip install -r requirements.txt
-streamlit run ai_value_dashboard.py
-```
+The dashboard reads the company's tables from PostgreSQL with
+`sunstone.company_tables.read_company_tables`, which renames the database's columns back to
+the layout of the files above, so the calculations in `value_calculations.py` and
+`ai_value_metrics.py` work unchanged. `tests/test_postgres_company_tables.py` checks that
+every figure is identical whether the tables come from the files or from the database.
 
-Or, from the repository root, `scriptsun_ai_value_explorer.bat`, which starts it on
-http://127.0.0.1:8504 with the repository's virtual environment.
-
-Four tabs show one panel each, and the "All four" tab shows them in a 2x2 grid. A panel is a bar
-chart by division or project, with a second chart to its right that shows the same numbers as a
-share of the total. A radio button under that chart switches it between pie, stacked bar and waterfall.
-
-| Panel | What it shows |
-| --- | --- |
-| AI spend | AI seats and AI usage from the bill, with cloud spend as an option |
-| Operational impact | The change on AI-supported tasks, for hands-on time, rework, elapsed time or task volume |
-| Value captured | Dollars: overtime and contractor savings, an avoided hire, extra sales margin (from the deal-won Shapley credits), retained annual margin |
-| Net value | Value captured minus AI spend |
-
-The sidebar settings apply to these four panels: group by division or project, what AI spend
-includes, which operational measure to show, and whether to compare with the holdout or the
-baseline.
-
-Two more tabs cover the ten AI use cases. They have their own controls and ignore the sidebar.
-
-| Tab | What it shows |
-| --- | --- |
-| Unit economics | Headline value by use case or division, a table of cost per unit with and without AI, cost avoided, first-pass rate, margin per unit and return per AI dollar, and a monthly cost-per-unit chart for one use case. A radio button splits each AI seat by AI requests or equally |
-| Outcome value | The five outcome values (renewals and deals won) as a likely value with a range, whether each joins the headline at the chosen evidence level, and the deal-won Shapley credits next to an equal split |
-
-The page header shows "Synthetic: effects assigned at random." with the seed from
-`data/generation_summary.json`.
-
-| File | What to change there |
-| --- | --- |
-| `ai_value_dashboard.py` | Tab order, the grid arrangement, chart heights, sidebar settings |
-| `ai_value_charts.py` | Colours, fonts and chart types. Add a chart type by writing one function and adding it to `SHARE_CHART_BUILDERS` |
-| `ai_value_metrics.py` | How spend, impact and value are calculated. No chart code |
-
-## Your cloud accounts: real data
-
-The **Data** choice at the top of the sidebar switches between the **Example company
-(synthetic)**, which shows every panel, and **Your cloud accounts (PostgreSQL)**, which
-reads the real charges `sunstone billing download` loaded into `sunstone.fact_cost`.
-
-Real data has only half of the value equation: spend, but no tasks, labor hours, deals
-or renewals. So the real view shows the **AI spend** panel and, on every other tab, a
-note that it needs real business data. It never sets real spend against synthetic
-value.
-
-| Setting | Choices |
-| --- | --- |
-| Billing month | `YYYY-MM`, the month the provider bills the charges in |
-| Group by | Provider, Service, Division or Project. Division and project come from the `division` and `project` tags; untagged charges are grouped as Untagged, with the tag coverage in the caption |
-| AI spend includes | AI only, or Cloud and AI |
-| Cost basis | **Usage before credits** (the default): effective cost of Usage charges, what it costs once credits run out. **Billed cost**: what is paid, credits included |
+The bill in the database also holds your real AWS and Google Cloud charges. Each charge's
+division comes from its own tags, then from the allocation rules in
+`src/sunstone/config/allocation_rules.toml`; charges matching neither are Untagged.
 
 AI means a FOCUS `ServiceCategory` of "AI and Machine Learning", or a service name
 containing Amazon Bedrock or Vertex AI. The list is in `src/sunstone/ai_services.py`,
 because providers do not use the category consistently: AWS files Bedrock under Other,
-and Google Cloud leaves `ServiceCategory` empty. The figures come from
-`sunstone.metrics.ai_and_cloud_spend_by_group`; `real_data_panels.py` only shapes them
-for the charts.
-
-The real view also has a **Data and evidence** tab (`evidence_tab.py`), the details
-beneath the headline:
-
-- **Data status:** each provider's month, Open, Awaiting invoice or Invoiced, how recent
-  its charges are, which file was loaded and when, and the findings of
-  `sunstone billing check` (without its S3 listing).
-- **Cost by provider**, **cost by charge category** (what credits cancel) and **usage before
-  credits by service**.
-- **Amazon Bedrock calls and tokens from CloudWatch** per model, with daily input and
-  output tokens, from `sunstone usage download aws`: measured usage, separate from the bill.
+and Google Cloud leaves `ServiceCategory` empty.
 
 ## Regenerate or change the data
 
-```
-python generate_synthetic_data.py      # writes the CSV files to data/
-python validate_synthetic_data.py      # checks the files and prints the effect each project shows
+```powershell
+sunstone example generate                # writes the files to data/raw/synthetic/<time>/
+python validate_synthetic_data.py        # checks the latest generation, and prints each effect
+sunstone example load                    # loads the latest generation into PostgreSQL
 ```
 
 No use case is given a value level. Each use case's value drivers are drawn at random from the
 ranges in `value_driver_settings.py`, and value follows from them. The generator tries seeds,
 starting at `FIRST_RANDOM_SEED`, until each of the four levels (great, medium, low, negative)
 appears at least twice in different divisions, then records the seed, the drivers and the
-levels in `data/generation_summary.json`. The same seed always produces the same files.
+levels in `generation_summary.json`. The same seed always produces the same files.
 The data is labelled "Synthetic: effects assigned at random."

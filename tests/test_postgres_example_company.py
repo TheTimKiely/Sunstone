@@ -1,7 +1,7 @@
 """Live PostgreSQL check of loading the example company; set SUNSTONE_TEST_DATABASE_URL.
 
-Creates and drops its own database, and loads the CSV files the generator last wrote to
-src/workloads/metrics_dashboard/data/.
+Creates and drops its own database, and loads the example company's files from
+tests/data/example_company/.
 """
 
 from __future__ import annotations
@@ -35,7 +35,8 @@ pytestmark = pytest.mark.skipif(
     reason="Set SUNSTONE_TEST_DATABASE_URL to run disposable PostgreSQL tests",
 )
 
-GENERATED_DATA = REPO_ROOT / "src" / "workloads" / "metrics_dashboard" / "data"
+# The example company's files, as `sunstone example generate` writes them (seed 20261122).
+GENERATED_DATA = REPO_ROOT / "tests" / "data" / "example_company"
 
 
 @pytest.fixture

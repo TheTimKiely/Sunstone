@@ -233,5 +233,12 @@ def validate_synthetic_data(data_directory: Path) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    default_data_directory = Path(__file__).resolve().parent / "data"
-    validate_synthetic_data(Path(sys.argv[1]) if len(sys.argv) > 1 else default_data_directory)
+    # By default, check the latest generation from `sunstone example generate`.
+    from sunstone.config import Settings
+    from sunstone.example_company import latest_generation_directory
+
+    validate_synthetic_data(
+        Path(sys.argv[1])
+        if len(sys.argv) > 1
+        else latest_generation_directory(Settings.from_env().raw_data_dir)
+    )

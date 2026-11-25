@@ -16,7 +16,8 @@ sys.path.insert(0, str(METRICS_DASHBOARD_DIR))
 import value_calculations as vc  # noqa: E402
 from validate_synthetic_data import TABLE_NAMES, load_tables  # noqa: E402
 
-DATA_DIR = METRICS_DASHBOARD_DIR / "data"
+# The example company as `sunstone example generate` writes it (seed 20261122).
+DATA_DIR = REPO_ROOT / "tests" / "data" / "example_company"
 
 
 def committed_tables() -> dict[str, pd.DataFrame]:

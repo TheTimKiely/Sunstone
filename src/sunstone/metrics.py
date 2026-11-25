@@ -4,7 +4,7 @@ recalculate a metric themselves.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from datetime import UTC
 from decimal import Decimal, localcontext
 from typing import Any
@@ -186,67 +186,6 @@ def cost_by_provider(rows: list[dict]) -> list[dict]:
     return totals
 
 
-def cost_by_provider_and_service(rows: list[dict]) -> list[dict]:
-    """Billed cost, effective cost and record count per provider and ServiceName, in one currency.
-
-    Formula: billed_cost_total and effective_cost_total of each (provider, service) group.
-    Charges with no ServiceName are grouped as "Not reported". Service-level totals are where
-    FinOps starts looking for the biggest costs, such as AI services.
-    """
-    _require_one_currency(rows)
-    groups: dict[tuple[str, str], list[dict]] = {}
-    for row in rows:
-        key = (row["provider"], row.get("service_name") or NOT_REPORTED)
-        groups.setdefault(key, []).append(row)
-    return [
-        {
-            "Provider": provider,
-            "Service": service,
-            "Billed cost": billed_cost_total(group),
-            "Effective cost": effective_cost_total(group),
-            "Records": len(group),
-        }
-        for (provider, service), group in sorted(groups.items())
-    ]
-
-
-def daily_billed_and_effective_cost(rows: list[dict]) -> list[dict]:
-    """Billed and effective cost per day of ChargePeriodStart (UTC date), in one currency.
-
-    Formula: billed_cost_total and effective_cost_total of each day's charges, oldest first.
-    The two lines differ when up-front commitments are spread over time.
-    """
-    _require_one_currency(rows)
-    days: dict[str, list[dict]] = {}
-    for row in rows:
-        day = str(row.get("charge_period_start"))[:10]  # the YYYY-MM-DD part of the timestamp
-        days.setdefault(day, []).append(row)
-    return [
-        {
-            "Date": day,
-            "Billed cost": billed_cost_total(group),
-            "Effective cost": effective_cost_total(group),
-        }
-        for day, group in sorted(days.items())
-    ]
-
-
-def effective_cost_by_service(rows: list[dict]) -> list[dict]:
-    """Effective cost per ServiceName, across providers, in one currency.
-
-    Formula: effective_cost_total of each service's charges. Charges with no ServiceName are
-    grouped as "Not reported".
-    """
-    _require_one_currency(rows)
-    services: dict[str, list[dict]] = {}
-    for row in rows:
-        services.setdefault(row.get("service_name") or NOT_REPORTED, []).append(row)
-    return [
-        {"Service": service, "Effective cost": effective_cost_total(group)}
-        for service, group in sorted(services.items())
-    ]
-
-
 # FOCUS ChargeCategory for charges from consuming resources, such as tokens or storage.
 # The other categories are Purchase, Tax, Credit and Adjustment.
 CHARGE_CATEGORY_USAGE = "Usage"
@@ -373,58 +312,13 @@ def daily_usage_metric(rows: list[dict], model_id: str, metric_name: str) -> lis
 
 
 # --------------------------------------------------------------------------------------------
-# AI and cloud spend from real provider charges
+# Cost bases
 # --------------------------------------------------------------------------------------------
 
-# The two cost bases the AI value explorer offers for real charges.
+# The two cost bases the AI value explorer offers: billed cost, as invoiced after credits,
+# and usage before credits, the effective cost of Usage charges only.
 COST_BASIS_USAGE_BEFORE_CREDITS = "Usage before credits"
 COST_BASIS_BILLED = "Billed cost"
-
-
-def ai_and_cloud_spend_by_group(
-    rows: list[dict], group_of: Callable[[dict], str], cost_basis: str
-) -> list[dict]:
-    """AI spend and other cloud spend per group, in one currency.
-
-    Formula, per group (group_of(row) names each charge's group):
-    - Billed cost: billed_cost_total of every charge, credits included: what is paid.
-    - Usage before credits: effective_cost_total of the Usage charges only. Credits are
-      separate Credit rows in FOCUS, so leaving them out gives what the usage costs without
-      credits, which is what AI will cost once credits run out.
-    A charge is AI spend when sunstone.ai_services.is_ai_service counts its ServiceCategory or
-    ServiceName as AI; every other charge is other cloud spend. A group with no amounts of a
-    kind gets None ("not reported"), not 0.
-    """
-    from sunstone.ai_services import is_ai_service
-
-    _require_one_currency(rows)
-    if cost_basis == COST_BASIS_USAGE_BEFORE_CREDITS:
-        rows = [row for row in rows if row.get("charge_category") == CHARGE_CATEGORY_USAGE]
-        total = effective_cost_total
-    elif cost_basis == COST_BASIS_BILLED:
-        total = billed_cost_total
-    else:
-        raise ValueError(f"Unknown cost basis {cost_basis!r}")
-    groups: dict[str, list[dict]] = {}
-    for row in rows:
-        groups.setdefault(group_of(row), []).append(row)
-    result = []
-    for group, group_rows in sorted(groups.items()):
-        is_ai = [
-            is_ai_service(row.get("service_category"), row.get("service_name"))
-            for row in group_rows
-        ]
-        result.append(
-            {
-                "Group": group,
-                "AI spend": total([row for row, ai in zip(group_rows, is_ai, strict=True) if ai]),
-                "Other cloud spend": total(
-                    [row for row, ai in zip(group_rows, is_ai, strict=True) if not ai]
-                ),
-                "Records": len(group_rows),
-            }
-        )
-    return result
 
 
 # --------------------------------------------------------------------------------------------

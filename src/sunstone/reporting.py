@@ -1,7 +1,7 @@
 """Read-only reports from Sunstone's PostgreSQL tables, shared by the dashboards.
 
-Both the AI value explorer (src/workloads/metrics_dashboard/) and the Workload Inspector
-(src/workloads/dashboard/) read through these functions, so each query is written once.
+The AI value explorer (src/workloads/metrics_dashboard/) reads provider charges, billing
+status and provider usage metrics through these functions, so each query is written once.
 Every function opens a read-only transaction and changes nothing.
 """
 

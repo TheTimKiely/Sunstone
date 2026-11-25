@@ -263,12 +263,12 @@ def run_workload(
     max_output_tokens: int = 256,
     maximum_bytes_billed: int = 10 * 1024 * 1024,
     clients: CloudClients | None = None,
-    departments: list[str] | None = None,
+    divisions: list[str] | None = None,
     label_tasks: bool = False,
 ) -> dict:
     """Perform bounded real operations. Exceptions preserve local evidence then propagate."""
     config.validate()
-    departments = validate_departments(departments or [])
+    divisions = validate_divisions(divisions or [])
     _validate_limits(len(documents), max_output_tokens, maximum_bytes_billed)
     if len({doc.document_id for doc in documents}) != len(documents):
         raise ValueError("Document IDs must be unique within a run")
@@ -281,8 +281,8 @@ def run_workload(
     directory = output_dir / run_id
     directory.mkdir(parents=True, exist_ok=False)
     labels = {"application": "sunstone", "workload": "document-triage", "run_id": run_id}
-    if len(set(departments)) == 1:
-        labels["department"] = departments[0]
+    if len(set(divisions)) == 1:
+        labels["division"] = divisions[0]
     manifest = {
         "schema_version": 2,
         "run_id": run_id,
@@ -293,8 +293,8 @@ def run_workload(
         "model": config.model,
         "labels": labels,
         "output_dir": str(directory.resolve()),
-        "departments": departments,
-        "department_assignment": "operator-supplied; round-robin by document order",
+        "divisions": divisions,
+        "division_assignment": "operator-supplied; round-robin by document order",
         "task_billing_labels": label_tasks,
         "limits": {
             "documents": len(documents),
@@ -344,7 +344,7 @@ def run_workload(
         clients.publisher.get_topic(request={"topic": topic_path})
         bucket = clients.storage.get_bucket(config.bucket)
         for i, doc in enumerate(documents):
-            department = departments[i % len(departments)] if departments else None
+            division = divisions[i % len(divisions)] if divisions else None
             event = {
                 "run_id": run_id,
                 "request_id": f"GCP-{run_id}-{i + 1:04d}",
@@ -354,7 +354,7 @@ def run_workload(
                 "started_at": _utc(),
                 "model": config.model,
                 "vertex_location": config.vertex_location,
-                "department": department,
+                "division": division,
                 "project": config.project,
                 "workload": "document-triage",
                 "workload_id": WORKLOAD,
@@ -366,8 +366,8 @@ def run_workload(
             }
             event["task_id"] = "TASK-" + event["request_id"]
             event_labels = {**labels}
-            if department:
-                event_labels["department"] = department
+            if division:
+                event_labels["division"] = division
             if label_tasks:
                 event_labels["task_id"] = event["task_id"].lower()
             event["request_labels"] = event_labels
@@ -506,7 +506,7 @@ def run_workload(
                     {
                         "run_id": run_id,
                         "request_id": event["request_id"],
-                        "department": department,
+                        "division": division,
                         "response_id": event["response_id"],
                         "result": result,
                     }
@@ -537,7 +537,7 @@ def run_workload(
                         result_payload,
                         run_id=run_id,
                         request_id=event["request_id"],
-                        **({"department": department} if department else {}),
+                        **({"division": division} if division else {}),
                     ).result(timeout=60)
                 event["status"] = "complete"
             except Exception as exc:
@@ -653,10 +653,14 @@ def run_workload(
                     print(f"WARNING: {method} during client cleanup: {exc}", file=sys.stderr)
 
 
-def validate_departments(values: list[str]) -> list[str]:
+def validate_divisions(values: list[str]) -> list[str]:
+    """Division IDs as Google Cloud label values: the database's IDs in lowercase, such as
+    div-support for DIV-SUPPORT, because label values must be lowercase. The allocation view
+    reads the division label in upper case (docs/TAGGING_GUIDE.md)."""
     if any(not re.fullmatch(r"[a-z][a-z0-9_-]{0,62}", value) for value in values):
         raise ValueError(
-            "Department IDs must be 1–63 lowercase letters, digits, underscores or dashes, starting with a letter"
+            "Division IDs must be 1–63 lowercase letters, digits, underscores or dashes, starting with a "
+            "letter, such as div-support"
         )
     return values
 
@@ -682,10 +686,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Vertex model endpoint location, independent of BigQuery/bucket location",
     )
     parser.add_argument(
-        "--department",
+        "--division",
         action="append",
         default=[],
-        help="Department ID; repeat to assign documents round-robin across departments",
+        help="Division ID in lowercase, such as div-support; repeat to assign documents "
+        "round-robin across divisions",
     )
     parser.add_argument(
         "--label-tasks",
@@ -701,7 +706,7 @@ def main(argv: list[str] | None = None) -> int:
             vertex_location=args.location or config.vertex_location,
         )
         config.validate()
-        validate_departments(args.department)
+        validate_divisions(args.division)
         _validate_limits(args.documents, args.max_output_tokens, args.max_query_bytes)
         documents = load_documents(args.input_dir, args.documents)
         if not args.execute:
@@ -714,8 +719,8 @@ def main(argv: list[str] | None = None) -> int:
                         "vertex_location": config.vertex_location,
                         "documents": len(documents),
                         "max_output_tokens": args.max_output_tokens,
-                        "departments": args.department,
-                        "department_assignment": "round-robin by document order",
+                        "divisions": args.division,
+                        "division_assignment": "round-robin by document order",
                         "task_billing_labels": args.label_tasks,
                         "bucket": config.bucket,
                         "topic": config.topic,
@@ -735,7 +740,7 @@ def main(argv: list[str] | None = None) -> int:
             output_dir=args.output_dir,
             max_output_tokens=args.max_output_tokens,
             maximum_bytes_billed=args.max_query_bytes,
-            departments=args.department,
+            divisions=args.division,
             label_tasks=args.label_tasks,
         )
         return 0

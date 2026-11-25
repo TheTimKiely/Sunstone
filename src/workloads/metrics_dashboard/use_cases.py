@@ -6,7 +6,7 @@ belongs to exactly one use case, through its task type.
 
 The source of truth for these definitions and their value rules is
 docs/decisions/use_cases_and_value_rules.md at the repository root. The generator writes this
-catalogue to data/use_cases.csv, and the value calculations read it from there.
+catalogue to use_cases.csv, which `sunstone example load` puts in the database.
 """
 
 from __future__ import annotations
@@ -207,7 +207,7 @@ USE_CASE_ID_BY_TASK_TYPE = {
 
 
 def use_cases_table() -> pd.DataFrame:
-    """The catalogue as the columns of data/use_cases.csv (task types are implied by tasks.csv)."""
+    """The catalogue as the columns of use_cases.csv (task types are implied by tasks.csv)."""
     rows = [asdict(use_case) for use_case in USE_CASES]
     return pd.DataFrame(rows).drop(columns=["task_types"])
 

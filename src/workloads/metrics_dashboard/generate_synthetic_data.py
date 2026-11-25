@@ -9,7 +9,7 @@ review time, rework, AI cost, realization) are drawn at random from the ranges i
 value_driver_settings.py, and value follows from them. The generator then measures each use case's
 headline return per dollar of AI cost with value_calculations.py, and tries the next seed until
 each of the four levels (great, medium, low, negative) appears at least twice, in different
-divisions. The seed used is written to data/generation_summary.json.
+divisions. The seed used is written to generation_summary.json beside the tables.
 
 Usage:
     python generate_synthetic_data.py [output_directory]
@@ -1956,7 +1956,7 @@ def build_tables(seed: int) -> tuple[dict[str, pd.DataFrame], dict[str, UseCaseD
 def generation_summary(
     seed: int, seeds_tried: list[int], drivers: dict[str, UseCaseDrivers], headline: pd.DataFrame
 ) -> dict:
-    """What the seed search found, written to data/generation_summary.json."""
+    """What the seed search found, written to generation_summary.json."""
     headline = headline.set_index("use_case_id")
     use_cases = {}
     for use_case in USE_CASES:
@@ -2053,5 +2053,11 @@ if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    default_output_directory = Path(__file__).resolve().parent / "data"
-    generate_synthetic_data(Path(sys.argv[1]) if len(sys.argv) > 1 else default_output_directory)
+    if len(sys.argv) != 2:
+        # Normally run through `sunstone example generate`, which writes to
+        # data/raw/synthetic/<generation time>/ and records the files' provenance.
+        sys.exit(
+            "Give the output folder, for example: python generate_synthetic_data.py out/. "
+            "To generate and record provenance, run `sunstone example generate` instead."
+        )
+    generate_synthetic_data(Path(sys.argv[1]))

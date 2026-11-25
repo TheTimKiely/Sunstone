@@ -50,7 +50,7 @@ def test_two_use_cases_per_division() -> None:
 
 def test_the_committed_use_cases_file_matches_the_catalogue() -> None:
     committed = pd.read_csv(
-        METRICS_DASHBOARD_DIR / "data" / "use_cases.csv", keep_default_na=False
+        REPO_ROOT / "tests" / "data" / "example_company" / "use_cases.csv", keep_default_na=False
     )
 
     # realization_rate is drawn per seed by the generator, so it is not part of the fixed catalogue.

@@ -254,7 +254,7 @@ A mature BI report should eventually include:
 
 The starter SQL views provide only the first thin slice.
 
-The Workload Inspector's **Allocation** page compares two calculated allocations of the same reported provider charges: direct provider-label attribution and usage-proportional attribution. The calculation module (`sunstone.allocation`) remains independent of Streamlit, PostgreSQL and cloud clients. It reads source cost and usage evidence without updating `fact_cost`, `fact_ai_usage` or financial totals. Each source amount reconciles to assigned destinations plus an explicit signed unallocated remainder. Department, workload, run and task are alternative reporting levels; pricing estimates are excluded. Request reconciliation separately establishes whether the required input/output charge meters actually link to a request. Missing charges remain pending; request counts never become financial amounts. The dashboard distinguishes source-pull timestamps from provider activity windows and uses the same department evidence rows for its table and charts. An explicit sync action reuses the existing bounded GCP download and bulk-ingestion workflow; page loads remain read-only. See [Allocation experiments](ALLOCATION.md) for matching rules, department instrumentation and the isolated five-department example.
+The dashboard (the AI value explorer, see [DASHBOARD.md](DASHBOARD.md)) attributes every charge to a division through the view `v_cost_allocated`: the charge's own tags first, then the allocation rules, otherwise Untagged. Untagged spend stays visible, and its share is reported as allocation coverage. See [Cost allocation](ALLOCATION.md).
 
 ## 12. Incremental implementation roadmap
 

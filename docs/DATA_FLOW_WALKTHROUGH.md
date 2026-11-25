@@ -25,8 +25,8 @@ a `run_id`.
 | 6 | Download, saved unchanged | AWS: `aws_focus._download_export_file` → `data/raw/aws/`. Google Cloud: `gcp_focus._write_landing_files` → `data/raw/gcp/` |
 | 7 | Prepare (AWS only) | `aws_focus.prepare_billing_period` → `data/prepared/aws/` |
 | 8 | Load into PostgreSQL | `sunstone billing load` → `cli._load_focus_file` → `provider_billing.ingest_focus` → `bulk.bulk_upsert` |
-| 9 | Dashboard reads the data | `src/workloads/dashboard/app.py` → `economics_view.load_data` → `economics_data.read_postgres` |
-| 10 | Totals are calculated | `economics_view.provider_panel` → `src/sunstone/metrics.py` (provider billing metrics) |
+| 9 | Dashboard reads the data | `src/workloads/metrics_dashboard/ai_value_dashboard.py` → `dashboard_data.load_company_tables` → `sunstone.company_tables.read_company_tables` |
+| 10 | Totals are calculated | `app_pages/*.py` → `ai_value_metrics.py`, `value_calculations.py` and `src/sunstone/metrics.py` |
 | 11 | Check that the data is current and complete | `sunstone billing check` → `src/sunstone/billing_status.py` |
 
 ## Step 1: the command starts
@@ -191,53 +191,42 @@ it loaded. Follow its `inputs` back through `events.jsonl` to the provider reque
 
 ## Step 9: the dashboard reads the data
 
-The main dashboard is the **AI value explorer**,
-`src/workloads/metrics_dashboard/ai_value_dashboard.py`
-(`streamlit run ai_value_dashboard.py` from that folder). Its **Your cloud accounts**
-view reads the loaded charges through `sunstone.reporting.read_provider_charges`; see
-its README. The Workload Inspector below is the technical view of the Google Cloud
-workload, and reads the same tables.
+The dashboard is the **AI value explorer**, started with:
 
 ```powershell
-scripts\run_dashboard.bat
+scripts\run_ai_value_explorer.bat
 ```
 
-1. `app.py` sets up the pages. The **Billing** page is `app_pages/billing.py`.
-2. `economics_view.settings` gives the GCP project and billing month you pick in the sidebar.
-3. `economics_view.billing_scope` gives the **Providers** you tick (Google Cloud, AWS, or both)
-   and an optional **AWS account ID**. Left blank, it includes every loaded AWS account.
-4. `economics_view.load_data` reads from the sidebar's **Data source**:
-   - **PostgreSQL imports (the Billing page's default):** `economics_data.read_postgres` runs a
-     read-only `SELECT` of `sunstone.fact_cost` joined to `sunstone.ingestion_batch` for that
-     month. `economics_data.provider_cost_filter` builds the `WHERE` condition: Google Cloud rows
-     for the project (`source_system LIKE 'gcp-focus:%'`), AWS rows for the account or all
-     accounts (`source_system LIKE 'aws-focus:%'`). Each row gets a `provider` from its
-     `source_system`. The result is cached for 60 seconds.
-   - **Downloaded audit:** Google Cloud audit files on disk, found by
-     `economics_data.discover_audits`. There are no AWS audits, so the AWS checkbox is disabled.
+1. `src/workloads/metrics_dashboard/ai_value_dashboard.py` sets up the five pages in
+   `app_pages/` and the sidebar filters they share (months, divisions, use cases, providers).
+2. `dashboard_data.load_company_tables` reads every table the calculations use through
+   `sunstone.company_tables.read_company_tables`: one read-only `SELECT` per table, each
+   shown on its page under "SQL behind this view". The bill comes from the view
+   `sunstone.v_cost_allocated`, so every charge arrives with its division: by its own tags,
+   then by an allocation rule, otherwise Untagged. The result is cached for five minutes.
+3. `dashboard_data.spend_tables` and `dashboard_data.value_tables` apply the filters. The
+   months limit spend and usage; value is always measured over the whole AI period.
 
 ## Step 10: totals are calculated
 
-`economics_view.provider_panel` picks one currency (`currency_rows`), then only displays the
-provider billing metrics defined in `src/sunstone/metrics.py`. Each one's docstring gives its
-formula, cost type and why it matters:
+The pages only lay out results. Spend and value come from the calculation modules in
+`src/workloads/metrics_dashboard/` (`ai_value_metrics.py`, `value_calculations.py`), and the
+Evidence page's billing figures from the provider billing metrics in `src/sunstone/metrics.py`.
+Each one's docstring gives its formula, cost type and why it matters:
 
-| On the page | Metric in `metrics.py` |
+| On the Evidence page | Metric in `metrics.py` |
 | --- | --- |
-| Billed cost, Effective cost, List cost | `billed_cost_total`, `effective_cost_total`, `list_cost_total` |
 | Cost by provider | `cost_by_provider` |
 | Cost by charge category | `cost_by_charge_category` |
 | Usage before credits, by service | `usage_cost_by_service` |
-| Service totals | `cost_by_provider_and_service` |
-| Cost over time chart | `daily_billed_and_effective_cost` |
-| Cost by service chart | `effective_cost_by_service` |
+| Allocation coverage | `allocation_coverage` |
 
 They sum exactly with `Decimal` (`exact_decimal_sum`), refuse rows in more than one currency,
 keep credits negative, and give "not available" (None) rather than 0 when nothing is
 reported. Charts convert to floats only for drawing; the tables show the exact amounts.
 
 Inspect: each provider's row in Cost by provider should equal the step 8 SQL for the same
-month, currency and account.
+month and currency.
 
 ## Step 11: check that the data is current and complete
 
@@ -273,9 +262,8 @@ fixes it.
 
 ## Known gaps
 
-1. Fixed: the Billing page now shows AWS and Google Cloud from PostgreSQL, one provider or both.
-2. Partly fixed: the Billing page now defaults to PostgreSQL. The other pages still default to
-   files on disk.
+1. Fixed: the dashboard shows AWS, Google Cloud and the company's own bill from PostgreSQL.
+2. Fixed: the dashboard reads only PostgreSQL; no page reads files on disk.
 3. Fixed: loading (step 8) records a `file_load` provenance event linked to the file's earlier
    events.
-4. Fixed: every Billing page figure is a metric defined once in `src/sunstone/metrics.py`.
+4. Fixed: every dashboard figure is defined once, in `src/sunstone/metrics.py` or the explorer's calculation modules.

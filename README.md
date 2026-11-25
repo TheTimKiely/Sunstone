@@ -193,16 +193,36 @@ emails per run and refuses runs over the monthly budget in `config.toml`.
 
 The [GCP document-triage workload](docs/GCP_WORKLOAD.md) makes real Vertex AI requests and exercises the existing Cloud Storage, Pub/Sub, and BigQuery resources. It records measured usage and provider response metadata, with a separate path to Google's billing export. Running it without `--execute` only shows a local plan.
 
-The main dashboard is the **AI value explorer**: start it with `scriptsun_ai_value_explorer.bat`
-(http://127.0.0.1:8504). It shows a synthetic example company end to end, and your own
-cloud accounts' AI spend with a Data and evidence tab; see
-[its README](src/workloads/metrics_dashboard/README.md).
+## The dashboard: AI value explorer
 
-Use [Workload Inspector](docs/DASHBOARD.md), the Streamlit dashboard under `src/workloads/dashboard`, to browse runs and inspect document flow, request/response payloads, recorded timings, telemetry, and BigQuery evidence together.
+The **AI value explorer** answers one question: is AI worth it for the company, and can the
+numbers be trusted? Start it with `scriptsun_ai_value_explorer.bat`
+(http://127.0.0.1:8504). It reads only PostgreSQL, so load the data first, in this order:
 
-Retrieve dated public GCP prices with `sunstone pricing sync gcp --billing-period 2026-11`, then open **Cost estimates** for on-demand charts by date and run/model or service. Prices are versioned separately; estimates never enter reported financial totals. See [Pricing and estimates](docs/PRICING.md).
+```powershell
+sunstone db init
+sunstone example generate
+sunstone example load
+sunstone billing download aws
+sunstone billing download gcp
+sunstone allocation load-rules
+sunstone provenance load
+```
 
-Open **Allocation** to compare provider-label attribution with usage proportions, retain unallocated charges, and experiment with five departments. See [Allocation experiments](docs/ALLOCATION.md) for department labels, policy controls and auditable exports.
+It has five pages, with shared filters for months, divisions, use cases and providers:
+**Overview** (AI spend, hours saved, value captured, net value and return, with how far
+the data can be trusted), **Spend**, **Impact**, **Value** and **Evidence** (data status,
+allocation coverage, and where each table's data came from). Every chart says which cost
+type, months and providers it covers, and every page shows its SQL. See
+[the dashboard guide](docs/DASHBOARD.md).
+
+Charges reach a division by their own tags first, then by the rules in
+`src/sunstone/config/allocation_rules.toml`, and are otherwise shown as Untagged; see
+[Cost allocation](docs/ALLOCATION.md) and the [tagging guide](docs/TAGGING_GUIDE.md).
+
+Retrieve dated public GCP prices with `sunstone pricing sync gcp --billing-period 2026-11`.
+Prices are versioned separately; estimates never enter reported financial totals. See
+[Pricing and estimates](docs/PRICING.md).
 
 ## FOCUS conversion
 
@@ -275,7 +295,9 @@ Sunstone/
 │   ├── focus.py             # wrapper for the official FOCUS Converter
 │   ├── validation.py        # CSV and database checks
 │   ├── metrics.py           # metric calculations
-│   ├── allocation.py        # allocation of charges to departments, workloads and runs
+│   ├── cost_allocation.py   # allocation rules: which division each charge belongs to
+│   ├── example_company.py   # `example generate` and `example load`: the company's data
+│   ├── company_tables.py    # the company's tables, as the value calculations read them
 │   ├── pricing.py           # dated public price catalogs
 │   ├── estimates.py         # on-demand estimates from those prices
 │   ├── gcp_telemetry.py     # Cloud Monitoring metrics
@@ -283,17 +305,20 @@ Sunstone/
 │   │   ├── aws_focus.py     # `billing download aws`
 │   │   ├── gcp_focus.py     # `billing download gcp`
 │   │   └── gcp_audit.py     # `usage sync gcp` and `billing sync gcp`
-│   ├── config/              # GCP project, department and token meter settings
+│   ├── config/              # GCP project, allocation rules and token meter settings
 │   └── schemas/             # bundled FOCUS column catalog
-├── src/workloads/           # the real GCP workload and the Workload Inspector dashboard
+├── src/workloads/           # the real AWS and GCP workloads, and the AI value explorer
+│   └── metrics_dashboard/   # the explorer, its value calculations and the generator
 ├── scripts/                 # helper scripts (dashboard, workload, data refresh)
 ├── provision/               # Terraform for the lab cloud environments
 ├── data/sample/             # small sample files for local development
 ├── tests/                   # pytest; PostgreSQL tests need SUNSTONE_TEST_DATABASE_URL
+│   └── data/example_company/  # one generation of the company, for the tests
 │
 │   Created when you run Sunstone, and listed in .gitignore:
 ├── config.toml, .env
-├── data/raw/                # provider files exactly as downloaded
+├── data/raw/                # provider files exactly as downloaded, and the generated
+│                            #   company in data/raw/synthetic/<generation time>/
 ├── data/prepared/           # files derived from them for loading
 ├── data/provenance/         # events.jsonl
 ├── data/local/              # audits, workload runs and price evidence

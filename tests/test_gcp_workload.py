@@ -232,11 +232,11 @@ def read_output(tmp_path):
     return manifest, rows, csv_rows
 
 
-def test_departments_propagate_per_request_without_mislabeling_shared_jobs(
+def test_divisions_propagate_per_request_without_mislabeling_shared_jobs(
     config_file, tmp_path, cloud_clients
 ):
     config = workload.WorkloadConfig.from_file(config_file)
-    departments = ["finance", "hr", "operations", "sales", "it"]
+    divisions = ["div-sales", "div-mkt", "div-support", "div-eng", "div-finops"]
     response = cloud_clients.vertex.models.generate_content.return_value
     cloud_clients.vertex.models.generate_content.side_effect = [
         response.model_copy(update={"response_id": f"response-{i}"}) for i in range(5)
@@ -246,42 +246,42 @@ def test_departments_propagate_per_request_without_mislabeling_shared_jobs(
         workload.load_documents(None, 5),
         output_dir=tmp_path,
         clients=cloud_clients,
-        departments=departments,
+        divisions=divisions,
         label_tasks=True,
     )
     calls = cloud_clients.vertex.models.generate_content.call_args_list
-    assert [call.kwargs["config"].labels["department"] for call in calls] == departments
+    assert [call.kwargs["config"].labels["division"] for call in calls] == divisions
     assert len({call.kwargs["config"].labels["task_id"] for call in calls}) == 5
     assert (
-        "department"
+        "division"
         not in cloud_clients.bigquery.load_table_from_json.call_args.kwargs["job_config"].labels
     )
     _, rows, csv_rows = read_output(tmp_path)
-    for department, row, event in zip(departments, csv_rows, manifest["requests"], strict=True):
+    for division, row, event in zip(divisions, csv_rows, manifest["requests"], strict=True):
         metadata = json.loads(row["metadata_json"])
-        assert metadata["department"] == department
+        assert metadata["division"] == division
         assert metadata["project"] == config.project
-        assert metadata["request_labels"]["department"] == department
+        assert metadata["request_labels"]["division"] == division
         snapshot = json.loads(
             (Path(manifest["output_dir"]) / event["artifacts"]["gemini_request"]).read_text()
         )
-        assert snapshot["config"]["labels"]["department"] == department
-    for call, department in zip(
-        cloud_clients.publisher.publish.call_args_list, departments, strict=True
+        assert snapshot["config"]["labels"]["division"] == division
+    for call, division in zip(
+        cloud_clients.publisher.publish.call_args_list, divisions, strict=True
     ):
-        assert call.kwargs["department"] == department
+        assert call.kwargs["division"] == division
 
 
-def test_invalid_department_is_rejected_before_any_cloud_operations(
+def test_invalid_division_is_rejected_before_any_cloud_operations(
     config_file, tmp_path, cloud_clients
 ):
-    with pytest.raises(ValueError, match="Department IDs"):
+    with pytest.raises(ValueError, match="Division IDs"):
         workload.run_workload(
             workload.WorkloadConfig.from_file(config_file),
             workload.load_documents(None, 1),
             output_dir=tmp_path,
             clients=cloud_clients,
-            departments=["Finance team"],
+            divisions=["Finance team"],
         )
     cloud_clients.vertex.models.generate_content.assert_not_called()
     cloud_clients.storage.get_bucket.assert_not_called()

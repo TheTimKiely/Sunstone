@@ -4,7 +4,7 @@ The generator does not assign a value level to a use case. It draws each use cas
 at random from the ranges below, builds the data, and lets the value follow from the drivers. It
 then measures each use case's headline return per dollar of AI cost, and if the four levels
 (great, medium, low, negative) do not each appear at least twice in different divisions, it tries
-the next seed. The seed used is recorded in data/generation_summary.json.
+the next seed. The seed used is recorded in generation_summary.json.
 
 All of this is synthetic: the dashboard labels its data "Synthetic: effects assigned at random."
 """

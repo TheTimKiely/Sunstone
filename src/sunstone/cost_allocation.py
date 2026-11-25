@@ -13,9 +13,6 @@ The rules live in a reviewed file and are copied into sunstone.allocation_rule b
 ``load_allocation_rules``. The view sunstone.v_cost_allocated applies them when it is read,
 so changing a rule needs no reload of billing data. A rule marked as shared platform covers
 tooling that serves the whole company, such as the billing exports.
-
-This is not src/sunstone/allocation.py, which splits charges between workload runs for the
-Workload Inspector.
 """
 
 from __future__ import annotations

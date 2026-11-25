@@ -1,6 +1,8 @@
 # Plan: one database, one dashboard, one story
 
-Status: proposal (2026-11-24), updated after review. Nothing here is built yet.
+Status: built (2026-11-25), phases 1 to 6. Still open: extending the generator's operations
+month by month to the current month (phase 2), so the latest months have operations data as
+well as billing data.
 
 ## 1. Where things stand
 

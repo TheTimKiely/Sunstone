@@ -8,11 +8,8 @@ from sunstone.metrics import (
     capacity_value,
     cost_by_charge_category,
     cost_by_provider,
-    cost_by_provider_and_service,
     cost_per_successful_outcome,
-    daily_billed_and_effective_cost,
     daily_usage_metric,
-    effective_cost_by_service,
     effective_cost_total,
     exact_decimal_sum,
     expected_loss,
@@ -98,9 +95,6 @@ def test_billing_totals_are_not_available_rather_than_zero_when_nothing_is_repor
         effective_cost_total,
         list_cost_total,
         cost_by_provider,
-        cost_by_provider_and_service,
-        daily_billed_and_effective_cost,
-        effective_cost_by_service,
         cost_by_charge_category,
         usage_cost_by_service,
     ],
@@ -132,39 +126,6 @@ def test_cost_by_provider_totals_each_provider_separately():
             "Effective cost": Decimal("2.25"),
             "Records": 1,
         },
-    ]
-
-
-def test_cost_by_provider_and_service_groups_missing_service_names_as_not_reported():
-    rows = [
-        charge("AWS", "3", "3", service_name="Amazon Bedrock"),
-        charge("AWS", "1", "1", service_name=""),
-        charge("Google Cloud", "2", "2"),
-    ]
-
-    assert [
-        (row["Provider"], row["Service"], row["Billed cost"])
-        for row in cost_by_provider_and_service(rows)
-    ] == [
-        ("AWS", "Amazon Bedrock", Decimal("3")),
-        ("AWS", "Not reported", Decimal("1")),
-        ("Google Cloud", "Vertex AI", Decimal("2")),
-    ]
-
-
-def test_daily_cost_and_cost_by_service_add_charges_on_the_same_day_and_service():
-    rows = [
-        charge("AWS", "5", "4", charge_period_start="2026-11-14T00:00:00Z"),
-        charge("Google Cloud", "0.1", "0.1"),
-        charge("Google Cloud", "-0.02", "-0.02"),
-    ]
-
-    assert daily_billed_and_effective_cost(rows) == [
-        {"Date": "2026-11-13", "Billed cost": Decimal("0.08"), "Effective cost": Decimal("0.08")},
-        {"Date": "2026-11-14", "Billed cost": Decimal("5"), "Effective cost": Decimal("4")},
-    ]
-    assert effective_cost_by_service(rows) == [
-        {"Service": "Vertex AI", "Effective cost": Decimal("4.08")}
     ]
 
 
