@@ -30,7 +30,7 @@ from itertools import permutations
 
 import numpy as np
 import pandas as pd
-from use_cases import (
+from sunstone.company_simulation.use_cases import (
     AGENCY_PRICE,
     COST_AVOIDED,
     COST_AVOIDED_AT_CONTRACTOR_RATE,

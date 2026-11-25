@@ -13,7 +13,7 @@ METRICS_DASHBOARD_DIR = REPO_ROOT / "src" / "workloads" / "metrics_dashboard"
 sys.path.insert(0, str(METRICS_DASHBOARD_DIR))
 
 import generate_synthetic_data  # noqa: E402
-from use_cases import USE_CASE_ID_BY_TASK_TYPE, USE_CASES, use_cases_table  # noqa: E402
+from sunstone.company_simulation.use_cases import USE_CASE_ID_BY_TASK_TYPE, USE_CASES, use_cases_table  # noqa: E402
 
 
 def generator_task_types() -> set[str]:

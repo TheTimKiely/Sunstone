@@ -47,7 +47,7 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-sunstone = ["schemas/*.json", "config/*.json"]
+sunstone = ["schemas/*.json", "config/*.json", "config/*.toml", "company_simulation/*.toml"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

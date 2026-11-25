@@ -25,9 +25,27 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import value_driver_settings as settings
-from use_cases import USE_CASE_BY_ID, USE_CASE_ID_BY_TASK_TYPE, USE_CASES, use_cases_table
 from value_calculations import SEAT_SPLIT_BY_REQUESTS, headline_values, levels_meet_the_rule
+
+from sunstone.company_simulation import value_driver_settings as settings
+from sunstone.company_simulation.ai_effects import (
+    DECLINING,
+    IMPROVING,
+    UseCaseDrivers,
+    draw_value_drivers,
+    hands_on_hours_with_ai,
+    quality_score_mean,
+    renewal_rate_with_support_ai,
+    rework_rate,
+    waiting_hours_with_ai,
+    won_probability,
+)
+from sunstone.company_simulation.use_cases import (
+    USE_CASE_BY_ID,
+    USE_CASE_ID_BY_TASK_TYPE,
+    USE_CASES,
+    use_cases_table,
+)
 
 logger = logging.getLogger("synthetic_data_generator")
 
@@ -192,71 +210,6 @@ EMPLOYEES = [
         "loaded_hourly_rate_usd": 62.00,
     },
 ]
-
-
-# --------------------------------------------------------------------------
-# Value drivers: drawn at random per use case (decision 7), never assigned by kind
-# --------------------------------------------------------------------------
-IMPROVING = "improving"
-DECLINING = "declining"
-
-
-@dataclass(frozen=True)
-class UseCaseDrivers:
-    """The randomly drawn value drivers of one use case. Ranges are in value_driver_settings.py."""
-
-    use_case_id: str
-    adoption_rate: float
-    usable_output_share: float
-    review_share_of_task_time: float
-    rework_rate_ratio: float
-    token_cost_share_of_labor_saved: float
-    realization_rate: float
-    replaceable_time_share: float
-    outcome_lift: float  # change in renewal or win probability with AI; 0 without an outcome
-    catch_rate_lift: float  # change in defects or payment errors caught with AI; 0 otherwise
-    trend: str  # IMPROVING, DECLINING or ""
-
-    def adoption_rate_in(self, ai_month_number: int) -> float:
-        if self.trend == IMPROVING:
-            return self.adoption_rate * settings.IMPROVING_ADOPTION_MULTIPLIERS[ai_month_number]
-        return self.adoption_rate
-
-    def rework_rate_ratio_in(self, ai_month_number: int) -> float:
-        if self.trend == DECLINING:
-            return self.rework_rate_ratio * settings.DECLINING_REWORK_MULTIPLIERS[ai_month_number]
-        return self.rework_rate_ratio
-
-
-def draw_value_drivers(rng: np.random.Generator) -> dict[str, UseCaseDrivers]:
-    """Draw every use case's drivers, and pick one use case that improves and one that declines."""
-    use_case_ids = [use_case.use_case_id for use_case in USE_CASES]
-    improving, declining = rng.choice(use_case_ids, size=2, replace=False)
-    drivers = {}
-    for use_case in USE_CASES:
-        drawn = {}
-        for name, (low, high) in settings.DRIVER_RANGES.items():
-            if name in settings.LOG_SCALE_DRIVERS:
-                drawn[name] = float(np.exp(rng.uniform(np.log(low), np.log(high))))
-            else:
-                drawn[name] = float(rng.uniform(low, high))
-        outcome_lift = (
-            float(rng.uniform(*settings.OUTCOME_LIFT_RANGE)) if use_case.outcome_metric else 0.0
-        )
-        catch_rate_lift = 0.0
-        if use_case.use_case_id == "UC-ENG-02":
-            catch_rate_lift = float(rng.uniform(*settings.DEFECT_CATCH_RATE_LIFT_RANGE))
-        elif use_case.use_case_id == "UC-FIN-01":
-            catch_rate_lift = float(rng.uniform(*settings.PAYMENT_ERROR_CATCH_RATE_LIFT_RANGE))
-        trend = {improving: IMPROVING, declining: DECLINING}.get(use_case.use_case_id, "")
-        drivers[use_case.use_case_id] = UseCaseDrivers(
-            use_case.use_case_id,
-            **drawn,
-            outcome_lift=outcome_lift,
-            catch_rate_lift=catch_rate_lift,
-            trend=trend,
-        )
-    return drivers
 
 
 @dataclass(frozen=True)
@@ -569,21 +522,6 @@ def build_timesheet_entries(rng: np.random.Generator) -> pd.DataFrame:
 # ==========================================================================
 # Sales deals
 # ==========================================================================
-def won_probability(
-    lead_group: str, proposal_group: str, follow_up_group: str, drivers: dict
-) -> float:
-    """The base win rate plus the lift of each "deal won" use case whose AI was on for the deal."""
-    probability = settings.WIN_RATE_WITHOUT_AI
-    for group, use_case_id in [
-        (lead_group, "UC-MKT-02"),
-        (proposal_group, "UC-SALES-01"),
-        (follow_up_group, "UC-SALES-02"),
-    ]:
-        if group == AI_SUPPORTED:
-            probability += drivers[use_case_id].outcome_lift
-    return float(np.clip(probability, 0.02, 0.95))
-
-
 def deal_assignment_group(lead_group: str, proposal_group: str, follow_up_group: str) -> str:
     """ai_supported when all three AI tools were on, holdout when all three were off, else mixed."""
     groups = {lead_group, proposal_group, follow_up_group}
@@ -717,12 +655,6 @@ def build_leads_and_sales_deals(
 # ==========================================================================
 # Customer subscriptions
 # ==========================================================================
-def renewal_rate_with_support_ai(drivers: dict[str, UseCaseDrivers]) -> float:
-    """Both Support use cases act on the same customers, so their renewal lifts add up."""
-    lift = drivers["UC-SUPPORT-01"].outcome_lift + drivers["UC-SUPPORT-02"].outcome_lift
-    return float(np.clip(settings.RENEWAL_RATE_WITHOUT_AI + lift, 0.05, 0.99))
-
-
 def build_customer_subscriptions(
     rng: np.random.Generator, sales_deals: pd.DataFrame, drivers: dict[str, UseCaseDrivers]
 ) -> pd.DataFrame:
@@ -829,27 +761,20 @@ def simulate_task_outcome(
     time. Rework is decided here but recorded as a separate task (see build_rework_records).
     """
     complexity = str(rng.choice(COMPLEXITY_LEVELS, p=COMPLEXITY_SHARES))
-    rework_rate = settings.REWORK_RATE_WITHOUT_AI[drivers.use_case_id]
-    if ai_was_used:
-        rework_rate *= drivers.rework_rate_ratio_in(ai_month_number(moment))
-    needed_rework = bool(rng.random() < min(rework_rate, 0.9))
+    needed_rework = bool(rng.random() < rework_rate(drivers, ai_was_used, ai_month_number(moment)))
 
     task_size_hours = typical_hands_on_hours * COMPLEXITY_HOURS_MULTIPLIER[complexity]
     hours_without_ai = task_size_hours * rng.lognormal(0.0, 0.25)
     hands_on_hours = hours_without_ai
     waiting_hours = rng.exponential(MEAN_WAITING_HOURS_BY_DIVISION[division_id])
     if ai_was_used:
-        replaced_share = drivers.usable_output_share * drivers.replaceable_time_share
-        review_hours = drivers.review_share_of_task_time * task_size_hours
-        hands_on_hours = hours_without_ai * (1 - replaced_share) + review_hours
-        waiting_hours *= 1 - 0.3 * drivers.usable_output_share
+        hands_on_hours = hands_on_hours_with_ai(drivers, hours_without_ai, task_size_hours)
+        waiting_hours = waiting_hours_with_ai(drivers, waiting_hours)
     hands_on_hours = max(0.05, round(hands_on_hours, 2))
 
     quality_score = pd.NA
     if rng.random() < QUALITY_RATED_SHARE_BY_DIVISION[division_id]:
-        quality_mean = 3.9 + (drivers.usable_output_share - 0.65 if ai_was_used else 0.0)
-        if needed_rework:
-            quality_mean -= 0.6
+        quality_mean = quality_score_mean(drivers, ai_was_used, needed_rework)
         quality_score = int(np.clip(round(rng.normal(quality_mean, 0.8)), 1, 5))
 
     return {

@@ -1,0 +1,117 @@
+# Parameters of the example company's weekly simulation, each with where it comes from.
+#
+# evidence says how far to trust a value:
+#   own data    measured in your own AWS or Google Cloud accounts
+#   benchmark   a published measurement (named in source)
+#   assumption  a reasoned choice with no measurement behind it; change it freely
+#
+# Weights need not add up to 1: only their proportions matter. Days run Monday to Sunday;
+# hours run 00 to 23, in UTC, which is the company's working time zone.
+
+# --- When work happens: one pattern per kind of work ---------------------------------------
+
+[work_patterns.support]
+description = "Customer Support tickets in Zendesk."
+day_of_week_weights = [1.00, 1.08, 1.10, 1.06, 0.88, 0.22, 0.18]
+hour_of_day_weights = [
+    0.15, 0.10, 0.08, 0.08, 0.10, 0.20, 0.45, 0.85,
+    1.30, 1.60, 1.55, 1.35, 1.05, 1.15, 1.20, 1.10,
+    0.95, 0.80, 0.60, 0.45, 0.35, 0.30, 0.25, 0.20,
+]
+holiday_factor = 0.35
+month_end_factor = 1.0
+works_weekends = true
+working_hours = [8, 20]
+source = """Busiest Tuesday to Thursday with a drop on Friday: 7 million tickets, Jitbit
+(jitbit.com/news/255-lessons-learned-from-analyzing-7-million-customer-support-tickets).
+Morning peak, about 9 to 11: Zendesk benchmarking (zendesk.nl/blog/benchmarking-customer-service).
+Weekend and night shares, and the holiday factor: assumption."""
+evidence = "benchmark"
+
+[work_patterns.sales]
+description = "Sales activity in Salesforce: leads, proposals, quotes and follow-ups."
+day_of_week_weights = [1.00, 1.05, 1.05, 1.00, 0.80, 0.0, 0.0]
+hour_of_day_weights = [
+    0, 0, 0, 0, 0, 0, 0, 0.30,
+    1.00, 1.30, 1.40, 1.20, 0.70, 1.10, 1.30, 1.20,
+    1.00, 0.60, 0.20, 0, 0, 0, 0, 0,
+]
+holiday_factor = 0.0
+month_end_factor = 1.0
+works_weekends = false
+working_hours = [8, 18]
+source = "Office hours with a lunch dip and a quieter Friday: assumption."
+evidence = "assumption"
+
+[work_patterns.marketing]
+description = "Marketing briefs, content and lead qualification in Salesforce."
+day_of_week_weights = [1.05, 1.05, 1.00, 1.00, 0.85, 0.0, 0.0]
+hour_of_day_weights = [
+    0, 0, 0, 0, 0, 0, 0, 0.20,
+    0.90, 1.30, 1.40, 1.20, 0.70, 1.10, 1.30, 1.10,
+    0.90, 0.50, 0.10, 0, 0, 0, 0, 0,
+]
+holiday_factor = 0.0
+month_end_factor = 1.0
+works_weekends = false
+working_hours = [8, 18]
+source = "Office hours with a lunch dip and a quieter Friday: assumption."
+evidence = "assumption"
+
+[work_patterns.engineering]
+description = "Engineering work items in Jira: bug fixes, features and code reviews."
+day_of_week_weights = [1.00, 1.10, 1.10, 1.05, 0.75, 0.0, 0.0]
+hour_of_day_weights = [
+    0, 0, 0, 0, 0, 0, 0, 0.10,
+    0.50, 1.10, 1.40, 1.30, 0.70, 1.10, 1.40, 1.40,
+    1.20, 0.90, 0.40, 0.10, 0, 0, 0, 0,
+]
+holiday_factor = 0.0
+month_end_factor = 1.0
+works_weekends = false
+working_hours = [8, 19]
+source = """A later start and a quieter Friday: assumption. Cycle times are right-skewed, as
+Atlassian treats them (jira.atlassian.com/browse/JSW-9621)."""
+evidence = "assumption"
+
+[work_patterns.finance]
+description = "Finance Operations work in Jira: invoices, expense reports, reconciliations."
+day_of_week_weights = [1.05, 1.00, 1.00, 1.00, 0.90, 0.0, 0.0]
+hour_of_day_weights = [
+    0, 0, 0, 0, 0, 0, 0, 0.30,
+    1.10, 1.30, 1.30, 1.10, 0.60, 1.10, 1.20, 1.10,
+    0.90, 0.50, 0.10, 0, 0, 0, 0, 0,
+]
+holiday_factor = 0.0
+# Month-end close: the last two and first three working days of each month are busier.
+month_end_factor = 1.8
+works_weekends = false
+working_hours = [8, 18]
+source = "Month-end close peak and office hours: assumption, from common accounting practice."
+evidence = "assumption"
+
+# --- How weekly volumes move -----------------------------------------------------------------
+
+[weekly_volume]
+description = """A week's count is base rate x trend x calendar x momentum, drawn with more spread
+than a Poisson count. Momentum is a first-order autoregressive term on the log of the volume,
+so a busy week tends to follow a busy week."""
+momentum_persistence = 0.5
+momentum_spread = 0.06
+# The variance of a weekly count is mean + mean^2 / dispersion: smaller means more spread.
+dispersion = 60.0
+source = """Trend, seasonality, calendar events and autocorrelated noise as the building blocks of
+time series: survey, arxiv.org/pdf/2503.11411. The values themselves: assumption."""
+evidence = "assumption"
+
+# --- Simulation start ------------------------------------------------------------------------
+
+[simulation]
+description = """The simulation starts this many weeks before the first day of data, so the
+first real week already has open deals, open tickets and customers part-way through their year.
+Records before the first day of data are not written."""
+warm_up_weeks = 8
+first_day_of_data = 2025-11-01
+ai_period_start = 2026-05-01
+source = "Burn-in, the usual way to start a simulation from a realistic state: assumption."
+evidence = "assumption"
