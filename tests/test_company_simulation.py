@@ -82,11 +82,21 @@ def test_holidays_and_close_days() -> None:
 
 
 def test_a_holiday_week_has_less_office_work_and_support_still_has_some() -> None:
-    finance = calendar_factor(THANKSGIVING_WEEK, PATTERNS["engineering"])
+    engineering = calendar_factor(THANKSGIVING_WEEK, PATTERNS["engineering"])
     support = calendar_factor(THANKSGIVING_WEEK, PATTERNS["support"])
 
-    assert finance == pytest.approx(1 - 1.05 / sum(PATTERNS["engineering"].day_of_week_weights))
-    assert finance < support < 1.0
+    # Engineering loses Thursday, about a fifth of its week, against the year's average week.
+    assert engineering == pytest.approx(0.8, abs=0.05)
+    assert engineering < support < 1.0
+
+
+def test_the_calendar_moves_work_between_weeks_without_changing_the_year() -> None:
+    first = Week.containing(pd.Timestamp("2026-01-05"))
+    weeks = [week for week in weeks_between(first, Week(pd.Timestamp("2026-12-28")))]
+
+    for pattern in PATTERNS.values():
+        factors = [calendar_factor(week, pattern) for week in weeks]
+        assert sum(factors) / len(factors) == pytest.approx(1.0), pattern.name
 
 
 def test_finance_is_busier_in_a_week_with_month_end_close_days() -> None:

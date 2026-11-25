@@ -1,0 +1,122 @@
+"""Checks every simulated week must pass before it is kept.
+
+They catch a simulation that has gone wrong, not data that is merely unusual: missing or repeated
+IDs, references to things that do not exist, events outside their week, office work on a
+weekend or a holiday, costs that do not add up, timesheets missing a person. Each problem is
+reported as a plain sentence naming the table, the record and what is wrong.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pandas as pd
+
+from sunstone.company_simulation.calendar import Week, is_working_day
+from sunstone.company_simulation.company import EMPLOYEES, MICRO_USD_PER_USD
+from sunstone.company_simulation.state import SimulationState
+from sunstone.company_simulation.use_cases import USE_CASE_BY_ID
+
+# Divisions whose work happens only on working days (Customer Support also works weekends).
+OFFICE_DIVISIONS = ("DIV-SALES", "DIV-MKT", "DIV-ENG", "DIV-FINOPS")
+# The column each table's records are identified by.
+TABLE_KEYS = {
+    "tasks": "task_id",
+    "ai_usage_events": "usage_event_id",
+    "leads": "lead_id",
+    "sales_deals": "deal_id",
+    "customer_subscriptions": "customer_id",
+    "defects": "defect_id",
+    "payment_errors": "payment_error_id",
+    "timesheet_entries": "timesheet_entry_id",
+}
+# The ID kind (state.next_id) behind each prefix, for checking references.
+ID_KIND_BY_PREFIX = {"TASK": "task", "DEAL": "deal", "LEAD": "lead"}
+
+
+def check_week(
+    week: Week, rows: dict[str, list[dict[str, Any]]], state: SimulationState
+) -> list[str]:
+    """Every problem found in a week's rows, as sentences; an empty list means the week is fine."""
+    problems: list[str] = []
+    in_week = _within(week)
+    employee_ids = {employee["employee_id"] for employee in EMPLOYEES}
+
+    for table, key in TABLE_KEYS.items():
+        keys = [row[key] for row in rows.get(table, [])]
+        if len(keys) != len(set(keys)):
+            problems.append(f"{table}: an ID appears more than once in week {week.label}")
+
+    for task in rows.get("tasks", []):
+        name = f"tasks {task['task_id']}"
+        created, completed = pd.Timestamp(task["created_at"]), pd.Timestamp(task["completed_at"])
+        shipped = pd.Timestamp(task["shipped_at"]) if task["shipped_at"] else None
+        if not (in_week(completed) or (shipped is not None and in_week(shipped))):
+            problems.append(f"{name}: neither completed nor shipped in week {week.label}")
+        if completed < created:
+            problems.append(f"{name}: completed before it was created")
+        if task["hands_on_hours"] <= 0:
+            problems.append(f"{name}: hands-on hours {task['hands_on_hours']} must be above 0")
+        if task["employee_id"] not in employee_ids:
+            problems.append(f"{name}: unknown employee {task['employee_id']}")
+        if task["use_case_id"] not in USE_CASE_BY_ID:
+            problems.append(f"{name}: unknown use case {task['use_case_id']}")
+        if task["division_id"] in OFFICE_DIVISIONS and not is_working_day(created):
+            problems.append(f"{name}: office work started on a weekend or holiday, {created}")
+        for column in ("rework_of_task_id", "deal_id", "lead_id"):
+            problems += _check_reference(name, column, task[column], state)
+
+    for request in rows.get("ai_usage_events", []):
+        name = f"ai_usage_events {request['usage_event_id']}"
+        if not in_week(pd.Timestamp(request["event_timestamp"])):
+            problems.append(f"{name}: made outside week {week.label}")
+        if request["input_tokens"] <= 0 or request["output_tokens"] <= 0:
+            problems.append(f"{name}: tokens must be above 0")
+        exact_cost = (
+            request["input_cost_micro_usd"] + request["output_cost_micro_usd"]
+        ) / MICRO_USD_PER_USD
+        if request["usage_cost_usd"] != exact_cost:
+            problems.append(f"{name}: usage cost does not equal its input and output costs")
+        problems += _check_reference(name, "task_id", request["task_id"], state)
+
+    for table, column in (("defects", "found_at"), ("payment_errors", "found_at")):
+        for row in rows.get(table, []):
+            if not in_week(pd.Timestamp(row[column])):
+                problems.append(
+                    f"{table} {row[TABLE_KEYS[table]]}: found outside week {week.label}"
+                )
+
+    for customer in rows.get("customer_subscriptions", []):
+        if (
+            customer["renewal_outcome"] == "Cancelled"
+            and customer["cancellation_date"] != customer["renewal_date"]
+        ):
+            problems.append(
+                f"customer_subscriptions {customer['customer_id']}: cancelled on a day other "
+                "than its renewal"
+            )
+
+    entries = rows.get("timesheet_entries", [])
+    if sorted(entry["employee_id"] for entry in entries) != sorted(employee_ids):
+        problems.append(f"timesheet_entries: not one entry per person in week {week.label}")
+    for entry in entries:
+        if not 0 <= entry["hours_worked"] <= 40:
+            problems.append(
+                f"timesheet_entries {entry['timesheet_entry_id']}: {entry['hours_worked']} hours"
+            )
+    return problems
+
+
+def _within(week: Week):
+    return lambda moment: week.start <= moment < week.end
+
+
+def _check_reference(name: str, column: str, value: str, state: SimulationState) -> list[str]:
+    """A reference such as TASK-000123 must be to a record already numbered."""
+    if not value:
+        return []
+    prefix, _, number = value.partition("-")
+    kind = ID_KIND_BY_PREFIX.get(prefix)
+    if kind is None or not number.isdigit() or int(number) >= state.next_id.get(kind, 1):
+        return [f"{name}: {column} {value} refers to a record that does not exist"]
+    return []

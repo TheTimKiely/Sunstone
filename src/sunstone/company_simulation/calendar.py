@@ -125,10 +125,27 @@ def day_weight(day: pd.Timestamp, pattern: WorkPattern) -> float:
 
 
 def calendar_factor(week: Week, pattern: WorkPattern) -> float:
-    """This week's volume relative to an ordinary week: below 1 with a holiday, above 1 with
-    a month-end close for work that peaks then."""
-    ordinary_week = sum(pattern.day_of_week_weights)
-    return sum(day_weight(day, pattern) for day in week.days) / ordinary_week
+    """This week's volume relative to an average week of the year: below 1 with a holiday,
+    above 1 with a month-end close for work that peaks then.
+
+    Measuring against the year's average week, not an ordinary week, moves work between weeks
+    without changing the year's total: the monthly rates in company.py stay the averages.
+    """
+    week_weight = sum(day_weight(day, pattern) for day in week.days)
+    return week_weight / _average_week_weight(pattern, week.start.year)
+
+
+@cache
+def _average_week_weight(pattern: WorkPattern, year: int) -> float:
+    """The average weight of the weeks that start in the year."""
+    first = Week.containing(pd.Timestamp(year=year, month=1, day=1))
+    if first.start.year < year:
+        first = first.next()
+    weeks = []
+    while first.start.year == year:
+        weeks.append(sum(day_weight(day, pattern) for day in first.days))
+        first = first.next()
+    return sum(weeks) / len(weeks)
 
 
 def draw_moments(
@@ -169,3 +186,22 @@ def add_working_time(start: pd.Timestamp, hours: float, pattern: WorkPattern) ->
                 return moment + remaining
             remaining -= available
         moment = day + pd.Timedelta(days=1)
+
+
+def draw_moment_between(
+    rng: np.random.Generator, first_day: pd.Timestamp, last_day: pd.Timestamp, pattern: WorkPattern
+) -> pd.Timestamp:
+    """One moment of this kind of work from first_day to last_day, both included: a day by the
+    day weights, an hour by the hour weights. If no day in the range has any weight (a weekend,
+    say), the next day that has some."""
+    days = list(
+        pd.date_range(pd.Timestamp(first_day).normalize(), pd.Timestamp(last_day).normalize())
+    )
+    weights = np.array([day_weight(day, pattern) for day in days])
+    while weights.sum() == 0:
+        days = [days[-1] + pd.Timedelta(days=1)]
+        weights = np.array([day_weight(days[0], pattern)])
+    day = days[int(rng.choice(len(days), p=weights / weights.sum()))]
+    hour_weights = np.array(pattern.hour_of_day_weights)
+    hour = int(rng.choice(len(hour_weights), p=hour_weights / hour_weights.sum()))
+    return day + pd.Timedelta(hours=hour, minutes=int(rng.integers(0, 60)))

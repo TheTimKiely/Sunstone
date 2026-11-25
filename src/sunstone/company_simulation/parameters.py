@@ -55,10 +55,34 @@ class SimulationSettings:
 
 
 @dataclass(frozen=True)
+class AiUsageTail:
+    """How heavy-tailed tokens per request are (see ai_usage.py)."""
+
+    token_spread: float  # sigma of the lognormal draw
+    long_context_share: float  # share of requests that are long-context
+    long_context_multiplier: float  # how many times longer such a request is
+    source: str
+    evidence: str
+
+
+@dataclass(frozen=True)
+class QuarterEndSales:
+    """How deals bunch at quarter end (see sales.py)."""
+
+    pull_share: float  # share of early-next-quarter deals pulled into this quarter
+    pull_window_days: int  # how early in the next quarter a deal can be pulled from
+    extra_discount_percent: float  # extra discount on deals closing in that window before
+    source: str
+    evidence: str
+
+
+@dataclass(frozen=True)
 class Parameters:
     work_patterns: dict[str, WorkPattern]
     weekly_volume: WeeklyVolume
     simulation: SimulationSettings
+    ai_usage: AiUsageTail
+    sales: QuarterEndSales
 
 
 @cache
@@ -99,6 +123,10 @@ def load_parameters(path: Path = PARAMETERS_PATH) -> Parameters:
     _check_evidence(path, "weekly_volume", volume)
     simulation = content["simulation"]
     _check_evidence(path, "simulation", simulation)
+    ai_usage = content["ai_usage"]
+    _check_evidence(path, "ai_usage", ai_usage)
+    sales = content["sales"]
+    _check_evidence(path, "sales", sales)
     return Parameters(
         work_patterns=work_patterns,
         weekly_volume=WeeklyVolume(
@@ -114,6 +142,20 @@ def load_parameters(path: Path = PARAMETERS_PATH) -> Parameters:
             ai_period_start=simulation["ai_period_start"],
             source=simulation["source"],
             evidence=simulation["evidence"],
+        ),
+        ai_usage=AiUsageTail(
+            token_spread=float(ai_usage["token_spread"]),
+            long_context_share=float(ai_usage["long_context_share"]),
+            long_context_multiplier=float(ai_usage["long_context_multiplier"]),
+            source=ai_usage["source"],
+            evidence=ai_usage["evidence"],
+        ),
+        sales=QuarterEndSales(
+            pull_share=float(sales["quarter_end_pull_share"]),
+            pull_window_days=int(sales["quarter_end_pull_window_days"]),
+            extra_discount_percent=float(sales["quarter_end_extra_discount_percent"]),
+            source=sales["source"],
+            evidence=sales["evidence"],
         ),
     )
 

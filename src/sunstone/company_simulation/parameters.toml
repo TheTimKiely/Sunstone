@@ -115,3 +115,31 @@ first_day_of_data = 2025-11-01
 ai_period_start = 2026-05-01
 source = "Burn-in, the usual way to start a simulation from a realistic state: assumption."
 evidence = "assumption"
+
+# --- AI usage --------------------------------------------------------------------------------
+
+[ai_usage]
+description = """Tokens per request are heavy-tailed: most requests are short, a few are long.
+Each request's tokens are drawn around the use case's typical count with a wide spread, and a
+small share are long-context requests (a whole document or code base) several times longer. The
+average is kept at the typical count, so the use case's AI cost per unit is unchanged."""
+token_spread = 0.9
+long_context_share = 0.05
+long_context_multiplier = 4.0
+source = """Heavy tails in tokens per request and per user: OpenRouter's 100 trillion token study
+(openrouter.ai/state-of-ai) and practitioner analysis (tianpan.co/blog/2026/05/13/per-customer-cost-concentration-power-law).
+The values themselves: assumption."""
+evidence = "assumption"
+
+# --- Sales -----------------------------------------------------------------------------------
+
+[sales]
+description = """Deals bunch at quarter end: some deals that would close in the first weeks of a
+new quarter are pulled into the last working days of the old one, and deals closing in the last
+two weeks of a quarter get a deeper discount."""
+quarter_end_pull_share = 0.3
+quarter_end_pull_window_days = 14
+quarter_end_extra_discount_percent = 4.0
+source = """Quarter-end deals and deeper discounts: vendor benchmark, no disclosed sample
+(growthspreeofficial.com, B2B SaaS discount rate benchmarks 2026). The sizes: assumption."""
+evidence = "assumption"

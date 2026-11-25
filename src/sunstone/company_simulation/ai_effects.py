@@ -16,6 +16,13 @@ from dataclasses import dataclass
 import numpy as np
 
 from sunstone.company_simulation import value_driver_settings as settings
+from sunstone.company_simulation.company import (
+    AI_USAGE_BY_DIVISION,
+    MICRO_USD_PER_USD,
+    average_loaded_hourly_rate,
+    expected_cost_per_request_micro_usd,
+    typical_hands_on_hours,
+)
 from sunstone.company_simulation.use_cases import USE_CASES
 
 AI_SUPPORTED = "ai_supported"
@@ -164,3 +171,27 @@ def renewal_rate_with_support_ai(drivers: dict[str, UseCaseDrivers]) -> float:
     """Both Support use cases act on the same customers, so their renewal lifts add up."""
     lift = drivers["UC-SUPPORT-01"].outcome_lift + drivers["UC-SUPPORT-02"].outcome_lift
     return float(np.clip(settings.RENEWAL_RATE_WITHOUT_AI + lift, *RENEWAL_RATE_LIMITS))
+
+
+# --- AI usage cost ---------------------------------------------------------------------------
+
+
+def token_scale(task_type: str, division_id: str, drivers: UseCaseDrivers) -> float:
+    """Scales token counts so AI usage cost per unit is the drawn share of the labor AI saves.
+
+    Expected labor saved per unit is the task's size times the hourly rate times the replaced
+    share less the review share. It is floored at 5% of the task's labor, so a use case whose AI
+    saves nothing still has a token bill.
+    """
+    task_labor_usd = typical_hands_on_hours(task_type) * average_loaded_hourly_rate(division_id)
+    saved_share = (
+        drivers.usable_output_share * drivers.replaceable_time_share
+        - drivers.review_share_of_task_time
+    )
+    labor_saved_usd = task_labor_usd * max(saved_share, 0.05)
+    target_usage_cost_usd = drivers.token_cost_share_of_labor_saved * labor_saved_usd
+    requests_per_unit = settings.USABLE_REQUESTS_PER_TASK / drivers.usable_output_share
+    target_per_request_micro_usd = target_usage_cost_usd * MICRO_USD_PER_USD / requests_per_unit
+    return target_per_request_micro_usd / expected_cost_per_request_micro_usd(
+        AI_USAGE_BY_DIVISION[division_id]
+    )

@@ -28,3 +28,12 @@ def random_stream(company_seed: int, week: Week, source_name: str) -> np.random.
         spawn_key=(int(iso.year), int(iso.week), zlib.crc32(source_name.encode("utf-8"))),
     )
     return np.random.default_rng(seed_sequence)
+
+
+def company_stream(company_seed: int, purpose: str) -> np.random.Generator:
+    """A random stream for something drawn once for the whole company, such as the use cases'
+    value drivers or the customers it already has when the simulation starts."""
+    seed_sequence = np.random.SeedSequence(
+        entropy=company_seed, spawn_key=(zlib.crc32(purpose.encode("utf-8")),)
+    )
+    return np.random.default_rng(seed_sequence)
