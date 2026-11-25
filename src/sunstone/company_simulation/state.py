@@ -30,6 +30,17 @@ class SimulationState:
     next_id: dict[str, int] = field(default_factory=dict)  # such as {"task": 7663}
     momentum: dict[str, float] = field(default_factory=dict)  # per source and division
     records: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # in progress
+    # Running totals per month and division, such as {"2026-05|DIV-ENG": {"regular_labor_usd":
+    # 12000.0}}, for the month close and the budgets that compare with earlier months.
+    monthly_totals: dict[str, dict[str, float]] = field(default_factory=dict)
+    decisions: dict[str, Any] = field(default_factory=dict)  # made once, kept, such as a hire
+
+    def add_to_month(self, month: str, division_id: str, measure: str, amount: float) -> None:
+        totals = self.monthly_totals.setdefault(f"{month}|{division_id}", {})
+        totals[measure] = totals.get(measure, 0.0) + amount
+
+    def month_total(self, month: str, division_id: str, measure: str) -> float:
+        return self.monthly_totals.get(f"{month}|{division_id}", {}).get(measure, 0.0)
 
     def take_id(self, kind: str) -> int:
         """The next number for this kind of record, counting up from 1."""
@@ -45,6 +56,8 @@ class SimulationState:
                 "next_id": self.next_id,
                 "momentum": self.momentum,
                 "records": self.records,
+                "monthly_totals": self.monthly_totals,
+                "decisions": self.decisions,
             },
             sort_keys=True,
             indent=1,

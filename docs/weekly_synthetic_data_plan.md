@@ -1,6 +1,6 @@
 # Plan: a new week of the example company's data, every week
 
-Status: approved (2026-11-24) with the four recommendations in section 7. Phases 1 and 2 built; phase 3 next.
+Status: approved (2026-11-24) with the four recommendations in section 7. Phases 1 to 3 built; phase 4 next.
 
 ## 1. The goal
 

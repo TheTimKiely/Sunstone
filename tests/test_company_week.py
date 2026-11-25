@@ -7,6 +7,7 @@ and renewals.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -239,3 +240,107 @@ def test_a_fifth_of_customers_go_without_support_ai(simulated) -> None:
         settings.NO_AI_SHARE, abs=0.01
     )
     assert np.isin(placed["assignment_group"], ["holdout", "ai_supported"]).all()
+
+
+# --- The bill --------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def bill(simulated) -> pd.DataFrame:
+    _, results, _ = simulated
+    bill = _latest(results, "billing_charges", "record_key")
+    bill["day"] = pd.to_datetime(bill["ChargePeriodStart"])
+    return bill
+
+
+def test_the_ai_bill_equals_the_usage_log_every_day(simulated, bill) -> None:
+    _, results, _ = simulated
+    requests = _latest(results, "ai_usage_events", "usage_event_id")
+    requests["day"] = pd.to_datetime(requests["event_timestamp"]).dt.normalize()
+    logged = requests.groupby("day")["usage_cost_usd"].sum()
+    billed = bill[bill["ServiceName"] == "Model API"].groupby("day")["BilledCost"].sum()
+
+    pd.testing.assert_series_equal(
+        billed.round(6), logged.round(6), check_names=False, check_index_type=False
+    )
+
+
+def test_compute_costs_less_at_weekends_and_storage_does_not(bill) -> None:
+    by_weekday = bill.groupby([bill["ServiceCategory"], bill["day"].dt.day_of_week >= 5])[
+        "BilledCost"
+    ].mean()
+
+    assert by_weekday[("Compute", True)] / by_weekday[("Compute", False)] == pytest.approx(
+        0.7, abs=0.05
+    )
+    assert by_weekday[("Storage", True)] / by_weekday[("Storage", False)] == pytest.approx(
+        1.0, abs=0.05
+    )
+
+
+def test_weekend_shapes_leave_the_cloud_total_as_before(bill) -> None:
+    """The year's cloud cost is the same as the history generator's: work moves between days,
+    the total does not change."""
+    fixture = pd.read_csv(
+        Path(__file__).parent / "data" / "example_company" / "billing_charges.csv"
+    )
+    is_cloud = fixture["ServiceProviderName"].isin(["AWS", "Google Cloud"])
+    year = bill[(bill["day"] >= DATA_START) & (bill["day"] < AI_DATA_END)]
+    simulated_cloud = year.loc[
+        year["ServiceProviderName"].isin(["AWS", "Google Cloud"]), "BilledCost"
+    ].sum()
+
+    assert simulated_cloud == pytest.approx(fixture.loc[is_cloud, "BilledCost"].sum(), rel=0.03)
+
+
+def test_every_employee_has_a_seat_billed_on_the_first_of_each_ai_month(bill) -> None:
+    seats = bill[bill["ServiceName"] == "AI Assistant Seats"]
+
+    assert (seats["day"].dt.day == 1).all()
+    assert (seats["day"] >= AI_START).all()
+    assert seats.groupby("day").size().eq(10).all()
+
+
+# --- The month close -------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def ledger(simulated) -> pd.DataFrame:
+    _, results, _ = simulated
+    return _latest(results, "ledger_monthly", "record_key")
+
+
+def test_every_month_is_closed_once_with_all_its_rows(simulated, ledger) -> None:
+    _, results, _ = simulated
+    overtime = _latest(results, "overtime_and_contractor_spend", "record_key")
+    months = pd.date_range(DATA_START, "2026-10-01", freq="MS").strftime("%Y-%m-%d")
+
+    for month in months:
+        assert (overtime["month_start_date"] == month).sum() == 5, month
+        assert (ledger["month_start_date"] == month).sum() == 2 + 5 * 4, month
+
+
+def test_the_ledger_books_the_bill_to_each_division(bill, ledger) -> None:
+    october = bill[bill["BillingPeriodStart"].str.startswith("2026-10")]
+    division = october["Tags"].map(lambda tags: json.loads(tags).get("division", "DIV-ENG"))
+    billed = october.groupby(division)["BilledCost"].sum()
+    booked = ledger[
+        (ledger["month_start_date"] == "2026-10-01")
+        & (ledger["account_category"] == "Cloud and AI expense")
+    ].set_index("division_id")["actual_amount_usd"]
+
+    pd.testing.assert_series_equal(
+        booked.sort_index(), billed.sort_index().round(2), check_names=False, atol=0.01
+    )
+
+
+def test_the_planned_hire_is_decided_once(simulated) -> None:
+    _, results, _ = simulated
+    headcount = _latest(results, "headcount_plan", "record_key")
+    support = headcount[
+        (headcount["division_id"] == "DIV-SUPPORT")
+        & (headcount["month_start_date"] >= "2026-07-01")
+    ]
+
+    assert (support["planned_headcount"] == 3).all()
+    assert support["actual_headcount"].nunique() == 1

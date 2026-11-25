@@ -77,12 +77,22 @@ class QuarterEndSales:
 
 
 @dataclass(frozen=True)
+class CloudBill:
+    """How daily cloud cost moves with the working week (see bill.py)."""
+
+    weekend_factor_by_service_category: dict[str, float]
+    source: str
+    evidence: str
+
+
+@dataclass(frozen=True)
 class Parameters:
     work_patterns: dict[str, WorkPattern]
     weekly_volume: WeeklyVolume
     simulation: SimulationSettings
     ai_usage: AiUsageTail
     sales: QuarterEndSales
+    cloud_bill: CloudBill
 
 
 @cache
@@ -127,6 +137,8 @@ def load_parameters(path: Path = PARAMETERS_PATH) -> Parameters:
     _check_evidence(path, "ai_usage", ai_usage)
     sales = content["sales"]
     _check_evidence(path, "sales", sales)
+    cloud_bill = content["cloud_bill"]
+    _check_evidence(path, "cloud_bill", cloud_bill)
     return Parameters(
         work_patterns=work_patterns,
         weekly_volume=WeeklyVolume(
@@ -156,6 +168,14 @@ def load_parameters(path: Path = PARAMETERS_PATH) -> Parameters:
             extra_discount_percent=float(sales["quarter_end_extra_discount_percent"]),
             source=sales["source"],
             evidence=sales["evidence"],
+        ),
+        cloud_bill=CloudBill(
+            weekend_factor_by_service_category={
+                category: float(factor)
+                for category, factor in cloud_bill["weekend_factor_by_service_category"].items()
+            },
+            source=cloud_bill["source"],
+            evidence=cloud_bill["evidence"],
         ),
     )
 

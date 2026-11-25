@@ -6,8 +6,8 @@
 
 A week is simulated in a fixed order: release what was held for this week; place customers in
 their AI groups when the AI period starts; renewals; sales and marketing; the divisions' own work;
-timesheets. Then the week's checks run (checks.py); a week with any problem is refused with every
-problem named.
+timesheets; the bill; and, in a week a month ends, the month close. Then the week's checks run
+(checks.py); a week with any problem is refused with every problem named.
 
 The simulation starts warm_up_weeks before the first day of data (parameters.toml), so the first
 real week already has open deals, open tickets and customers part-way through their year. The
@@ -25,6 +25,8 @@ from typing import Any
 import pandas as pd
 
 from sunstone.company_simulation.ai_effects import UseCaseDrivers, draw_value_drivers
+from sunstone.company_simulation.bill import COLUMNS as BILL_COLUMNS
+from sunstone.company_simulation.bill import simulate_bill
 from sunstone.company_simulation.calendar import Week
 from sunstone.company_simulation.checks import TABLE_KEYS, check_week
 from sunstone.company_simulation.context import PENDING, WeekContext, date_text
@@ -35,6 +37,7 @@ from sunstone.company_simulation.customers import (
     renew_customers,
     write_customer,
 )
+from sunstone.company_simulation.month_close import close_months, record_monthly_totals
 from sunstone.company_simulation.office_work import simulate_office_work
 from sunstone.company_simulation.parameters import Parameters, load_parameters
 from sunstone.company_simulation.randomness import company_stream
@@ -119,6 +122,29 @@ TABLE_COLUMNS = {
         "week_start_date",
         "hours_worked",
     ),
+    "billing_charges": BILL_COLUMNS,
+    "overtime_and_contractor_spend": (
+        "month_start_date",
+        "division_id",
+        "overtime_hours",
+        "overtime_cost_usd",
+        "contractor_hours",
+        "contractor_cost_usd",
+    ),
+    "headcount_plan": (
+        "month_start_date",
+        "division_id",
+        "planned_headcount",
+        "actual_headcount",
+        "planned_hire_annual_cost_usd",
+    ),
+    "ledger_monthly": (
+        "month_start_date",
+        "division_id",
+        "account_category",
+        "actual_amount_usd",
+        "budget_amount_usd",
+    ),
 }
 
 
@@ -176,10 +202,11 @@ def simulate_week(
     simulate_sales(context)
     simulate_office_work(context)
     simulate_timesheets(context)
+    simulate_bill(context)
+    record_monthly_totals(context, _latest(context.rows))
+    close_months(context)
 
-    rows = {
-        table: _latest_versions(table, table_rows) for table, table_rows in context.rows.items()
-    }
+    rows = _latest(context.rows)
     problems = check_week(week, rows, state)
     if problems:
         raise WeekCheckError(
@@ -196,6 +223,10 @@ def simulate_week(
         time.perf_counter() - started,
     )
     return WeekResult(week=week, tables=tables, rows=rows), state
+
+
+def _latest(rows: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    return {table: _latest_versions(table, table_rows) for table, table_rows in rows.items()}
 
 
 def _latest_versions(table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

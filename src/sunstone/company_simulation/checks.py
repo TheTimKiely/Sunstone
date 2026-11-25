@@ -29,6 +29,12 @@ TABLE_KEYS = {
     "defects": "defect_id",
     "payment_errors": "payment_error_id",
     "timesheet_entries": "timesheet_entry_id",
+    # Tables without an ID column carry a record_key, not written: day and line for a charge,
+    # month and division (and account) for the monthly tables.
+    "billing_charges": "record_key",
+    "overtime_and_contractor_spend": "record_key",
+    "headcount_plan": "record_key",
+    "ledger_monthly": "record_key",
 }
 # The ID kind (state.next_id) behind each prefix, for checking references.
 ID_KIND_BY_PREFIX = {"TASK": "task", "DEAL": "deal", "LEAD": "lead"}
@@ -96,6 +102,17 @@ def check_week(
                 "than its renewal"
             )
 
+    problems += _check_bill(week, rows)
+
+    for table, columns in (
+        ("overtime_and_contractor_spend", ("overtime_hours", "contractor_hours")),
+        ("headcount_plan", ("planned_headcount", "actual_headcount")),
+    ):
+        for row in rows.get(table, []):
+            for column in columns:
+                if row[column] < 0:
+                    problems.append(f"{table} {row['record_key']}: negative {column}")
+
     entries = rows.get("timesheet_entries", [])
     if sorted(entry["employee_id"] for entry in entries) != sorted(employee_ids):
         problems.append(f"timesheet_entries: not one entry per person in week {week.label}")
@@ -120,3 +137,34 @@ def _check_reference(name: str, column: str, value: str, state: SimulationState)
     if kind is None or not number.isdigit() or int(number) >= state.next_id.get(kind, 1):
         return [f"{name}: {column} {value} refers to a record that does not exist"]
     return []
+
+
+def _check_bill(week: Week, rows: dict[str, list[dict[str, Any]]]) -> list[str]:
+    """Every charge falls in the week, costs what it bills, and the AI usage charges add up to
+    exactly the week's AI requests."""
+    problems = []
+    charges = rows.get("billing_charges", [])
+    in_week = _within(week)
+    for charge in charges:
+        name = f"billing_charges {charge['record_key']}"
+        if not in_week(pd.Timestamp(charge["ChargePeriodStart"])):
+            problems.append(f"{name}: charged outside week {week.label}")
+        if charge["EffectiveCost"] != charge["BilledCost"]:
+            problems.append(f"{name}: effective cost is not billed cost")
+        if charge["BilledCost"] < 0:
+            problems.append(f"{name}: negative cost")
+    billed_micro_usd = sum(
+        round(charge["BilledCost"] * MICRO_USD_PER_USD)
+        for charge in charges
+        if charge["ServiceName"] == "Model API"
+    )
+    requested_micro_usd = sum(
+        request["input_cost_micro_usd"] + request["output_cost_micro_usd"]
+        for request in rows.get("ai_usage_events", [])
+    )
+    if billed_micro_usd != requested_micro_usd:
+        problems.append(
+            f"billing_charges: AI usage billed ({billed_micro_usd} micro-USD) differs from the "
+            f"week's AI requests ({requested_micro_usd} micro-USD)"
+        )
+    return problems

@@ -143,3 +143,17 @@ quarter_end_extra_discount_percent = 4.0
 source = """Quarter-end deals and deeper discounts: vendor benchmark, no disclosed sample
 (growthspreeofficial.com, B2B SaaS discount rate benchmarks 2026). The sizes: assumption."""
 evidence = "assumption"
+
+# --- The cloud bill --------------------------------------------------------------------------
+
+[cloud_bill]
+description = """Daily cloud cost moves with the working week: development and test machines are
+switched off at weekends and analytics queries run mostly on working days, while storage costs
+the same every day. Each factor is a day's cost relative to a working day; the factors are
+normalized so a week's total cost is the same as without them."""
+# ServiceCategory = weekend day's cost / working day's cost
+weekend_factor_by_service_category = { Compute = 0.7, Databases = 0.9, Storage = 1.0, Analytics = 0.4 }
+source = """Weekend shutdown of non-production machines is common practice; the factors are an
+assumption. Your own Google Cloud bill shows a VM running every day, which a production machine
+would."""
+evidence = "assumption"
