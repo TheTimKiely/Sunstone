@@ -1,6 +1,6 @@
 # Plan: a dashboard that answers five questions
 
-Status: approved (2026-12-05) with the recommended decisions. Phases 1 and 2 built
+Status: approved (2026-12-05) with the recommended decisions. Phases 1 to 3 built
 (2026-12-05).
 
 ## 1. Why
@@ -137,9 +137,9 @@ medium, low and negative levels, outcome value, evidence level, operational impa
 - **`ai_value_metrics.py`** keeps loading and spend. Its value captured, net value and
   operational impact panels go.
 - **`company_simulation/use_cases.py`:** `headline_value_rule` becomes `other_savings`, with
-  the values none, payment errors caught or rework avoided. This happens in phase 3, because
-  the old pages read `headline_value_rule` until then; in the meantime one mapping in
-  `value_calculations.py` reads the other saving from it.
+  the values `none`, `payment_errors_caught` or `rework_avoided` (built in phase 3, with
+  migration `sql/013_use_case_other_savings.sql`). The `evidence_level` column, which only
+  the old inclusion decision read, goes too.
 - **Pages:**
   - `overview.py` becomes `summary.py`;
   - `impact.py` and `value.py` become `use_cases.py` and `sales_and_renewals.py`;
@@ -149,8 +149,11 @@ medium, low and negative levels, outcome value, evidence level, operational impa
     overtime in the simulated company, so it is the answer key that question 4 should find. It
     just stops being shown as a number.
   - The seed search's level rule (four return levels, each twice) becomes a verdict rule: at
-    least two use cases that pay for themselves and two that cost more, in different teams.
-    This matters only when the history is regenerated; the weekly run does not check it.
+    least two use cases that pay for themselves and two that cost more, in different teams
+    (built in phase 3). It matters only when a seed is chosen again: the existing company was
+    chosen by the level rule, and meets the verdict rule too. The weekly run's
+    `generation_summary.json` records each use case's verdict, and the rule its seed was
+    chosen by.
 - **Tests:**
   - Rewrite `test_value_calculations.py` for the new rules, with small hand-checkable data.
   - Update `test_postgres_ai_value_explorer.py` (the answer sentences),
@@ -176,9 +179,12 @@ Each phase ends with the tests passing, a check in the browser, and a commit to 
      filters it reads, and each filter keeps its choice when you change page.
    - Until phase 3, the old Overview, Impact, Value and Evidence pages stay under "Older
      pages" in the top menu.
-3. **The other pages.** Use cases, Sales and renewals, and How we worked this out. The old
-   Overview, Impact and Value pages are removed, with the rules only they used, and the use
+3. **The other pages (built).** Use cases, Sales and renewals, and How we worked this out. The
+   old Overview, Impact and Value pages are removed, with the rules only they used, and the use
    case catalog's `headline_value_rule` becomes `other_savings`.
+   - How each outcome is shared between use cases is a table on Sales and renewals; How we
+     worked this out explains the method.
+   - Only the Spend page has filters.
 4. **Docs.** `DASHBOARD.md`, the glossary, the decision record and the walkthrough.
 5. **Realistic sales and renewal effects (needs its own go-ahead).**
    - The problem: the simulation plants an 11-point renewal lift, which the dashboard

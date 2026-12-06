@@ -8,6 +8,7 @@ import sys
 import pandas as pd
 import pytest
 
+from sunstone.company_simulation.use_cases import NO_OTHER_SAVINGS
 from sunstone.config import REPO_ROOT
 
 METRICS_DASHBOARD_DIR = REPO_ROOT / "src" / "workloads" / "metrics_dashboard"
@@ -83,5 +84,7 @@ def test_every_use_case_gets_savings_a_verdict_and_how_sure() -> None:
         ).to_numpy()
     )
     # Only invoice checking and code review have an other saving.
-    with_other_savings = savings.loc[savings["other_savings_kind"] != "", "use_case_id"]
+    with_other_savings = savings.loc[
+        savings["other_savings_kind"] != NO_OTHER_SAVINGS, "use_case_id"
+    ]
     assert set(with_other_savings) == {"UC-FIN-01", "UC-ENG-02"}

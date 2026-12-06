@@ -28,9 +28,9 @@ import numpy as np
 import pandas as pd
 
 from sunstone.company_simulation.use_cases import (
-    COST_AVOIDED_PLUS_PAYMENT_ERRORS_CAUGHT,
     CUSTOMER_RENEWAL_GROUP,
-    REWORK_COST_OF_CAUGHT_DEFECTS,
+    PAYMENT_ERRORS_CAUGHT,
+    REWORK_AVOIDED,
 )
 
 logger = logging.getLogger("value_calculations")
@@ -291,15 +291,6 @@ def margin_per_won_deal_usd(tables: dict[str, pd.DataFrame]) -> float:
 #   replacement, from the work we have (a bootstrap). The more re-runs give the same answer as
 #   the data itself, the surer we are.
 
-PAYMENT_ERRORS_CAUGHT = "payment errors caught"
-REWORK_AVOIDED = "rework avoided"
-# Which use cases have an other saving. Read from the headline value rule until the use case
-# catalog gets its own other_savings field, in phase 3 of the plan, when the pages that still
-# read the headline value rule are removed.
-OTHER_SAVINGS_BY_HEADLINE_VALUE_RULE = {
-    COST_AVOIDED_PLUS_PAYMENT_ERRORS_CAUGHT: PAYMENT_ERRORS_CAUGHT,
-    REWORK_COST_OF_CAUGHT_DEFECTS: REWORK_AVOIDED,
-}
 
 CLEAR = "Clear"
 LIKELY = "Likely"
@@ -382,9 +373,9 @@ def extra_amount_caught(
 
 
 def other_savings_kind_by_use_case(tables: dict[str, pd.DataFrame]) -> pd.Series:
-    """Each use case's other saving (payment errors caught, rework avoided), or "" for none."""
-    rules = tables["use_cases"].set_index("use_case_id")["headline_value_rule"]
-    return rules.map(OTHER_SAVINGS_BY_HEADLINE_VALUE_RULE).fillna("")
+    """Each use case's other saving, as the use case catalog records it: PAYMENT_ERRORS_CAUGHT,
+    REWORK_AVOIDED or NO_OTHER_SAVINGS."""
+    return tables["use_cases"].set_index("use_case_id")["other_savings"]
 
 
 def _caught_by_task(tables: dict[str, pd.DataFrame], costs: pd.DataFrame) -> pd.Series:

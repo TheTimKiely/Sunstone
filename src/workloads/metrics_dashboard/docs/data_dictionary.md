@@ -54,12 +54,11 @@ projects; the mock company has 10 employees and 4 projects.
 | `project` | The project ID it belongs to | `PRJ-SUPPORT-01` |
 | `ai_tool` | The AI assistant used. Both use cases in a division use the same assistant, so each employee's seat is shared by two use cases. | Support reply assistant |
 | `value_unit` | What one unit of output is | Ticket resolved |
-| `headline_value_rule` | How the headline value per unit is measured: `cost_avoided`, `agency_price`, `cost_avoided_at_contractor_rate`, `rework_cost_of_caught_defects` or `cost_avoided_plus_payment_errors_caught` | `cost_avoided` |
+| `other_savings` | Money the use case saves directly, apart from staff time, against its comparison group: `payment_errors_caught` (invoice and expense checking), `rework_avoided` (defects caught in code review) or `none` | `none` |
 | `outcome_metric` | The business outcome compared with the no-AI group, if any: `renewal_rate`, `win_rate` or `lead_to_won_deal_rate` | `renewal_rate` |
 | `outcome_margin_source` | The table and column that give the margin per outcome | `customer_subscriptions.annual_margin_usd` |
 | `outcome_credit_group` | Use cases that share one outcome: `customer_renewal` (split equally) or `deal_won` (split by Shapley values) | `customer_renewal` |
-| `evidence_level` | The share of the outcome value's likely range that must clear zero before it changes the headline | 0.9 |
-| `realization_rate` | The share of saved hours that became money, used by the value view. Drawn at random by the generator; a real company would measure it from finance data. | 0.57 |
+| `realization_rate` | The share of hours saved with AI that the simulated company turns into less overtime, fewer contractor hours and hires it does not need: what the dashboard's cash saved (question 4) should find. Drawn at random by the generator, and not read by the dashboard; a real company would not know it. | 0.57 |
 
 ## `divisions` (5 rows)
 

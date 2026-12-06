@@ -26,11 +26,10 @@ def use_cases() -> pd.DataFrame:
         {
             "use_case_id": ["UC-A", "UC-B"],
             "division": ["DIV-X", "DIV-X"],
-            "headline_value_rule": ["cost_avoided", "cost_avoided"],
+            "other_savings": ["none", "none"],
             "realization_rate": [0.5, 0.5],
             "outcome_credit_group": ["", ""],
             "outcome_metric": ["", ""],
-            "evidence_level": [0.9, 0.9],
         }
     )
 
@@ -306,26 +305,26 @@ def test_divisions_with_different_ai_period_starts_are_refused() -> None:
 
 # --- The five questions: savings, cash saved, and the effect on sales and renewals ---------------
 # The rules are in docs/dashboard_five_questions_plan.md, section 4.
-def one_use_case(headline_value_rule: str = "cost_avoided") -> pd.DataFrame:
+def one_use_case(other_savings: str = "none") -> pd.DataFrame:
     return pd.DataFrame(
         {
             "use_case_id": ["UC-A"],
             "division": ["DIV-X"],
-            "headline_value_rule": [headline_value_rule],
+            "other_savings": [other_savings],
         }
     )
 
 
 def savings_example(
     tasks: list[dict],
-    headline_value_rule: str = "cost_avoided",
+    other_savings: str = "none",
     usage: dict[str, float] | None = None,
     **extra_tables: pd.DataFrame,
 ) -> pd.Series:
     """The one use case's savings row. EMP-1 costs $50 an hour and EMP-2 $80, both in DIV-X; EMP-1
     has a $40 AI seat in May 2026, which goes to UC-A as the division's only use case."""
     tables = example_tables(tasks, usage)
-    tables["use_cases"] = one_use_case(headline_value_rule)
+    tables["use_cases"] = one_use_case(other_savings)
     tables["employees"] = pd.DataFrame(
         {
             "employee_id": ["EMP-1", "EMP-2"],
@@ -364,7 +363,6 @@ def test_hours_and_staff_time_saved_are_per_piece_of_work_times_the_pieces_done_
 def test_each_persons_own_hourly_cost_is_used_not_a_contractor_rate() -> None:
     savings = savings_example(
         [task("T1"), holdout_task("T2", employee_id="EMP-2")],
-        headline_value_rule="cost_avoided_at_contractor_rate",
         overtime_and_contractor_spend=pd.DataFrame(
             {"division_id": ["DIV-X"], "contractor_cost_usd": [1000.0], "contractor_hours": [10.0]}
         ),
@@ -393,7 +391,7 @@ def test_redoing_counts_against_its_piece_at_the_hourly_cost_of_whoever_redid_it
 def test_payment_errors_caught_beyond_the_comparison_group_are_other_savings() -> None:
     savings = savings_example(
         [task("T1"), holdout_task("T2"), holdout_task("T3")],
-        headline_value_rule="cost_avoided_plus_payment_errors_caught",
+        other_savings=vc.PAYMENT_ERRORS_CAUGHT,
         payment_errors=pd.DataFrame(
             {
                 "task_id": ["T1", "T1", "T2"],
@@ -412,7 +410,7 @@ def test_payment_errors_caught_beyond_the_comparison_group_are_other_savings() -
 def test_rework_avoided_is_defects_caught_at_the_teams_average_hourly_cost() -> None:
     savings = savings_example(
         [task("T1"), holdout_task("T2")],
-        headline_value_rule="rework_cost_of_caught_defects",
+        other_savings=vc.REWORK_AVOIDED,
         defects=pd.DataFrame(
             {
                 "code_review_task_id": ["T1", "T1", "T2"],

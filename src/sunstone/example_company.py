@@ -404,9 +404,8 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
             "project_id": row["project"],
             "ai_tool": row["ai_tool"],
             "value_unit": row["value_unit"],
-            "headline_value_rule": row["headline_value_rule"],
+            "other_savings": row["other_savings"],
             "outcome_metric": text_or_none(row["outcome_metric"]),
-            "evidence_level": Decimal(row["evidence_level"]),
             "realization_rate": Decimal(row["realization_rate"]),
             # Where the outcome's margin comes from, kept for the value calculations.
             "metadata": json.dumps(
@@ -426,12 +425,11 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
         """
         INSERT INTO sunstone.dim_use_case (
             use_case_id, name, division_id, project_id, ai_tool, value_unit,
-            headline_value_rule, outcome_metric, evidence_level, realization_rate, metadata,
-            display_order
+            other_savings, outcome_metric, realization_rate, metadata, display_order
         ) VALUES (
             %(use_case_id)s, %(name)s, %(division_id)s, %(project_id)s, %(ai_tool)s,
-            %(value_unit)s, %(headline_value_rule)s, %(outcome_metric)s, %(evidence_level)s,
-            %(realization_rate)s, %(metadata)s, %(display_order)s
+            %(value_unit)s, %(other_savings)s, %(outcome_metric)s, %(realization_rate)s,
+            %(metadata)s, %(display_order)s
         )
         ON CONFLICT (use_case_id) DO UPDATE SET
             name = EXCLUDED.name,
@@ -439,9 +437,8 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
             project_id = EXCLUDED.project_id,
             ai_tool = EXCLUDED.ai_tool,
             value_unit = EXCLUDED.value_unit,
-            headline_value_rule = EXCLUDED.headline_value_rule,
+            other_savings = EXCLUDED.other_savings,
             outcome_metric = EXCLUDED.outcome_metric,
-            evidence_level = EXCLUDED.evidence_level,
             realization_rate = EXCLUDED.realization_rate,
             display_order = EXCLUDED.display_order,
             -- Merge, so keys other loads put in metadata are kept.

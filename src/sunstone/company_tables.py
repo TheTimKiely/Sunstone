@@ -49,15 +49,15 @@ SELECT
     project_id AS project,
     ai_tool,
     value_unit,
-    headline_value_rule,
+    other_savings,
     outcome_metric,
     metadata ->> 'outcome_margin_source' AS outcome_margin_source,
     metadata ->> 'outcome_credit_group' AS outcome_credit_group,
-    evidence_level,
     realization_rate
 FROM sunstone.dim_use_case
--- Only use cases with value rules: the company's, not ones added for real resources alone.
-WHERE headline_value_rule IS NOT NULL
+-- Only the company's use cases, which all say whether they have an other saving (if only
+-- "none"); not ones added for real resources alone.
+WHERE other_savings IS NOT NULL
 -- The organization's reporting order, which the results follow.
 ORDER BY display_order NULLS LAST, use_case_id
 """,
