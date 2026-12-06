@@ -8,10 +8,12 @@ the two sources hold the same charges.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import sys
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -152,3 +154,31 @@ def test_every_dashboard_panel_is_the_same(tables_from_both_sources) -> None:
                 metrics.build_net_value_panel(from_files, group_by, basis),
                 metrics.build_net_value_panel(from_database, group_by, basis),
             )
+
+
+def test_the_five_answers_are_the_same(tables_from_both_sources) -> None:
+    """The rules behind the dashboard's five questions give the same answers from either source."""
+    from_files, from_database = tables_from_both_sources
+    pd.testing.assert_frame_equal(
+        calculations.use_case_savings(from_files),
+        calculations.use_case_savings(from_database),
+        check_exact=False,
+        rtol=RELATIVE_TOLERANCE,
+    )
+    pd.testing.assert_frame_equal(
+        calculations.cash_saved(from_files),
+        calculations.cash_saved(from_database),
+        check_exact=False,
+        rtol=RELATIVE_TOLERANCE,
+    )
+    for effect in (calculations.effect_on_renewals, calculations.effect_on_deals):
+        from_files_effect, from_database_effect = effect(from_files), effect(from_database)
+        for field in dataclasses.fields(from_files_effect):
+            in_files = getattr(from_files_effect, field.name)
+            in_database = getattr(from_database_effect, field.name)
+            if isinstance(in_files, str):
+                assert in_files == in_database, f"{effect.__name__}: {field.name}"
+            else:
+                assert np.allclose(in_files, in_database, rtol=RELATIVE_TOLERANCE), (
+                    f"{effect.__name__}: {field.name}"
+                )

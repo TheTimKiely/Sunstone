@@ -61,3 +61,26 @@ def test_the_five_outcome_values_have_ranges_and_decisions() -> None:
 
 def test_every_table_is_present() -> None:
     assert all((DATA_DIR / f"{name}.csv").exists() for name in TABLE_NAMES)
+
+
+def test_every_use_case_gets_savings_a_verdict_and_how_sure() -> None:
+    savings = vc.use_case_savings(committed_tables())
+
+    assert len(savings) == 10
+    assert savings[["hours_saved", "savings_minus_ai_cost_usd"]].notna().all().all()
+    assert set(savings["verdict"]) <= {
+        vc.PAYS_FOR_ITSELF,
+        vc.COSTS_MORE_THAN_IT_SAVES,
+        vc.TOO_EARLY_TO_TELL,
+    }
+    # Savings minus AI cost is staff time saved plus other savings, less AI spend.
+    assert savings["savings_minus_ai_cost_usd"].to_numpy() == pytest.approx(
+        (
+            savings["staff_time_saved_usd"]
+            + savings["other_savings_usd"]
+            - savings["ai_spend_usd"]
+        ).to_numpy()
+    )
+    # Only invoice checking and code review have an other saving.
+    with_other_savings = savings.loc[savings["other_savings_kind"] != "", "use_case_id"]
+    assert set(with_other_savings) == {"UC-FIN-01", "UC-ENG-02"}

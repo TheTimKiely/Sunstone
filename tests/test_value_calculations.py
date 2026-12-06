@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import sys
 
 import numpy as np
@@ -377,3 +378,256 @@ def test_a_higher_evidence_level_is_stricter_for_gains_and_losses_alike(sign: in
 
     assert loose.included
     assert not strict.included
+
+
+# --- The five questions: savings, cash saved, and the effect on sales and renewals ---------------
+# The rules are in docs/dashboard_five_questions_plan.md, section 4.
+def one_use_case(headline_value_rule: str = "cost_avoided") -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "use_case_id": ["UC-A"],
+            "division": ["DIV-X"],
+            "headline_value_rule": [headline_value_rule],
+        }
+    )
+
+
+def savings_example(
+    tasks: list[dict],
+    headline_value_rule: str = "cost_avoided",
+    usage: dict[str, float] | None = None,
+    **extra_tables: pd.DataFrame,
+) -> pd.Series:
+    """The one use case's savings row. EMP-1 costs $50 an hour and EMP-2 $80, both in DIV-X; EMP-1
+    has a $40 AI seat in May 2026, which goes to UC-A as the division's only use case."""
+    tables = example_tables(tasks, usage)
+    tables["use_cases"] = one_use_case(headline_value_rule)
+    tables["employees"] = pd.DataFrame(
+        {
+            "employee_id": ["EMP-1", "EMP-2"],
+            "division_id": ["DIV-X", "DIV-X"],
+            "loaded_hourly_rate_usd": [50.0, 80.0],
+        }
+    )
+    tables.update(extra_tables)
+    return vc.use_case_savings(tables).iloc[0]
+
+
+def holdout_task(task_id: str, **values) -> dict:
+    return task(task_id, assignment_group="holdout", **values)
+
+
+def test_hours_and_staff_time_saved_are_per_piece_of_work_times_the_pieces_done_with_ai() -> None:
+    savings = savings_example(
+        [
+            task("T1"),
+            task("T2"),
+            task("T3", quality_status="abandoned"),  # not a piece, but its hour counts
+            holdout_task("T4", hands_on_hours=2.0),
+            holdout_task("T5", hands_on_hours=2.0),
+        ],
+        usage={"T1": 2.0},
+    )
+
+    # With AI: 3 hours for 2 pieces = 1.5 an hour each. Without: 4 hours for 2 pieces = 2.0.
+    assert (savings["pieces_with_ai"], savings["pieces_without_ai"]) == (2, 2)
+    assert savings["hours_saved"] == pytest.approx(1.0)  # (2.0 - 1.5) x 2 pieces
+    assert savings["staff_time_saved_usd"] == pytest.approx(50.0)  # 1 hour at $50
+    assert savings["ai_spend_usd"] == pytest.approx(42.0)  # the $40 seat and $2 of usage
+    assert savings["savings_minus_ai_cost_usd"] == pytest.approx(8.0)
+
+
+def test_each_persons_own_hourly_cost_is_used_not_a_contractor_rate() -> None:
+    savings = savings_example(
+        [task("T1"), holdout_task("T2", employee_id="EMP-2")],
+        headline_value_rule="cost_avoided_at_contractor_rate",
+        overtime_and_contractor_spend=pd.DataFrame(
+            {"division_id": ["DIV-X"], "contractor_cost_usd": [1000.0], "contractor_hours": [10.0]}
+        ),
+    )
+
+    # One hour each: $80 without AI (EMP-2) against $50 with AI (EMP-1). At a $100 contractor
+    # rate for both, the saving would have been zero.
+    assert savings["hours_saved"] == pytest.approx(0.0)
+    assert savings["staff_time_saved_usd"] == pytest.approx(30.0)
+
+
+def test_redoing_counts_against_its_piece_at_the_hourly_cost_of_whoever_redid_it() -> None:
+    savings = savings_example(
+        [
+            task("T1", quality_status="after_rework"),
+            task("T2", quality_status=None, rework_of_task_id="T1", employee_id="EMP-2"),
+            holdout_task("T3", hands_on_hours=2.0),
+        ]
+    )
+
+    # Both groups took 2 hours for their one piece, but the redoing hour cost $80, not $50.
+    assert savings["hours_saved"] == pytest.approx(0.0)
+    assert savings["staff_time_saved_usd"] == pytest.approx(100.0 - 130.0)
+
+
+def test_payment_errors_caught_beyond_the_comparison_group_are_other_savings() -> None:
+    savings = savings_example(
+        [task("T1"), holdout_task("T2"), holdout_task("T3")],
+        headline_value_rule="cost_avoided_plus_payment_errors_caught",
+        payment_errors=pd.DataFrame(
+            {
+                "task_id": ["T1", "T1", "T2"],
+                "error_amount_usd": [100.0, 500.0, 40.0],
+                "was_caught": [True, False, True],  # a missed error saves nothing
+            }
+        ),
+    )
+
+    # $100 caught per piece with AI, against $40 over 2 pieces = $20 without, for 1 piece.
+    assert savings["other_savings_kind"] == vc.PAYMENT_ERRORS_CAUGHT
+    assert savings["other_savings_usd"] == pytest.approx(80.0)
+    assert savings["savings_minus_ai_cost_usd"] == pytest.approx(80.0 - 40.0)  # less the seat
+
+
+def test_rework_avoided_is_defects_caught_at_the_teams_average_hourly_cost() -> None:
+    savings = savings_example(
+        [task("T1"), holdout_task("T2")],
+        headline_value_rule="rework_cost_of_caught_defects",
+        defects=pd.DataFrame(
+            {
+                "code_review_task_id": ["T1", "T1", "T2"],
+                "was_caught_in_review": [True, False, True],
+                "rework_hours_if_not_caught": [2.0, 5.0, 1.0],
+            }
+        ),
+    )
+
+    # The team's average hourly cost is ($50 + $80) / 2 = $65: 2 hours caught with AI, 1 without.
+    assert savings["other_savings_kind"] == vc.REWORK_AVOIDED
+    assert savings["other_savings_usd"] == pytest.approx((2.0 - 1.0) * 65.0)
+
+
+def test_a_steady_saving_is_clear() -> None:
+    savings = savings_example(
+        [task(f"A{number}") for number in range(20)]
+        + [holdout_task(f"H{number}", hands_on_hours=2.0) for number in range(20)]
+    )
+
+    # Every re-run draws pieces that all took 1 hour with AI and 2 without, so all agree.
+    assert savings["savings_minus_ai_cost_usd"] == pytest.approx(20 * 50.0 - 40.0)
+    assert savings["share_of_reruns_agreeing"] == 1.0
+    assert (savings["how_sure"], savings["verdict"]) == (vc.CLEAR, vc.PAYS_FOR_ITSELF)
+
+
+def test_a_use_case_without_a_comparison_group_is_refused() -> None:
+    with pytest.raises(ValueError, match="no finished pieces of work in the holdout group"):
+        savings_example([task("T1"), holdout_task("T2", quality_status="abandoned")])
+
+
+@pytest.mark.parametrize(
+    ("share", "label"),
+    [
+        (1.0, vc.CLEAR),
+        (0.95, vc.CLEAR),  # 19 in 20
+        (0.949, vc.LIKELY),
+        (0.75, vc.LIKELY),  # 3 in 4
+        (0.749, vc.TOO_EARLY_TO_TELL),
+        (0.0, vc.TOO_EARLY_TO_TELL),
+    ],
+)
+def test_how_sure(share: float, label: str) -> None:
+    assert vc.how_sure(share) == label
+
+
+@pytest.mark.parametrize(
+    ("savings_minus_ai_cost", "how_sure", "verdict"),
+    [
+        (100.0, vc.CLEAR, vc.PAYS_FOR_ITSELF),
+        (-5.0, vc.LIKELY, vc.COSTS_MORE_THAN_IT_SAVES),
+        (100.0, vc.TOO_EARLY_TO_TELL, vc.TOO_EARLY_TO_TELL),
+    ],
+)
+def test_verdict(savings_minus_ai_cost: float, how_sure: str, verdict: str) -> None:
+    assert vc.verdict(savings_minus_ai_cost, how_sure) == verdict
+
+
+def test_re_runs_agree_when_on_the_same_side_of_zero() -> None:
+    reruns = np.array([5.0, -1.0, np.nan, 3.0])  # NaN: a re-run that drew no pieces of work
+
+    assert vc.share_of_reruns_agreeing(10.0, reruns) == 0.5
+    assert vc.share_of_reruns_agreeing(-10.0, reruns) == 0.25
+    assert vc.share_of_reruns_agreeing(0.0, reruns) == 0.0
+
+
+def test_cash_saved_is_overtime_and_contractor_spend_below_the_average_month_before_ai() -> None:
+    months = pd.to_datetime(["2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"])
+    tables = {
+        "measurement_periods": AI_PERIOD_FROM_MAY,
+        "overtime_and_contractor_spend": pd.DataFrame(
+            {
+                "division_id": ["DIV-X"] * 4,
+                "month_start_date": months,
+                "overtime_cost_usd": [100.0, 100.0, 70.0, 100.0],
+                "contractor_cost_usd": [0.0, 20.0, 20.0, 0.0],
+            }
+        ),
+        "headcount_plan": pd.DataFrame(
+            {
+                "division_id": ["DIV-X"] * 2,
+                "month_start_date": months[2:],
+                "planned_headcount": [5, 5],
+                "actual_headcount": [4, 6],  # one hire not needed in May; June over plan
+                "planned_hire_annual_cost_usd": [120_000.0, 120_000.0],
+            }
+        ),
+    }
+
+    cash = vc.cash_saved(tables).loc["DIV-X"]
+
+    # The average month before AI cost $110; May cost $90 and June $100.
+    assert cash["overtime_and_contractor_saving_usd"] == pytest.approx(20.0 + 10.0)
+    # A month of the $120,000 hire; going over plan in June does not count against it.
+    assert cash["avoided_hire_saving_usd"] == pytest.approx(10_000.0)
+    assert cash["cash_saved_usd"] == pytest.approx(10_030.0)
+
+
+def test_extra_customers_renewed_and_a_year_of_their_margin() -> None:
+    subscriptions = pd.DataFrame(
+        {
+            "renewal_date": ["2026-06-01"] * 9,
+            "renewal_outcome": ["Renewed"] * 3
+            + ["Cancelled"]
+            + ["Renewed"] * 2
+            + ["Cancelled"] * 2
+            + ["Pending"],
+            "assignment_group": ["ai_supported"] * 4 + ["holdout"] * 4 + ["ai_supported"],
+            "annual_margin_usd": [1000.0] * 9,
+        }
+    )
+
+    effect = vc.effect_on_renewals(
+        {"customer_subscriptions": subscriptions, "measurement_periods": AI_PERIOD_FROM_MAY}
+    )
+
+    assert (effect.customers_with_ai, effect.customers_without_ai) == (4, 4)
+    assert effect.pending_renewals == 1
+    assert (effect.renewal_rate_with_ai, effect.renewal_rate_without_ai) == (0.75, 0.5)
+    assert effect.extra_customers_renewed == pytest.approx(1.0)  # (0.75 - 0.5) x 4 customers
+    assert effect.margin_of_extra_customers_usd == pytest.approx(1000.0)
+
+
+def test_extra_deals_won_are_beyond_what_the_no_ai_win_rate_predicts() -> None:
+    rows = []
+    for flags in itertools.product(["ai_supported", "holdout"], repeat=3):
+        # With no AI tool: 4 deals, 1 won. Every other combination: 2 deals, 1 won.
+        outcomes = (
+            ["Won", "Lost", "Lost", "Lost"] if set(flags) == {"holdout"} else ["Won", "Lost"]
+        )
+        for outcome in outcomes:
+            rows.append((*flags, outcome, 1000.0))
+    deals = pd.DataFrame(
+        rows, columns=[*vc.DEAL_WON_FLAG_COLUMNS, "deal_outcome", "deal_margin_usd"]
+    )
+
+    effect = vc.effect_on_deals({"sales_deals": deals})
+
+    assert (effect.deals_with_ai_tools, effect.deals_with_no_ai_tool) == (14, 4)
+    assert (effect.win_rate_with_ai_tools, effect.win_rate_with_no_ai_tool) == (0.5, 0.25)
+    assert effect.extra_deals_won == pytest.approx(7 - 0.25 * 14)  # won, less those predicted
+    assert effect.margin_of_extra_deals_usd == pytest.approx(3.5 * 1000.0)

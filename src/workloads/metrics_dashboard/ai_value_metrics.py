@@ -400,41 +400,11 @@ def build_operational_impact_panel(
 # Panel 3: value captured (dollars)
 # --------------------------------------------------------------------------
 def calculate_labor_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Overtime and contractor cost below the baseline run rate, plus planned hires that were not needed."""
-    spend = tables["overtime_and_contractor_spend"]
-    spend = spend.assign(
-        extra_labor_cost_usd=spend["overtime_cost_usd"] + spend["contractor_cost_usd"]
-    )
-    ai_period_start = value_calculations.ai_period_start(tables)
-    is_ai_period = spend["month_start_date"] >= ai_period_start
-    baseline_monthly_cost = (
-        spend[~is_ai_period].groupby("division_id")["extra_labor_cost_usd"].mean()
-    )
-    ai_period_spend = spend[is_ai_period]
-    overtime_and_contractor_saving = (
-        (
-            ai_period_spend["division_id"].map(baseline_monthly_cost)
-            - ai_period_spend["extra_labor_cost_usd"]
-        )
-        .groupby(ai_period_spend["division_id"])
-        .sum()
-    )
-
-    plan = tables["headcount_plan"]
-    plan = plan[plan["month_start_date"] >= ai_period_start]
-    hires_not_needed = (plan["planned_headcount"] - plan["actual_headcount"]).clip(lower=0)
-    avoided_hire_saving = (
-        (hires_not_needed * plan["planned_hire_annual_cost_usd"] / 12)
-        .groupby(plan["division_id"])
-        .sum()
-    )
-
-    return pd.DataFrame(
-        {
-            "overtime_and_contractor_saving_usd": overtime_and_contractor_saving,
-            "avoided_hire_saving_usd": avoided_hire_saving,
-        }
-    )
+    """Overtime and contractor cost below the baseline run rate, plus planned hires that were not
+    needed: the two parts of cash saved, defined once in value_calculations.cash_saved."""
+    return value_calculations.cash_saved(tables)[
+        ["overtime_and_contractor_saving_usd", "avoided_hire_saving_usd"]
+    ]
 
 
 def calculate_extra_sales_margin(tables: dict[str, pd.DataFrame], comparison_basis: str) -> float:
