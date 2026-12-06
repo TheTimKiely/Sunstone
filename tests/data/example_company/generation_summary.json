@@ -44,12 +44,12 @@
         "token_cost_share_of_labor_saved": 0.9501,
         "realization_rate": 0.791,
         "replaceable_time_share": 0.7242,
-        "outcome_lift": 0.0859,
+        "outcome_lift": 0.026,
         "catch_rate_lift": 0.0,
         "trend": "",
         "review_minutes_per_unit": 21.7809
       },
-      "savings_minus_ai_cost_usd": -549.0,
+      "savings_minus_ai_cost_usd": 928.08,
       "how_sure": "Too early to tell",
       "verdict": "Too early to tell"
     },
@@ -62,14 +62,14 @@
         "token_cost_share_of_labor_saved": 0.1265,
         "realization_rate": 0.6385,
         "replaceable_time_share": 0.4767,
-        "outcome_lift": 0.0281,
+        "outcome_lift": 0.0095,
         "catch_rate_lift": 0.0,
         "trend": "declining",
         "review_minutes_per_unit": 35.4969
       },
-      "savings_minus_ai_cost_usd": 471.29,
-      "how_sure": "Too early to tell",
-      "verdict": "Too early to tell"
+      "savings_minus_ai_cost_usd": -2132.94,
+      "how_sure": "Clear",
+      "verdict": "Costs more than it saves"
     },
     "UC-SALES-01": {
       "drivers": {
@@ -80,13 +80,13 @@
         "token_cost_share_of_labor_saved": 0.7659,
         "realization_rate": 0.4013,
         "replaceable_time_share": 0.655,
-        "outcome_lift": 0.0555,
+        "outcome_lift": 0.0173,
         "catch_rate_lift": 0.0,
         "trend": "",
         "review_minutes_per_unit": 27.4821
       },
-      "savings_minus_ai_cost_usd": 13714.92,
-      "how_sure": "Clear",
+      "savings_minus_ai_cost_usd": 6363.91,
+      "how_sure": "Likely",
       "verdict": "Pays for itself"
     },
     "UC-SALES-02": {
@@ -98,13 +98,13 @@
         "token_cost_share_of_labor_saved": 1.4132,
         "realization_rate": 0.7368,
         "replaceable_time_share": 0.6937,
-        "outcome_lift": 0.0506,
+        "outcome_lift": 0.0159,
         "catch_rate_lift": 0.0,
         "trend": "improving",
         "review_minutes_per_unit": 10.8699
       },
-      "savings_minus_ai_cost_usd": 3633.52,
-      "how_sure": "Clear",
+      "savings_minus_ai_cost_usd": 2300.21,
+      "how_sure": "Likely",
       "verdict": "Pays for itself"
     },
     "UC-MKT-01": {
@@ -134,12 +134,12 @@
         "token_cost_share_of_labor_saved": 0.1119,
         "realization_rate": 0.8801,
         "replaceable_time_share": 0.3271,
-        "outcome_lift": -0.0305,
+        "outcome_lift": -0.0073,
         "catch_rate_lift": 0.0,
         "trend": "",
         "review_minutes_per_unit": 6.7649
       },
-      "savings_minus_ai_cost_usd": -1406.74,
+      "savings_minus_ai_cost_usd": -1577.07,
       "how_sure": "Clear",
       "verdict": "Costs more than it saves"
     },

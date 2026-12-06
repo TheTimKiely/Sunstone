@@ -2,7 +2,7 @@ customer_id,subscription_start_date,monthly_recurring_revenue_usd,renewal_date,r
 CUST-0001,2022-01-22,1220.0,2026-01-22,Renewed,,,ai_supported,9369.6
 CUST-0002,2022-02-16,2520.0,2026-02-16,Renewed,,,ai_supported,19353.6
 CUST-0003,2025-01-27,670.0,2026-01-27,Renewed,,,ai_supported,5145.6
-CUST-0004,2024-11-15,720.0,2026-11-15,Renewed,,,ai_supported,5529.6
+CUST-0004,2024-11-15,720.0,2026-11-15,Cancelled,2026-11-15,Switched to a competitor,ai_supported,5529.6
 CUST-0005,2023-07-12,450.0,2026-07-12,Renewed,,,ai_supported,3456.0
 CUST-0006,2022-06-08,610.0,2026-06-08,Renewed,,,ai_supported,4684.8
 CUST-0007,2023-06-11,1390.0,2026-06-11,Renewed,,,ai_supported,10675.2
@@ -44,15 +44,15 @@ CUST-0044,2024-10-19,560.0,2026-10-19,Renewed,,,holdout,4300.8
 CUST-0045,2024-05-13,1130.0,2026-05-13,Renewed,,,ai_supported,8678.4
 CUST-0046,2024-01-21,400.0,2026-01-21,Renewed,,,ai_supported,3072.0
 CUST-0047,2024-01-20,1610.0,2026-01-20,Renewed,,,ai_supported,12364.8
-CUST-0048,2024-10-08,700.0,2026-10-08,Renewed,,,ai_supported,5376.0
+CUST-0048,2024-10-08,700.0,2026-10-08,Cancelled,2026-10-08,Slow support response,ai_supported,5376.0
 CUST-0049,2023-05-01,890.0,2026-05-01,Cancelled,2026-05-01,Missing feature,ai_supported,6835.2
 CUST-0050,2025-03-20,630.0,2026-03-20,Renewed,,,ai_supported,4838.4
 CUST-0051,2022-05-06,1560.0,2026-05-06,Renewed,,,holdout,11980.8
-CUST-0052,2025-05-18,810.0,2026-05-18,Renewed,,,ai_supported,6220.8
+CUST-0052,2025-05-18,810.0,2026-05-18,Cancelled,2026-05-18,Slow support response,ai_supported,6220.8
 CUST-0053,2022-02-06,590.0,2026-02-06,Renewed,,,ai_supported,4531.2
 CUST-0054,2024-08-15,430.0,2026-08-15,Renewed,,,ai_supported,3302.4
 CUST-0055,2022-01-10,350.0,2026-01-10,Renewed,,,ai_supported,2688.0
-CUST-0056,2023-07-07,1260.0,2026-07-07,Renewed,,,ai_supported,9676.8
+CUST-0056,2023-07-07,1260.0,2026-07-07,Cancelled,2026-07-07,Switched to a competitor,ai_supported,9676.8
 CUST-0057,2022-07-28,1070.0,2026-07-28,Renewed,,,ai_supported,8217.6
 CUST-0058,2023-01-16,1020.0,2026-01-16,Renewed,,,holdout,7833.6
 CUST-0059,2025-02-19,1080.0,2026-02-19,Renewed,,,ai_supported,8294.4
@@ -78,7 +78,7 @@ CUST-0078,2024-11-27,810.0,2025-11-27,Cancelled,2025-11-27,Slow support response
 CUST-0079,2022-12-23,1140.0,2025-12-23,Renewed,,,ai_supported,8755.2
 CUST-0080,2024-04-03,870.0,2026-04-03,Renewed,,,holdout,6681.6
 CUST-0081,2025-02-11,1070.0,2026-02-11,Renewed,,,ai_supported,8217.6
-CUST-0082,2024-10-11,1180.0,2026-10-11,Renewed,,,holdout,9062.4
+CUST-0082,2024-10-11,1180.0,2026-10-11,Cancelled,2026-10-11,Budget cut,holdout,9062.4
 CUST-0083,2024-12-28,620.0,2025-12-28,Renewed,,,ai_supported,4761.6
 CUST-0084,2024-06-25,930.0,2026-06-25,Renewed,,,ai_supported,7142.4
 CUST-0085,2024-03-03,1460.0,2026-03-03,Cancelled,2026-03-03,Slow support response,not_applicable,11212.8
@@ -94,10 +94,10 @@ CUST-0094,2022-02-21,850.0,2026-02-21,Renewed,,,ai_supported,6528.0
 CUST-0095,2024-05-19,570.0,2026-05-19,Renewed,,,ai_supported,4377.6
 CUST-0096,2023-11-05,570.0,2026-11-05,Renewed,,,ai_supported,4377.6
 CUST-0097,2024-03-17,630.0,2026-03-17,Renewed,,,holdout,4838.4
-CUST-0098,2024-05-22,1000.0,2026-05-22,Renewed,,,holdout,7680.0
+CUST-0098,2024-05-22,1000.0,2026-05-22,Cancelled,2026-05-22,Slow support response,holdout,7680.0
 CUST-0099,2023-03-10,710.0,2026-03-10,Renewed,,,holdout,5452.8
 CUST-0100,2024-08-12,330.0,2026-08-12,Renewed,,,ai_supported,2534.4
-CUST-0101,2022-07-09,1300.0,2026-07-09,Renewed,,,holdout,9984.0
+CUST-0101,2022-07-09,1300.0,2026-07-09,Cancelled,2026-07-09,Slow support response,holdout,9984.0
 CUST-0102,2024-05-07,880.0,2026-05-07,Renewed,,,holdout,6758.4
 CUST-0103,2024-06-12,2530.0,2026-06-12,Renewed,,,ai_supported,19430.4
 CUST-0104,2025-08-23,860.0,2026-08-23,Renewed,,,ai_supported,6604.8
@@ -128,12 +128,12 @@ CUST-0130,2022-01-02,650.0,2026-01-02,Renewed,,,holdout,4992.0
 CUST-0132,2023-05-10,2050.0,2026-05-10,Renewed,,,holdout,15744.0
 CUST-0133,2024-06-10,430.0,2026-06-10,Renewed,,,ai_supported,3302.4
 CUST-0134,2023-11-21,510.0,2026-11-21,Renewed,,,ai_supported,3916.8
-CUST-0135,2024-05-13,3150.0,2026-05-13,Renewed,,,ai_supported,24192.0
+CUST-0135,2024-05-13,3150.0,2026-05-13,Cancelled,2026-05-13,Budget cut,ai_supported,24192.0
 CUST-0136,2024-07-25,2940.0,2026-07-25,Renewed,,,ai_supported,22579.2
 CUST-0137,2022-07-22,1080.0,2026-07-22,Renewed,,,holdout,8294.4
 CUST-0138,2024-09-04,650.0,2026-09-04,Renewed,,,ai_supported,4992.0
 CUST-0139,2023-03-17,560.0,2026-03-17,Cancelled,2026-03-17,Missing feature,not_applicable,4300.8
-CUST-0140,2022-07-07,940.0,2026-07-07,Cancelled,2026-07-07,Company closed or acquired,ai_supported,7219.2
+CUST-0140,2022-07-07,940.0,2026-07-07,Renewed,,,ai_supported,7219.2
 CUST-0141,2024-03-05,1450.0,2026-03-05,Renewed,,,ai_supported,11136.0
 CUST-0143,2023-10-01,530.0,2026-10-01,Renewed,,,ai_supported,4070.4
 CUST-0144,2023-07-02,800.0,2026-07-02,Renewed,,,ai_supported,6144.0
@@ -142,7 +142,7 @@ CUST-0146,2024-10-25,1350.0,2026-10-25,Renewed,,,ai_supported,10368.0
 CUST-0147,2023-12-11,1220.0,2025-12-11,Renewed,,,ai_supported,9369.6
 CUST-0148,2023-07-06,540.0,2026-07-06,Renewed,,,ai_supported,4147.2
 CUST-0149,2022-03-13,2000.0,2026-03-13,Renewed,,,ai_supported,15360.0
-CUST-0150,2023-06-28,1870.0,2026-06-28,Renewed,,,ai_supported,14361.6
+CUST-0150,2023-06-28,1870.0,2026-06-28,Cancelled,2026-06-28,Budget cut,ai_supported,14361.6
 CUST-0151,2022-03-01,1450.0,2026-03-01,Renewed,,,ai_supported,11136.0
 CUST-0152,2023-11-25,780.0,2025-11-25,Cancelled,2025-11-25,Company closed or acquired,not_applicable,5990.4
 CUST-0153,2024-07-22,670.0,2026-07-22,Renewed,,,ai_supported,5145.6
@@ -222,14 +222,14 @@ CUST-0228,2022-05-11,750.0,2026-05-11,Renewed,,,ai_supported,5760.0
 CUST-0229,2025-06-09,1270.0,2026-06-09,Renewed,,,ai_supported,9753.6
 CUST-0230,2024-11-01,1230.0,2026-11-01,Renewed,,,ai_supported,9446.4
 CUST-0231,2023-03-01,610.0,2026-03-01,Renewed,,,ai_supported,4684.8
-CUST-0232,2023-07-26,750.0,2026-07-26,Renewed,,,ai_supported,5760.0
+CUST-0232,2023-07-26,750.0,2026-07-26,Cancelled,2026-07-26,Company closed or acquired,ai_supported,5760.0
 CUST-0233,2024-07-10,970.0,2026-07-10,Renewed,,,ai_supported,7449.6
 CUST-0234,2023-01-02,570.0,2026-01-02,Renewed,,,ai_supported,4377.6
-CUST-0235,2023-10-09,1020.0,2026-10-09,Cancelled,2026-10-09,Budget cut,holdout,7833.6
+CUST-0235,2023-10-09,1020.0,2026-10-09,Renewed,,,holdout,7833.6
 CUST-0236,2023-12-17,220.0,2025-12-17,Renewed,,,holdout,1689.6
 CUST-0237,2024-12-27,990.0,2025-12-27,Renewed,,,ai_supported,7603.2
-CUST-0238,2023-05-07,2540.0,2026-05-07,Renewed,,,ai_supported,19507.2
-CUST-0239,2023-11-03,1270.0,2026-11-03,Renewed,,,ai_supported,9753.6
+CUST-0238,2023-05-07,2540.0,2026-05-07,Cancelled,2026-05-07,Switched to a competitor,ai_supported,19507.2
+CUST-0239,2023-11-03,1270.0,2026-11-03,Cancelled,2026-11-03,Missing feature,ai_supported,9753.6
 CUST-0240,2022-04-12,1100.0,2026-04-12,Renewed,,,ai_supported,8448.0
 CUST-0241,2024-04-28,730.0,2026-04-28,Cancelled,2026-04-28,Company closed or acquired,ai_supported,5606.4
 CUST-0242,2023-04-16,1200.0,2026-04-16,Renewed,,,holdout,9216.0
@@ -247,7 +247,7 @@ CUST-0253,2022-06-23,580.0,2026-06-23,Renewed,,,ai_supported,4454.4
 CUST-0254,2023-10-05,1460.0,2026-10-05,Cancelled,2026-10-05,Switched to a competitor,ai_supported,11212.8
 CUST-0255,2023-02-28,630.0,2026-02-28,Renewed,,,ai_supported,4838.4
 CUST-0256,2024-11-17,960.0,2026-11-17,Renewed,,,holdout,7372.8
-CUST-0257,2022-07-11,520.0,2026-07-11,Renewed,,,ai_supported,3993.6
+CUST-0257,2022-07-11,520.0,2026-07-11,Cancelled,2026-07-11,Budget cut,ai_supported,3993.6
 CUST-0258,2023-06-24,440.0,2026-06-24,Renewed,,,ai_supported,3379.2
 CUST-0259,2023-07-09,1110.0,2026-07-09,Renewed,,,ai_supported,8524.8
 CUST-0260,2024-07-05,920.0,2026-07-05,Renewed,,,ai_supported,7065.6
@@ -265,7 +265,7 @@ CUST-0271,2023-11-03,970.0,2026-11-03,Renewed,,,ai_supported,7449.6
 CUST-0272,2025-02-20,3610.0,2026-02-20,Renewed,,,ai_supported,27724.8
 CUST-0273,2023-06-27,1870.0,2026-06-27,Renewed,,,ai_supported,14361.6
 CUST-0274,2022-12-09,710.0,2025-12-09,Renewed,,,ai_supported,5452.8
-CUST-0275,2023-07-27,1250.0,2026-07-27,Renewed,,,ai_supported,9600.0
+CUST-0275,2023-07-27,1250.0,2026-07-27,Cancelled,2026-07-27,Budget cut,ai_supported,9600.0
 CUST-0276,2022-01-28,730.0,2026-01-28,Renewed,,,ai_supported,5606.4
 CUST-0277,2022-07-02,1120.0,2026-07-02,Renewed,,,ai_supported,8601.6
 CUST-0278,2023-08-27,1030.0,2026-08-27,Renewed,,,holdout,7910.4
@@ -316,7 +316,7 @@ CUST-0322,2024-08-22,690.0,2026-08-22,Renewed,,,ai_supported,5299.2
 CUST-0323,2023-12-27,480.0,2025-12-27,Cancelled,2025-12-27,Company closed or acquired,not_applicable,3686.4
 CUST-0324,2022-11-20,1150.0,2026-11-20,Renewed,,,holdout,8832.0
 CUST-0325,2023-05-13,370.0,2026-05-13,Renewed,,,ai_supported,2841.6
-CUST-0326,2023-11-04,290.0,2026-11-04,Renewed,,,holdout,2227.2
+CUST-0326,2023-11-04,290.0,2026-11-04,Cancelled,2026-11-04,Slow support response,holdout,2227.2
 CUST-0327,2023-06-10,760.0,2026-06-10,Renewed,,,ai_supported,5836.8
 CUST-0328,2022-07-17,1380.0,2026-07-17,Renewed,,,ai_supported,10598.4
 CUST-0329,2023-06-19,470.0,2026-06-19,Cancelled,2026-06-19,Missing feature,holdout,3609.6
@@ -327,12 +327,12 @@ CUST-0334,2023-06-17,670.0,2026-06-17,Renewed,,,holdout,5145.6
 CUST-0335,2023-11-16,640.0,2026-11-16,Renewed,,,ai_supported,4915.2
 CUST-0336,2022-04-06,660.0,2026-04-06,Renewed,,,ai_supported,5068.8
 CUST-0337,2023-12-09,1100.0,2025-12-09,Renewed,,,ai_supported,8448.0
-CUST-0338,2022-05-22,820.0,2026-05-22,Renewed,,,ai_supported,6297.6
+CUST-0338,2022-05-22,820.0,2026-05-22,Cancelled,2026-05-22,Missing feature,ai_supported,6297.6
 CUST-0339,2023-04-05,620.0,2026-04-05,Renewed,,,ai_supported,4761.6
-CUST-0340,2022-06-24,1320.0,2026-06-24,Renewed,,,ai_supported,10137.6
+CUST-0340,2022-06-24,1320.0,2026-06-24,Cancelled,2026-06-24,Slow support response,ai_supported,10137.6
 CUST-0341,2025-02-23,670.0,2026-02-23,Cancelled,2026-02-23,Company closed or acquired,not_applicable,5145.6
 CUST-0342,2024-05-16,740.0,2026-05-16,Renewed,,,ai_supported,5683.2
-CUST-0343,2025-05-20,1190.0,2026-05-20,Cancelled,2026-05-20,Missing feature,ai_supported,9139.2
+CUST-0343,2025-05-20,1190.0,2026-05-20,Renewed,,,ai_supported,9139.2
 CUST-0344,2022-05-11,500.0,2026-05-11,Renewed,,,ai_supported,3840.0
 CUST-0345,2024-08-15,730.0,2026-08-15,Renewed,,,ai_supported,5606.4
 CUST-0346,2022-03-18,1010.0,2026-03-18,Renewed,,,holdout,7756.8
@@ -349,7 +349,7 @@ CUST-0356,2023-01-02,1170.0,2026-01-02,Renewed,,,ai_supported,8985.6
 CUST-0357,2022-11-28,610.0,2025-11-28,Cancelled,2025-11-28,Missing feature,not_applicable,4684.8
 CUST-0358,2023-12-10,480.0,2025-12-10,Renewed,,,ai_supported,3686.4
 CUST-0359,2025-07-03,1520.0,2026-07-03,Renewed,,,holdout,11673.6
-CUST-0360,2023-10-18,1060.0,2026-10-18,Renewed,,,ai_supported,8140.8
+CUST-0360,2023-10-18,1060.0,2026-10-18,Cancelled,2026-10-18,Slow support response,ai_supported,8140.8
 CUST-0361,2025-02-13,460.0,2026-02-13,Renewed,,,ai_supported,3532.8
 CUST-0362,2024-12-06,1600.0,2025-12-06,Renewed,,,holdout,12288.0
 CUST-0363,2023-12-07,830.0,2025-12-07,Renewed,,,ai_supported,6374.4
@@ -369,7 +369,7 @@ CUST-0376,2022-07-11,910.0,2026-07-11,Renewed,,,ai_supported,6988.8
 CUST-0377,2024-12-16,1790.0,2025-12-16,Cancelled,2025-12-16,Budget cut,not_applicable,13747.2
 CUST-0378,2022-09-05,1210.0,2026-09-05,Renewed,,,ai_supported,9292.8
 CUST-0379,2022-10-23,1530.0,2026-10-23,Renewed,,,ai_supported,11750.4
-CUST-0380,2023-07-03,610.0,2026-07-03,Renewed,,,ai_supported,4684.8
+CUST-0380,2023-07-03,610.0,2026-07-03,Cancelled,2026-07-03,Company closed or acquired,ai_supported,4684.8
 CUST-0381,2022-08-03,870.0,2026-08-03,Renewed,,,ai_supported,6681.6
 CUST-0382,2022-08-17,910.0,2026-08-17,Renewed,,,ai_supported,6988.8
 CUST-0383,2023-02-08,880.0,2026-02-08,Renewed,,,holdout,6758.4
@@ -397,7 +397,7 @@ CUST-0412,2025-11-09,1428.25,2026-11-09,Renewed,,,holdout,10968.96
 CUST-0413,2025-10-17,663.38,2026-10-17,Renewed,,,ai_supported,5094.76
 CUST-0414,2025-10-25,1131.71,2026-10-25,Renewed,,,ai_supported,8691.53
 CUST-0415,2025-11-01,508.75,2026-11-01,Renewed,,,ai_supported,3907.2
-CUST-0416,2025-11-06,914.5,2026-11-06,Cancelled,2026-11-06,Missing feature,holdout,7023.36
+CUST-0416,2025-11-06,914.5,2026-11-06,Renewed,,,holdout,7023.36
 CUST-0417,2025-10-14,640.0,2026-10-14,Renewed,,,ai_supported,4915.2
 CUST-0418,2025-11-20,1685.58,2026-11-20,Renewed,,,ai_supported,12945.25
 CUST-0429,2025-11-27,823.25,2026-11-27,Pending,,,ai_supported,6322.56
@@ -434,12 +434,12 @@ CUST-0555,2026-03-31,637.5,2027-03-31,Pending,,,ai_supported,4896.0
 CUST-0565,2026-03-31,721.88,2027-03-31,Pending,,,holdout,5544.04
 CUST-0567,2026-04-19,1282.08,2027-04-19,Pending,,,ai_supported,9846.37
 CUST-0573,2026-04-21,1386.67,2027-04-21,Pending,,,ai_supported,10649.63
-CUST-0574,2026-05-13,765.33,2027-05-13,Pending,,,ai_supported,5877.73
+CUST-0574,2026-05-13,765.33,2027-05-13,Pending,,,holdout,5877.73
 CUST-0575,2026-04-17,1048.67,2027-04-17,Pending,,,ai_supported,8053.79
 CUST-0583,2026-05-03,315.0,2027-05-03,Pending,,,holdout,2419.2
-CUST-0585,2026-05-10,917.0,2027-05-10,Pending,,,holdout,7042.56
+CUST-0585,2026-05-10,917.0,2027-05-10,Pending,,,ai_supported,7042.56
 CUST-0589,2026-05-05,1341.67,2027-05-05,Pending,,,ai_supported,10304.03
-CUST-0590,2026-05-17,663.38,2027-05-17,Pending,,,holdout,5094.76
+CUST-0590,2026-05-17,663.38,2027-05-17,Pending,,,ai_supported,5094.76
 CUST-0592,2026-05-15,744.88,2027-05-15,Pending,,,ai_supported,5720.68
 CUST-0599,2026-05-26,584.46,2027-05-26,Pending,,,ai_supported,4488.65
 CUST-0600,2026-05-17,1008.96,2027-05-17,Pending,,,ai_supported,7748.81
@@ -450,13 +450,11 @@ CUST-0611,2026-06-16,1168.75,2027-06-16,Pending,,,ai_supported,8976.0
 CUST-0616,2026-06-13,1017.75,2027-06-13,Pending,,,ai_supported,7816.32
 CUST-0621,2026-06-02,1225.42,2027-06-02,Pending,,,ai_supported,9411.23
 CUST-0624,2026-06-10,779.17,2027-06-10,Pending,,,ai_supported,5984.03
-CUST-0629,2026-06-30,858.0,2027-06-30,Pending,,,ai_supported,6589.44
 CUST-0631,2026-06-27,887.33,2027-06-27,Pending,,,ai_supported,6814.69
 CUST-0637,2026-06-25,762.75,2027-06-25,Pending,,,ai_supported,5857.92
 CUST-0638,2026-07-12,984.38,2027-07-12,Pending,,,ai_supported,7560.04
 CUST-0639,2026-06-22,1513.75,2027-06-22,Pending,,,ai_supported,11625.6
 CUST-0645,2026-07-23,320.62,2027-07-23,Pending,,,ai_supported,2462.36
-CUST-0646,2026-07-24,720.67,2027-07-24,Pending,,,ai_supported,5534.75
 CUST-0647,2026-07-14,682.33,2027-07-14,Pending,,,ai_supported,5240.29
 CUST-0654,2026-07-09,1188.0,2027-07-09,Pending,,,ai_supported,9123.84
 CUST-0655,2026-07-24,665.0,2027-07-24,Pending,,,ai_supported,5107.2
@@ -465,14 +463,11 @@ CUST-0662,2026-08-03,834.75,2027-08-03,Pending,,,ai_supported,6410.88
 CUST-0665,2026-07-24,754.0,2027-07-24,Pending,,,ai_supported,5790.72
 CUST-0666,2026-07-29,990.0,2027-07-29,Pending,,,ai_supported,7603.2
 CUST-0667,2026-08-12,1159.38,2027-08-12,Pending,,,ai_supported,8904.04
-CUST-0668,2026-08-04,1245.5,2027-08-04,Pending,,,ai_supported,9565.44
 CUST-0672,2026-08-06,779.92,2027-08-06,Pending,,,ai_supported,5989.79
-CUST-0679,2026-08-23,1597.29,2027-08-23,Pending,,,ai_supported,12267.19
 CUST-0684,2026-09-03,1823.25,2027-09-03,Pending,,,ai_supported,14002.56
 CUST-0689,2026-08-05,781.08,2027-08-05,Pending,,,ai_supported,5998.69
 CUST-0690,2026-08-30,1182.17,2027-08-30,Pending,,,ai_supported,9079.07
 CUST-0692,2026-09-07,1290.29,2027-09-07,Pending,,,ai_supported,9909.43
-CUST-0694,2026-08-27,999.42,2027-08-27,Pending,,,ai_supported,7675.55
 CUST-0696,2026-09-07,812.25,2027-09-07,Pending,,,ai_supported,6238.08
 CUST-0698,2026-09-08,686.0,2027-09-08,Pending,,,ai_supported,5268.48
 CUST-0700,2026-09-06,760.75,2027-09-06,Pending,,,ai_supported,5842.56
@@ -484,7 +479,6 @@ CUST-0709,2026-09-12,922.46,2027-09-12,Pending,,,ai_supported,7084.49
 CUST-0717,2026-10-16,390.0,2027-10-16,Pending,,,holdout,2995.2
 CUST-0721,2026-09-29,897.0,2027-09-29,Pending,,,ai_supported,6888.96
 CUST-0723,2026-09-28,1215.5,2027-09-28,Pending,,,ai_supported,9335.04
-CUST-0727,2026-10-29,636.33,2027-10-29,Pending,,,ai_supported,4887.01
 CUST-0729,2026-09-30,394.25,2027-09-30,Pending,,,ai_supported,3027.84
 CUST-0740,2026-10-17,536.67,2027-10-17,Pending,,,ai_supported,4121.63
 CUST-0741,2026-10-18,604.46,2027-10-18,Pending,,,ai_supported,4642.25
@@ -492,7 +486,6 @@ CUST-0744,2026-10-22,771.29,2027-10-22,Pending,,,ai_supported,5923.51
 CUST-0748,2026-11-05,597.92,2027-11-05,Pending,,,ai_supported,4592.03
 CUST-0754,2026-11-15,1075.88,2027-11-15,Pending,,,ai_supported,8262.76
 CUST-0756,2026-11-07,474.67,2027-11-07,Pending,,,holdout,3645.47
-CUST-0758,2026-11-02,887.54,2027-11-02,Pending,,,ai_supported,6816.31
 CUST-0759,2026-11-21,766.83,2027-11-21,Pending,,,ai_supported,5889.25
 CUST-0761,2026-11-19,697.5,2027-11-19,Pending,,,ai_supported,5356.8
 CUST-0765,2026-11-12,1379.12,2027-11-12,Pending,,,ai_supported,10591.64

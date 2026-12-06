@@ -7,7 +7,7 @@ The resolutions after them were agreed on 23 November 2026, when the plan in
 
 Several of these decisions were changed on 5 December 2026, when the dashboard was rebuilt
 around five plain questions (`docs/dashboard_five_questions_plan.md`). The original text is kept
-as it was; the last section says what changed and why.
+as it was; the last two sections say what changed and why.
 
 ## Decisions
 
@@ -117,3 +117,25 @@ renewals. Each answer has one rule, the same for every use case. These changes f
    `evidence_level` setting and the logged inclusion decisions went with these rules.
 8. **Resolution 3:** the Value captured panel is gone. Extra renewals and extra deals won are
    still worth their margin, not their revenue.
+
+## Realistic sales and renewal effects (5 December 2026)
+
+Decision 7 asks for value drivers drawn "within realistic ranges". The change in the renewal or
+win rate when a use case's AI is on was drawn between 4 fewer and 10 more out of every 100. For
+the two Support use cases together, that planted 11 more renewals out of every 100 customers,
+more than any published study supports.
+
+1. **The range is now 1 fewer to 3 more out of every 100, per use case** (`OUTCOME_LIFT_RANGE`
+   in `src/sunstone/company_simulation/value_driver_settings.py`, which lists the evidence).
+   Together, that is from 2 fewer to 6 more customers renewed, and from 3 fewer to 9 more deals
+   won, out of every 100. No published study has measured renewals after adding AI to support;
+   randomized studies of AI in selling find about 1 to 3 more deals won per 100, and the top of
+   the range reaches the vendors' higher, unrandomized figures. A narrower range (1 fewer to 2
+   more) was tried first; this one was chosen so that an effect on renewals can still show.
+2. **The history was simulated again with the same seed (20261143)**, so every other value
+   driver is unchanged. The earlier weekly files are kept, unchanged, in
+   `data/raw/synthetic/replaced_2026-12-05/`. Fewer renewals mean fewer support tickets, and
+   the random details after the first different renewal are drawn afresh, so every figure
+   moved, not only sales and renewals. The verdict rule still holds on the data through the
+   week ending 29 November 2026: three use cases pay for themselves and three cost more than
+   they save, each pair in different divisions.

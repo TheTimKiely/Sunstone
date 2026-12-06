@@ -103,8 +103,9 @@ Assumptions made while building:
 - **Every use case is valued the same way.** Hours saved count at the staff cost of the people
   who did the work. Content drafting (UC-MKT-01) is no longer valued at the outside agency price
   in `content_agency_prices.csv`.
-- **Outcome lift** (the change in renewal or win rate) is drawn per use case between −0.04 and
-  +0.10, so an outcome value can be negative.
+- **Outcome lift** (the change in the renewal or win rate when a use case's AI is on) is drawn
+  per use case between 1 fewer and 3 more out of every 100 (−0.01 to +0.03), a range taken from
+  published studies (listed in `value_driver_settings.py`), so AI can also make an outcome worse.
 - **The realization rate is hidden from the dashboard.** The simulation uses it to decide how much
   of the saved time the company turns into less overtime, fewer contractor hours and hires it
   does not need. The dashboard does not read it: it counts hours saved at full staff cost, and

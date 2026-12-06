@@ -1,6 +1,6 @@
 # Plan: a dashboard that answers five questions
 
-Status: approved (2026-12-05) with the recommended decisions. Phases 1 to 4 built
+Status: approved (2026-12-05) with the recommended decisions. Phases 1 to 5 built
 (2026-12-05).
 
 ## 1. Why
@@ -187,7 +187,10 @@ Each phase ends with the tests passing, a check in the browser, and a commit to 
    - Only the Spend page has filters.
 4. **Docs (built).** `DASHBOARD.md`, the glossary, the decision record and the walkthrough,
    with the READMEs and the other docs that named the old pages.
-5. **Realistic sales and renewal effects (needs its own go-ahead).**
+5. **Realistic sales and renewal effects (built).** Each use case's effect is now drawn between
+   1 fewer and 3 more out of every 100, with the evidence in `value_driver_settings.py`, and the
+   history was simulated again with the same seed; see the last section of
+   `docs/decisions/use_cases_and_value_rules.md`.
    - The problem: the simulation plants an 11-point renewal lift, which the dashboard
      measures clearly (12 points), and a 7.6-point win-rate lift for deals with all three AI
      tools. Both need checking against published figures; the renewal lift looks too large.

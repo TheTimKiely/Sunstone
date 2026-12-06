@@ -1,10 +1,11 @@
 """Every range and base rate behind the synthetic AI effects, in one place (decision 7).
 
-The generator does not assign a value level to a use case. It draws each use case's value drivers
-at random from the ranges below, builds the data, and lets the value follow from the drivers. It
-then measures each use case's headline return per dollar of AI cost, and if the four levels
-(great, medium, low, negative) do not each appear at least twice in different divisions, it tries
-the next seed. The seed used is recorded in generation_summary.json.
+The generator does not decide whether a use case pays for itself. It draws each use case's value
+drivers at random from the ranges below, builds the data, and lets the verdict follow from the
+drivers. When the company is first built, it measures each use case's savings minus AI cost as
+the dashboard does; unless at least two use cases pay for themselves and at least two cost more
+than they save, each pair in different divisions, it tries the next seed (the verdict rule in
+advance.py). The seed used is recorded in company.json and generation_summary.json.
 
 All of this is synthetic: the dashboard labels its data "Synthetic: effects assigned at random."
 """
@@ -54,8 +55,26 @@ LOG_SCALE_DRIVERS = {"token_cost_share_of_labor_saved"}
 
 # Base rate the prompt does not name: the change in the outcome probability (renewal or deal
 # won) when a use case's AI is on. It can be negative, for example when AI-drafted messages put
-# customers off.
-OUTCOME_LIFT_RANGE = (-0.04, 0.10)
+# customers off. The two Support use cases' changes add up for a customer, and the three "deal
+# won" use cases' changes add up for a deal, so together they run from 2 fewer to 6 more
+# customers renewed, and from 3 fewer to 9 more deals won, out of every 100.
+#
+# Evidence: benchmark, indirect; the range itself is an assumption.
+# - Renewals: no published study measures renewals or churn after adding AI to customer
+#   support. Field experiments find faster agents (14% more issues resolved per hour and 25%
+#   fewer requests for a manager: Brynjolfsson, Li and Raymond, "Generative AI at Work", NBER
+#   working paper 31161) and mixed customer ratings: no fewer repeat contacts, and lower ratings
+#   for an autonomous AI agent (Alibaba field experiments, arXiv 2603.29888 and 2605.14830).
+# - Deals won: randomized tests of AI in selling find small gains, from 1% to 22% higher
+#   conversion across an online retailer's workflows (arXiv 2510.12049) and 8% more renewal
+#   bookings from AI account prioritization at LinkedIn (arXiv 2306.07464). On a 30% win rate
+#   that is about 1 to 3 more deals won out of every 100. Vendor figures are higher and not
+#   randomized: 18% (Gong, as cited by others) and "30% or better" for early successes, which
+#   are rare (Bain Technology Report 2025). The top of the range, 9 more out of 100 with all
+#   three sales tools on, is that 30%.
+# Chosen on 5 December 2026 (phase 5 of docs/dashboard_five_questions_plan.md). It was -0.04 to
+# +0.10, which planted 11 more renewals out of every 100.
+OUTCOME_LIFT_RANGE = (-0.01, 0.03)
 
 # Change in the share of defects a code review catches when the reviewer uses AI.
 DEFECT_CATCH_RATE_LIFT_RANGE = (-0.10, 0.35)
@@ -115,7 +134,8 @@ PAYMENT_ERRORS_PER_CHECK_MEAN = 0.04
 PAYMENT_ERROR_AMOUNT_MEDIAN_USD = 600.0
 PAYMENT_ERROR_CATCH_RATE_WITHOUT_AI = 0.45
 
-# What an outside agency would charge for each kind of content asset (UC-MKT-01's headline value).
+# What an outside agency would charge for each kind of content asset. Kept for reference: the
+# dashboard values content drafting (UC-MKT-01) at staff cost, like every other use case.
 AGENCY_PRICE_USD = {"Campaign brief": 1800.0, "Content piece": 1200.0}
 
 # Average realized saved hours a month above which Customer Support no longer needs its planned

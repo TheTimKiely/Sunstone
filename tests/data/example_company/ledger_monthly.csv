@@ -131,8 +131,8 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-04-01,DIV-FINOPS,Contractor expense,1642.5,1457.5
 2026-04-01,DIV-FINOPS,Cloud and AI expense,1116.66,1070.97
 2026-04-01,DIV-FINOPS,Other operating expense,3851.36,4000.0
-2026-05-01,DIV-SALES,Revenue,391399.05,388600.65
-2026-05-01,DIV-SALES,Cost of sales,143015.73,139896.24
+2026-05-01,DIV-SALES,Revenue,385709.05,388600.65
+2026-05-01,DIV-SALES,Cost of sales,140936.62,139896.24
 2026-05-01,DIV-SALES,Labor expense,22365.7,24107.55
 2026-05-01,DIV-SALES,Contractor expense,697.0,678.58
 2026-05-01,DIV-SALES,Cloud and AI expense,2528.4,1721.12
@@ -141,9 +141,9 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-05-01,DIV-MKT,Contractor expense,5643.0,5353.5
 2026-05-01,DIV-MKT,Cloud and AI expense,261.26,200.0
 2026-05-01,DIV-MKT,Other operating expense,13497.11,14000.0
-2026-05-01,DIV-SUPPORT,Labor expense,16373.55,16891.72
+2026-05-01,DIV-SUPPORT,Labor expense,16237.05,16891.72
 2026-05-01,DIV-SUPPORT,Contractor expense,6847.5,6395.58
-2026-05-01,DIV-SUPPORT,Cloud and AI expense,2839.31,2307.51
+2026-05-01,DIV-SUPPORT,Cloud and AI expense,2841.12,2307.51
 2026-05-01,DIV-SUPPORT,Other operating expense,5414.67,5000.0
 2026-05-01,DIV-ENG,Labor expense,32929.15,32486.71
 2026-05-01,DIV-ENG,Contractor expense,9948.0,9870.0
@@ -153,8 +153,8 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-05-01,DIV-FINOPS,Contractor expense,1522.5,1457.5
 2026-05-01,DIV-FINOPS,Cloud and AI expense,1220.8,1270.97
 2026-05-01,DIV-FINOPS,Other operating expense,4002.68,4000.0
-2026-06-01,DIV-SALES,Revenue,395429.1,390543.66
-2026-06-01,DIV-SALES,Cost of sales,147884.63,140595.72
+2026-06-01,DIV-SALES,Revenue,388299.1,390543.66
+2026-06-01,DIV-SALES,Cost of sales,145218.12,140595.72
 2026-06-01,DIV-SALES,Labor expense,24329.5,24107.55
 2026-06-01,DIV-SALES,Contractor expense,756.5,678.58
 2026-06-01,DIV-SALES,Cloud and AI expense,2404.1,1721.12
@@ -163,9 +163,9 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-06-01,DIV-MKT,Contractor expense,3843.0,5353.5
 2026-06-01,DIV-MKT,Cloud and AI expense,425.14,200.0
 2026-06-01,DIV-MKT,Other operating expense,14494.75,14000.0
-2026-06-01,DIV-SUPPORT,Labor expense,16559.43,16891.72
+2026-06-01,DIV-SUPPORT,Labor expense,16504.82,16891.72
 2026-06-01,DIV-SUPPORT,Contractor expense,6209.5,6395.58
-2026-06-01,DIV-SUPPORT,Cloud and AI expense,2953.23,2307.51
+2026-06-01,DIV-SUPPORT,Cloud and AI expense,3057.21,2307.51
 2026-06-01,DIV-SUPPORT,Other operating expense,5055.49,5000.0
 2026-06-01,DIV-ENG,Labor expense,33526.8,32486.71
 2026-06-01,DIV-ENG,Contractor expense,9564.0,9870.0
@@ -175,8 +175,8 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-06-01,DIV-FINOPS,Contractor expense,1425.0,1457.5
 2026-06-01,DIV-FINOPS,Cloud and AI expense,1225.18,1270.97
 2026-06-01,DIV-FINOPS,Other operating expense,3894.05,4000.0
-2026-07-01,DIV-SALES,Revenue,402064.39,392496.38
-2026-07-01,DIV-SALES,Cost of sales,144427.12,141298.7
+2026-07-01,DIV-SALES,Revenue,388136.39,392496.38
+2026-07-01,DIV-SALES,Cost of sales,139423.99,141298.7
 2026-07-01,DIV-SALES,Labor expense,25128.0,24107.55
 2026-07-01,DIV-SALES,Contractor expense,663.0,678.58
 2026-07-01,DIV-SALES,Cloud and AI expense,2549.72,1721.12
@@ -185,9 +185,9 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-07-01,DIV-MKT,Contractor expense,4140.0,5353.5
 2026-07-01,DIV-MKT,Cloud and AI expense,274.63,200.0
 2026-07-01,DIV-MKT,Other operating expense,14627.79,14000.0
-2026-07-01,DIV-SUPPORT,Labor expense,17411.07,24808.38
+2026-07-01,DIV-SUPPORT,Labor expense,17465.68,24808.38
 2026-07-01,DIV-SUPPORT,Contractor expense,6231.5,6395.58
-2026-07-01,DIV-SUPPORT,Cloud and AI expense,3077.77,2307.51
+2026-07-01,DIV-SUPPORT,Cloud and AI expense,3086.53,2307.51
 2026-07-01,DIV-SUPPORT,Other operating expense,4876.18,5000.0
 2026-07-01,DIV-ENG,Labor expense,35207.73,32486.71
 2026-07-01,DIV-ENG,Contractor expense,9360.0,9870.0
@@ -197,8 +197,8 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-07-01,DIV-FINOPS,Contractor expense,1522.5,1457.5
 2026-07-01,DIV-FINOPS,Cloud and AI expense,1330.45,1270.97
 2026-07-01,DIV-FINOPS,Other operating expense,4036.21,4000.0
-2026-08-01,DIV-SALES,Revenue,409864.93,394458.86
-2026-08-01,DIV-SALES,Cost of sales,143834.49,142005.19
+2026-08-01,DIV-SALES,Revenue,391970.76,394458.86
+2026-08-01,DIV-SALES,Cost of sales,137554.86,142005.19
 2026-08-01,DIV-SALES,Labor expense,24413.3,24107.55
 2026-08-01,DIV-SALES,Contractor expense,731.0,678.58
 2026-08-01,DIV-SALES,Cloud and AI expense,2370.46,1721.12
@@ -207,9 +207,9 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-08-01,DIV-MKT,Contractor expense,5076.0,5353.5
 2026-08-01,DIV-MKT,Cloud and AI expense,350.67,200.0
 2026-08-01,DIV-MKT,Other operating expense,14250.75,14000.0
-2026-08-01,DIV-SUPPORT,Labor expense,16777.75,24808.38
+2026-08-01,DIV-SUPPORT,Labor expense,16613.95,24808.38
 2026-08-01,DIV-SUPPORT,Contractor expense,6154.5,6395.58
-2026-08-01,DIV-SUPPORT,Cloud and AI expense,2913.47,2307.51
+2026-08-01,DIV-SUPPORT,Cloud and AI expense,2842.99,2307.51
 2026-08-01,DIV-SUPPORT,Other operating expense,4998.46,5000.0
 2026-08-01,DIV-ENG,Labor expense,34038.65,32486.71
 2026-08-01,DIV-ENG,Contractor expense,10368.0,9870.0
@@ -219,8 +219,8 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-08-01,DIV-FINOPS,Contractor expense,1582.5,1457.5
 2026-08-01,DIV-FINOPS,Cloud and AI expense,1249.0,1270.97
 2026-08-01,DIV-FINOPS,Other operating expense,4093.0,4000.0
-2026-09-01,DIV-SALES,Revenue,421103.89,396431.15
-2026-09-01,DIV-SALES,Cost of sales,148149.43,142715.21
+2026-09-01,DIV-SALES,Revenue,400613.01,396431.15
+2026-09-01,DIV-SALES,Cost of sales,140940.49,142715.21
 2026-09-01,DIV-SALES,Labor expense,24189.0,24107.55
 2026-09-01,DIV-SALES,Contractor expense,646.0,678.58
 2026-09-01,DIV-SALES,Cloud and AI expense,2449.35,1721.12
@@ -229,9 +229,9 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-09-01,DIV-MKT,Contractor expense,4554.0,5353.5
 2026-09-01,DIV-MKT,Cloud and AI expense,405.51,200.0
 2026-09-01,DIV-MKT,Other operating expense,13187.27,14000.0
-2026-09-01,DIV-SUPPORT,Labor expense,17037.63,24808.38
+2026-09-01,DIV-SUPPORT,Labor expense,16928.42,24808.38
 2026-09-01,DIV-SUPPORT,Contractor expense,7062.0,6395.58
-2026-09-01,DIV-SUPPORT,Cloud and AI expense,2754.49,2307.51
+2026-09-01,DIV-SUPPORT,Cloud and AI expense,2849.58,2307.51
 2026-09-01,DIV-SUPPORT,Other operating expense,5102.48,5000.0
 2026-09-01,DIV-ENG,Labor expense,33352.43,32486.71
 2026-09-01,DIV-ENG,Contractor expense,9600.0,9870.0
@@ -241,8 +241,8 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-09-01,DIV-FINOPS,Contractor expense,1522.5,1457.5
 2026-09-01,DIV-FINOPS,Cloud and AI expense,1228.37,1270.97
 2026-09-01,DIV-FINOPS,Other operating expense,4139.25,4000.0
-2026-10-01,DIV-SALES,Revenue,420840.64,398413.31
-2026-10-01,DIV-SALES,Cost of sales,154397.68,143428.79
+2026-10-01,DIV-SALES,Revenue,399489.76,398413.31
+2026-10-01,DIV-SALES,Cost of sales,146564.49,143428.79
 2026-10-01,DIV-SALES,Labor expense,23715.7,24107.55
 2026-10-01,DIV-SALES,Contractor expense,688.5,678.58
 2026-10-01,DIV-SALES,Cloud and AI expense,2817.99,1721.12
@@ -251,9 +251,9 @@ month_start_date,division_id,account_category,actual_amount_usd,budget_amount_us
 2026-10-01,DIV-MKT,Contractor expense,4473.0,5353.5
 2026-10-01,DIV-MKT,Cloud and AI expense,303.87,200.0
 2026-10-01,DIV-MKT,Other operating expense,13519.26,14000.0
-2026-10-01,DIV-SUPPORT,Labor expense,16951.98,24808.38
+2026-10-01,DIV-SUPPORT,Labor expense,17088.48,24808.38
 2026-10-01,DIV-SUPPORT,Contractor expense,7287.5,6395.58
-2026-10-01,DIV-SUPPORT,Cloud and AI expense,2785.96,2307.51
+2026-10-01,DIV-SUPPORT,Cloud and AI expense,2808.35,2307.51
 2026-10-01,DIV-SUPPORT,Other operating expense,5315.59,5000.0
 2026-10-01,DIV-ENG,Labor expense,33631.52,32486.71
 2026-10-01,DIV-ENG,Contractor expense,9336.0,9870.0
