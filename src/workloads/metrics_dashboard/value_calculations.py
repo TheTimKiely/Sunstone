@@ -1,24 +1,19 @@
-"""Unit economics and value of the ten AI use cases, calculated once.
+"""The rules behind the dashboard's five answers about AI spend, each calculated once.
 
-The dashboard and the generator's seed search both use these functions; neither recalculates
-anything itself. The rules come from docs/decisions/use_cases_and_value_rules.md.
+The dashboard and the simulation's seed search both use these functions; neither recalculates
+anything itself. The rules, in plain words, are in docs/dashboard_five_questions_plan.md
+(sections 3 and 4) and on the dashboard's "How we worked this out" page.
 
 Terms:
-- A **unit** is one task of a use case that met the quality bar (quality_status first_time or
-  after_rework). Abandoned and value-lost tasks are not units, but their costs stay in. Rework
-  records are not units either; their cost is charged to the original task and its month.
-- **With AI** means the AI-supported group; **without AI** means the no-AI (holdout) group of the
-  same task types and months. Both are in the AI period, May to October 2026.
-- **Cost per unit** is labor cost plus AI cost (usage and the seat share) divided by units. Labor
-  cost is hands-on hours times the employee's loaded hourly rate.
-- **Cost avoided** per unit is the cost per unit without AI minus the cost per unit with AI.
-- The **unit economics view** counts saved hours at full hourly cost. The **value view**
-  multiplies saved labor by the use case's realization rate, the share of saved time that became
-  money. Extra hours (negative savings) are counted in full in both views.
-- **Headline return per dollar of AI cost** is the value-view headline value divided by the AI
-  cost. Headline values are already net of AI cost.
+- A **piece of work** is one task of a use case that was finished and met the quality bar
+  (quality_status first_time or after_rework); the code calls it a unit (unit_task_id,
+  is_unit). Abandoned and value-lost tasks are not pieces of work, but their hours stay in.
+  Redoing records are not pieces either; their hours are added to the original task.
+- **With AI** means the AI-supported group; **without AI** means the comparison group (the
+  holdout) of the same task types and months, in the AI period.
+- **AI spend** is billed cost (FOCUS BilledCost) of AI usage and AI seats.
 
-Money is float64 here, rounded to cents only for display (resolution 4).
+Money is float64 here, rounded to whole dollars only for display.
 """
 
 from __future__ import annotations
@@ -27,18 +22,14 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from itertools import permutations
+from itertools import permutations, product
 
 import numpy as np
 import pandas as pd
 
 from sunstone.company_simulation.use_cases import (
-    AGENCY_PRICE,
-    COST_AVOIDED,
-    COST_AVOIDED_AT_CONTRACTOR_RATE,
     COST_AVOIDED_PLUS_PAYMENT_ERRORS_CAUGHT,
     CUSTOMER_RENEWAL_GROUP,
-    DEAL_WON_GROUP,
     REWORK_COST_OF_CAUGHT_DEFECTS,
 )
 
@@ -55,35 +46,16 @@ SEAT_SPLIT_BY_REQUESTS = "by AI requests"
 SEAT_SPLIT_EQUAL = "equal split"
 SEAT_SPLIT_EQUAL_FALLBACK = "equal split (request counts missing)"
 
-# Headline return per dollar of AI cost, and the level it falls in (decision 7).
-GREAT, MEDIUM, LOW, NEGATIVE = "great", "medium", "low", "negative"
-LEVEL_THRESHOLDS = ((3.0, GREAT), (1.0, MEDIUM), (0.0, LOW))  # at or above the number
-
-
-def return_level(return_per_ai_dollar: float) -> str:
-    """Great at 3 or more, medium from 1 to 3, low from 0 to 1, negative below 0."""
-    for threshold, level in LEVEL_THRESHOLDS:
-        if return_per_ai_dollar >= threshold:
-            return level
-    return NEGATIVE
-
 
 # --------------------------------------------------------------------------
-# Costs per task
+# AI usage per task
 # --------------------------------------------------------------------------
-def contractor_hourly_rate(overtime_and_contractor_spend: pd.DataFrame, division_id: str) -> float:
-    """A division's contractor rate: its contractor cost divided by its contractor hours."""
-    rows = overtime_and_contractor_spend[
-        overtime_and_contractor_spend["division_id"] == division_id
-    ]
-    return float(rows["contractor_cost_usd"].sum() / rows["contractor_hours"].sum())
-
-
 def task_costs(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """One row per AI-period task (originals and rework records) with its labor and AI usage cost.
+    """One row per AI-period task (originals and redoing records) with its AI usage cost.
 
-    Each row is keyed to the unit it belongs to (unit_task_id): a rework record belongs to the
-    original task, takes the original's use case, group and month, and adds to its cost.
+    Each row is keyed to the piece of work it belongs to (unit_task_id): a redoing record
+    belongs to the original task, takes the original's use case, group and month, and adds to
+    its hours and cost. pieces_of_work adds the staff cost of each row's hours.
     """
     tasks = tables["tasks"].copy()
     tasks["completed_at"] = pd.to_datetime(tasks["completed_at"])
@@ -97,17 +69,6 @@ def task_costs(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         tasks["unit_task_id"].map(originals["completed_at"]).dt.to_period("M").dt.start_time
     )
     tasks = tasks[tasks["measurement_period"] == "ai_period"].copy()
-
-    rates = tables["employees"].set_index("employee_id")["loaded_hourly_rate_usd"]
-    tasks["hourly_rate_usd"] = tasks["employee_id"].map(rates)
-    contractor_rate_use_cases = tables["use_cases"].loc[
-        tables["use_cases"]["headline_value_rule"] == COST_AVOIDED_AT_CONTRACTOR_RATE,
-        ["use_case_id", "division"],
-    ]
-    for use_case in contractor_rate_use_cases.itertuples(index=False):
-        rate = contractor_hourly_rate(tables["overtime_and_contractor_spend"], use_case.division)
-        tasks.loc[tasks["use_case_id"] == use_case.use_case_id, "hourly_rate_usd"] = rate
-    tasks["labor_cost_usd"] = tasks["hands_on_hours"] * tasks["hourly_rate_usd"]
 
     usage = tables["ai_usage_events"].groupby("task_id")["usage_cost_usd"].sum()
     tasks["ai_usage_cost_usd"] = tasks["task_id"].map(usage).fillna(0.0)
@@ -190,241 +151,10 @@ def seat_costs(tables: dict[str, pd.DataFrame], method: str) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------
-# Units and costs per use case and month
-# --------------------------------------------------------------------------
-def monthly_unit_costs(tables: dict[str, pd.DataFrame], seat_split_method: str) -> pd.DataFrame:
-    """Units, first-time units and costs per use case, month and group (with or without AI).
-
-    Seat costs belong to the AI-supported group: the seat serves AI work.
-    """
-    costs = task_costs(tables)
-    costs = costs[costs["assignment_group"].isin([WITH_AI, WITHOUT_AI])]
-    costs["is_first_time_unit"] = costs["is_unit"] & (costs["quality_status"] == "first_time")
-    grouped = costs.groupby(["use_case_id", "month", "assignment_group"], as_index=False).agg(
-        units=("is_unit", "sum"),
-        first_time_units=("is_first_time_unit", "sum"),
-        labor_cost_usd=("labor_cost_usd", "sum"),
-        ai_usage_cost_usd=("ai_usage_cost_usd", "sum"),
-    )
-    seats = (
-        seat_costs(tables, seat_split_method)
-        .groupby(["use_case_id", "month"], as_index=False)
-        .agg(
-            seat_cost_usd=("seat_cost_usd", "sum"),
-            seat_split_method=("method_used", lambda methods: "; ".join(sorted(set(methods)))),
-        )
-        .assign(assignment_group=WITH_AI)
-    )
-    grouped = grouped.merge(
-        seats, on=["use_case_id", "month", "assignment_group"], how="left", validate="1:1"
-    )
-    grouped["seat_cost_usd"] = grouped["seat_cost_usd"].fillna(0.0)
-    grouped["seat_split_method"] = grouped["seat_split_method"].fillna("")
-    grouped["ai_cost_usd"] = grouped["ai_usage_cost_usd"] + grouped["seat_cost_usd"]
-    grouped["total_cost_usd"] = grouped["labor_cost_usd"] + grouped["ai_cost_usd"]
-    return grouped
-
-
-def first_pass_rate(first_time_units: float, units: float) -> float:
-    """The share of units right the first time: first-time units divided by all units."""
-    return first_time_units / units if units else float("nan")
-
-
-def apply_realization(labor_saved_usd: float, realization_rate: float) -> float:
-    """The value view of saved labor: only the realized share of saved hours became money.
-
-    Extra hours (a negative saving) are a real cost, so they are counted in full.
-    """
-    return labor_saved_usd * realization_rate if labor_saved_usd > 0 else labor_saved_usd
-
-
-# --------------------------------------------------------------------------
-# Headline value per use case
-# --------------------------------------------------------------------------
-def _per_unit(totals: pd.DataFrame, use_case_id: str, group: str, column: str) -> float:
-    row = totals.loc[(use_case_id, group)]
-    return float(row[column] / row["units"]) if row["units"] else float("nan")
-
-
-def caught_defect_rework_cost_per_review(
-    tables: dict[str, pd.DataFrame], costs: pd.DataFrame
-) -> dict:
-    """Rework cost of the defects each code review caught, per review unit, by group."""
-    defects = tables["defects"]
-    engineering_rate = (
-        tables["employees"]
-        .loc[tables["employees"]["division_id"] == "DIV-ENG", "loaded_hourly_rate_usd"]
-        .mean()
-    )
-    caught = defects[defects["was_caught_in_review"].astype(bool)]
-    caught_cost = (
-        (caught["rework_hours_if_not_caught"] * engineering_rate)
-        .groupby(caught["code_review_task_id"])
-        .sum()
-    )
-    reviews = costs[costs["is_unit"] & costs["use_case_id"].eq("UC-ENG-02")]
-    reviews = reviews.assign(caught_cost=reviews["task_id"].map(caught_cost).fillna(0.0))
-    return reviews.groupby("assignment_group")["caught_cost"].mean().to_dict()
-
-
-def payment_errors_caught_per_unit(tables: dict[str, pd.DataFrame], costs: pd.DataFrame) -> dict:
-    """Dollar amount of payment errors caught, per invoice or expense report unit, by group."""
-    errors = tables["payment_errors"]
-    caught = errors[errors["was_caught"].astype(bool)]
-    caught_amount = caught.groupby("task_id")["error_amount_usd"].sum()
-    checks = costs[costs["is_unit"] & costs["use_case_id"].eq("UC-FIN-01")]
-    checks = checks.assign(caught=checks["task_id"].map(caught_amount).fillna(0.0))
-    return checks.groupby("assignment_group")["caught"].mean().to_dict()
-
-
-def agency_price_per_unit(tables: dict[str, pd.DataFrame], costs: pd.DataFrame) -> float:
-    """The average agency price of the content assets published with AI."""
-    prices = tables["content_agency_prices"].set_index("asset_type")["agency_price_usd"]
-    published = costs[
-        costs["is_unit"]
-        & costs["use_case_id"].eq("UC-MKT-01")
-        & costs["assignment_group"].eq(WITH_AI)
-    ]
-    return float(published["task_type"].map(prices).mean())
-
-
-def headline_values(tables: dict[str, pd.DataFrame], seat_split_method: str) -> pd.DataFrame:
-    """Headline value per unit and in total, for every use case, in both views.
-
-    unit_economics_value_usd counts saved hours at full cost; value_view_usd applies the
-    realization rate. return_per_ai_dollar uses the value view and decides the level.
-    """
-    monthly = monthly_unit_costs(tables, seat_split_method)
-    totals = monthly.groupby(["use_case_id", "assignment_group"]).sum(numeric_only=True)
-    costs = task_costs(tables)
-    use_cases = tables["use_cases"].set_index("use_case_id")
-    defect_costs = caught_defect_rework_cost_per_review(tables, costs)
-    errors_caught = payment_errors_caught_per_unit(tables, costs)
-
-    rows = []
-    for use_case_id, use_case in use_cases.iterrows():
-        rule = use_case["headline_value_rule"]
-        realization_rate = float(use_case["realization_rate"])
-        units = float(totals.loc[(use_case_id, WITH_AI), "units"])
-        labor_with = _per_unit(totals, use_case_id, WITH_AI, "labor_cost_usd")
-        labor_without = _per_unit(totals, use_case_id, WITHOUT_AI, "labor_cost_usd")
-        ai_cost_per_unit = _per_unit(totals, use_case_id, WITH_AI, "ai_cost_usd")
-        labor_saved = labor_without - labor_with
-
-        if rule in (COST_AVOIDED, COST_AVOIDED_AT_CONTRACTOR_RATE):
-            full = labor_saved - ai_cost_per_unit
-            realized = apply_realization(labor_saved, realization_rate) - ai_cost_per_unit
-        elif rule == AGENCY_PRICE:
-            full = realized = agency_price_per_unit(tables, costs) - labor_with - ai_cost_per_unit
-        elif rule == REWORK_COST_OF_CAUGHT_DEFECTS:
-            extra_caught_cost = defect_costs.get(WITH_AI, 0.0) - defect_costs.get(WITHOUT_AI, 0.0)
-            full = extra_caught_cost - ai_cost_per_unit
-            realized = apply_realization(extra_caught_cost, realization_rate) - ai_cost_per_unit
-        elif rule == COST_AVOIDED_PLUS_PAYMENT_ERRORS_CAUGHT:
-            extra_errors_caught = errors_caught.get(WITH_AI, 0.0) - errors_caught.get(
-                WITHOUT_AI, 0.0
-            )
-            full = labor_saved - ai_cost_per_unit + extra_errors_caught
-            realized = (
-                apply_realization(labor_saved, realization_rate)
-                - ai_cost_per_unit
-                + extra_errors_caught
-            )
-        else:
-            raise ValueError(f"Unknown headline value rule {rule!r} for {use_case_id}")
-
-        ai_cost_usd = float(totals.loc[(use_case_id, WITH_AI), "ai_cost_usd"])
-        value_view_usd = realized * units
-        return_per_ai_dollar = value_view_usd / ai_cost_usd if ai_cost_usd else float("nan")
-        rows.append(
-            {
-                "use_case_id": use_case_id,
-                "division_id": use_case["division"],
-                "units_with_ai": units,
-                "cost_per_unit_with_ai_usd": labor_with + ai_cost_per_unit,
-                "cost_per_unit_without_ai_usd": labor_without,
-                "ai_cost_per_unit_usd": ai_cost_per_unit,
-                "cost_avoided_per_unit_usd": labor_without - (labor_with + ai_cost_per_unit),
-                "headline_value_per_unit_usd": full,
-                "unit_economics_value_usd": full * units,
-                "value_view_usd": value_view_usd,
-                "ai_cost_usd": ai_cost_usd,
-                "return_per_ai_dollar": return_per_ai_dollar,
-                "level": return_level(return_per_ai_dollar),
-                "seat_split_method": seat_split_method,
-            }
-        )
-    result = pd.DataFrame(rows)
-    logger.debug(
-        "Headline value for %d use cases, seats split %s:\n%s",
-        len(result),
-        seat_split_method,
-        result[["use_case_id", "value_view_usd", "ai_cost_usd", "return_per_ai_dollar", "level"]]
-        .round(2)
-        .to_string(index=False),
-    )
-    return result
-
-
-def levels_meet_the_rule(headline: pd.DataFrame, minimum_per_level: int = 2) -> bool:
-    """Each of the four levels appears at least twice, in different divisions (decision 7)."""
-    for level in (GREAT, MEDIUM, LOW, NEGATIVE):
-        divisions = headline.loc[headline["level"] == level, "division_id"]
-        if divisions.nunique() < minimum_per_level:
-            return False
-    return True
-
-
-# --------------------------------------------------------------------------
-# Equal-split flag (decision 5)
-# --------------------------------------------------------------------------
-def unprofitable_only_because_of_equal_split(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Use cases whose return is negative with the equal seat split but not when split by requests."""
-    by_requests = headline_values(tables, SEAT_SPLIT_BY_REQUESTS).set_index("use_case_id")
-    equal = headline_values(tables, SEAT_SPLIT_EQUAL).set_index("use_case_id")
-    flagged = (equal["return_per_ai_dollar"] < 0) & (by_requests["return_per_ai_dollar"] >= 0)
-    return pd.DataFrame(
-        {
-            "return_by_requests": by_requests["return_per_ai_dollar"],
-            "return_equal_split": equal["return_per_ai_dollar"],
-            "unprofitable_only_because_of_equal_split": flagged,
-        }
-    ).reset_index()
-
-
-# --------------------------------------------------------------------------
-# Unit economics by month (for the trend chart)
-# --------------------------------------------------------------------------
-def monthly_unit_economics(
-    tables: dict[str, pd.DataFrame], seat_split_method: str
-) -> pd.DataFrame:
-    """Cost per unit with and without AI, first-pass rate and cost avoided, per use case and month."""
-    monthly = monthly_unit_costs(tables, seat_split_method)
-    keys = ["use_case_id", "month"]
-    with_ai = monthly[monthly["assignment_group"] == WITH_AI].set_index(keys)
-    without_ai = monthly[monthly["assignment_group"] == WITHOUT_AI].set_index(keys)
-    result = pd.DataFrame(
-        {
-            "units_with_ai": with_ai["units"],
-            "cost_per_unit_with_ai_usd": with_ai["total_cost_usd"] / with_ai["units"],
-            "cost_per_unit_without_ai_usd": without_ai["total_cost_usd"] / without_ai["units"],
-            "first_pass_rate_with_ai": with_ai["first_time_units"] / with_ai["units"],
-            "seat_split_method": with_ai["seat_split_method"],
-        }
-    )
-    result["cost_avoided_per_unit_usd"] = (
-        result["cost_per_unit_without_ai_usd"] - result["cost_per_unit_with_ai_usd"]
-    )
-    return result.reset_index()
-
-
-# --------------------------------------------------------------------------
-# Outcome value, its range, and the headline inclusion rule
+# Re-runs (a bootstrap), deals by combination of AI tools, and the AI period
 # --------------------------------------------------------------------------
 BOOTSTRAP_RESAMPLES = 2000
 BOOTSTRAP_SEED = 20261123  # fixed, so the ranges are the same every time
-CREDIT_SHARED_EQUALLY = "shared renewal outcome, split equally"
-CREDIT_SHAPLEY = "Shapley split"
 # The three "deal won" use cases, in the order of their on/off flags on each opportunity.
 DEAL_WON_PLAYERS = ("UC-MKT-02", "UC-SALES-01", "UC-SALES-02")
 DEAL_WON_FLAG_COLUMNS = (
@@ -432,42 +162,6 @@ DEAL_WON_FLAG_COLUMNS = (
     "proposal_and_quote_assignment_group",
     "follow_up_assignment_group",
 )
-
-
-@dataclass(frozen=True)
-class InclusionDecision:
-    """Whether an outcome value changes the headline, and why (outcome value rules 3 to 5)."""
-
-    included: bool
-    headline_adjustment_usd: float
-    warning_flag: bool
-    reason: str
-
-
-def range_for_evidence_level(samples: np.ndarray, evidence_level: float) -> tuple[float, float]:
-    """The central range holding evidence_level of the samples: 0.90 gives the 5th to 95th percentile."""
-    tail = (1 - evidence_level) / 2 * 100
-    low, high = np.percentile(samples, [tail, 100 - tail])
-    return float(low), float(high)
-
-
-def inclusion_decision(likely_usd: float, low_usd: float, high_usd: float) -> InclusionDecision:
-    """Apply the headline rule to an outcome value and its range.
-
-    - The whole range above zero: add the likely value to the headline.
-    - The whole range below zero: subtract it (add the negative likely value).
-    - Likely below zero but the range includes zero: raise a warning flag, headline unchanged.
-    - Otherwise: leave the headline unchanged.
-    """
-    if low_usd > 0:
-        return InclusionDecision(True, likely_usd, False, "whole range above zero: added")
-    if high_usd < 0:
-        return InclusionDecision(True, likely_usd, False, "whole range below zero: subtracted")
-    if likely_usd < 0:
-        return InclusionDecision(
-            False, 0.0, True, "likely negative but the range includes zero: warning flag"
-        )
-    return InclusionDecision(False, 0.0, False, "range includes zero: not added")
 
 
 def shapley_credits(
@@ -538,22 +232,6 @@ def ai_period_label(tables: dict[str, pd.DataFrame]) -> str:
     return f"{start:%B %Y} to {last_month.strftime('%B %Y')}"
 
 
-def renewal_outcome(tables: dict[str, pd.DataFrame]) -> dict:
-    """The renewal outcome value shared by the two Support use cases, with bootstrap resamples.
-
-    Change in renewal rate (AI-supported minus no-AI customers, among renewals decided in the AI
-    period) times the AI-supported customers who renewed or cancelled, times their mean annual
-    margin. Pending renewals have no outcome yet and are left out. Calculated once, in
-    effect_on_renewals.
-    """
-    effect = effect_on_renewals(tables)
-    return {
-        "likely_usd": effect.margin_of_extra_customers_usd,
-        "samples": effect.reruns_margin_of_extra_customers_usd,
-        "units": effect.customers_with_ai,
-    }
-
-
 def deal_won_cells(tables: dict[str, pd.DataFrame]) -> dict[tuple[bool, ...], np.ndarray]:
     """Won (1) or lost (0) for each closed AI-period opportunity, by its on/off combination.
 
@@ -591,114 +269,6 @@ def margin_per_won_deal_usd(tables: dict[str, pd.DataFrame]) -> float:
     in_experiment = deals[list(DEAL_WON_FLAG_COLUMNS)].isin([WITH_AI, WITHOUT_AI]).all(axis=1)
     won = deals[in_experiment & (deals["deal_outcome"] == "Won")]
     return float(won["deal_margin_usd"].mean())
-
-
-def deal_won_outcome(tables: dict[str, pd.DataFrame]) -> dict:
-    """The "deal won" outcome value, split between its three use cases by Shapley values and equally.
-
-    A use case's credit in money is its Shapley credit in win-rate points, times the closed
-    opportunities, times the mean margin of a won deal. The equal split divides the total by three.
-    Ranges come from resampling the opportunities within each of the eight combinations.
-    """
-    cells = deal_won_cells(tables)
-    margin_per_won_deal = margin_per_won_deal_usd(tables)
-    opportunities = sum(len(values) for values in cells.values())
-    to_money = opportunities * margin_per_won_deal
-
-    likely = shapley_credits(
-        {key: float(values.mean()) for key, values in cells.items()}, DEAL_WON_PLAYERS
-    )
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
-    resampled = {
-        key: resampled_means(rng, values, BOOTSTRAP_RESAMPLES) for key, values in cells.items()
-    }
-    samples = shapley_credits(resampled, DEAL_WON_PLAYERS)
-    total_lift = sum(likely.values())
-    logger.info(
-        "Deal won: total win-rate lift %.3f (all three on versus all off), margin per won deal "
-        "$%.0f, Shapley credits %s",
-        total_lift,
-        margin_per_won_deal,
-        {player: round(float(credit), 3) for player, credit in likely.items()},
-    )
-    return {
-        "shapley_likely_usd": {player: credit * to_money for player, credit in likely.items()},
-        "shapley_samples": {player: credit * to_money for player, credit in samples.items()},
-        "equal_likely_usd": total_lift * to_money / len(DEAL_WON_PLAYERS),
-        "equal_samples": sum(samples.values()) * to_money / len(DEAL_WON_PLAYERS),
-        "units": opportunities,
-    }
-
-
-def outcome_values(
-    tables: dict[str, pd.DataFrame], evidence_level: float | None = None
-) -> pd.DataFrame:
-    """The outcome value of the five use cases that have one, its range, and the inclusion decision.
-
-    evidence_level overrides each use case's own level from use_cases.csv when given. Every
-    decision is logged with the use case, likely value, range, evidence level and reason.
-    """
-    use_cases = tables["use_cases"].set_index("use_case_id")
-    renewal = renewal_outcome(tables)
-    deal_won = deal_won_outcome(tables)
-    rows = []
-    for use_case_id, use_case in use_cases.iterrows():
-        level = float(evidence_level if evidence_level is not None else use_case["evidence_level"])
-        equal_likely = equal_low = equal_high = float("nan")
-        if use_case["outcome_credit_group"] == CUSTOMER_RENEWAL_GROUP:
-            credit_method = CREDIT_SHARED_EQUALLY
-            likely, samples = renewal["likely_usd"] / 2, renewal["samples"] / 2
-        elif use_case["outcome_credit_group"] == DEAL_WON_GROUP:
-            credit_method = CREDIT_SHAPLEY
-            likely = float(deal_won["shapley_likely_usd"][use_case_id])
-            samples = deal_won["shapley_samples"][use_case_id]
-            equal_likely = float(deal_won["equal_likely_usd"])
-            equal_low, equal_high = range_for_evidence_level(deal_won["equal_samples"], level)
-        else:
-            continue
-        low, high = range_for_evidence_level(samples, level)
-        decision = inclusion_decision(likely, low, high)
-        logger.info(
-            "Outcome value for %s (%s): likely $%.0f, %.0f%% range $%.0f to $%.0f; included: %s (%s)",
-            use_case_id,
-            credit_method,
-            likely,
-            level * 100,
-            low,
-            high,
-            decision.included,
-            decision.reason,
-        )
-        rows.append(
-            {
-                "use_case_id": use_case_id,
-                "outcome_metric": use_case["outcome_metric"],
-                "credit_method": credit_method,
-                "likely_value_usd": likely,
-                "range_low_usd": low,
-                "range_high_usd": high,
-                "evidence_level": level,
-                "included_in_headline": decision.included,
-                "headline_adjustment_usd": decision.headline_adjustment_usd,
-                "warning_flag": decision.warning_flag,
-                "decision_reason": decision.reason,
-                "equal_split_likely_usd": equal_likely,
-                "equal_split_range_low_usd": equal_low,
-                "equal_split_range_high_usd": equal_high,
-            }
-        )
-    return pd.DataFrame(rows)
-
-
-def headline_with_outcomes(headline: pd.DataFrame, outcomes: pd.DataFrame) -> pd.DataFrame:
-    """The value-view headline plus any outcome value the inclusion rule admitted."""
-    adjustments = outcomes.set_index("use_case_id")["headline_adjustment_usd"]
-    result = headline.copy()
-    result["outcome_adjustment_usd"] = result["use_case_id"].map(adjustments).fillna(0.0)
-    result["headline_with_outcome_usd"] = (
-        result["value_view_usd"] + result["outcome_adjustment_usd"]
-    )
-    return result
 
 
 # --------------------------------------------------------------------------
@@ -774,6 +344,17 @@ def verdict(savings_minus_ai_cost_usd: float, how_sure_label: str) -> str:
     return PAYS_FOR_ITSELF if savings_minus_ai_cost_usd > 0 else COSTS_MORE_THAN_IT_SAVES
 
 
+def verdicts_meet_the_rule(savings: pd.DataFrame, minimum_per_verdict: int = 2) -> bool:
+    """The simulation's seed rule: at least two use cases that pay for themselves and two that
+    cost more than they save, each pair in different teams (divisions), so the example company
+    shows both outcomes. savings is use_case_savings."""
+    teams_per_verdict = savings.groupby("verdict")["division_id"].nunique()
+    return all(
+        teams_per_verdict.get(verdict_name, 0) >= minimum_per_verdict
+        for verdict_name in (PAYS_FOR_ITSELF, COSTS_MORE_THAN_IT_SAVES)
+    )
+
+
 def amount_saved(
     per_piece_without_ai: float | np.ndarray,
     per_piece_with_ai: float | np.ndarray,
@@ -845,8 +426,9 @@ def _caught_by_task(tables: dict[str, pd.DataFrame], costs: pd.DataFrame) -> pd.
 def pieces_of_work(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """One row per AI-period task of either group, with its redoing folded in.
 
-    Columns: unit_task_id, use_case_id, assignment_group, is_piece (it was finished and met the
-    quality bar), hands_on_hours, staff_cost_usd (each person's hours at their own hourly
+    Columns: unit_task_id, use_case_id, assignment_group, month (when the work was finished;
+    empty while it is in progress), is_piece (it was finished and met the quality bar),
+    hands_on_hours, staff_cost_usd (each person's hours at their own hourly
     cost, so redoing by someone else is costed at their rate), caught_usd (the use case's
     other saving on this task, if it has one) and ai_usage_cost_usd.
     """
@@ -868,6 +450,7 @@ def pieces_of_work(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return costs.groupby("unit_task_id", as_index=False).agg(
         use_case_id=("use_case_id", "first"),
         assignment_group=("assignment_group", "first"),
+        month=("month", "first"),
         is_piece=("is_unit", "any"),
         hands_on_hours=("hands_on_hours", "sum"),
         staff_cost_usd=("staff_cost_usd", "sum"),
@@ -1232,3 +815,155 @@ def effect_on_deals(tables: dict[str, pd.DataFrame]) -> DealEffect:
         share * 100,
     )
     return effect
+
+
+# --------------------------------------------------------------------------
+# The detail behind the answers: the Use cases and Sales and renewals pages
+# --------------------------------------------------------------------------
+RERUN_RANGE_SHARE = 0.90  # a range holds the middle 9 in 10 re-runs
+WITH_AI_LABEL = "With AI"
+WITHOUT_AI_LABEL = "Without AI (comparison group)"
+SHARED_EQUALLY = "shared equally"
+SHARED_BY_SHAPLEY_VALUES = "shared by Shapley values"
+
+
+def range_of_reruns(reruns: np.ndarray) -> tuple[float, float]:
+    """The range the middle 9 in 10 re-runs fall in (the 5th to the 95th percentile): how far
+    the answer could move if the work, customers or deals had come out a little differently."""
+    tail = (1 - RERUN_RANGE_SHARE) / 2 * 100
+    low, high = np.nanpercentile(reruns, [tail, 100 - tail])
+    return float(low), float(high)
+
+
+def cost_per_piece_by_month(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Each use case's cost per piece of work by month, with AI and in the comparison group.
+
+    Cost per piece is the month's staff cost (all the work finished that month, including
+    redoing and work that was abandoned or not good enough) plus, with AI, its AI spend (AI
+    usage on that work and the month's share of AI seats), divided by the pieces of work
+    finished that month. Work still in progress at the data's cut-off has no month yet and is
+    left out.
+
+    Columns: use_case_id, month, group (WITH_AI_LABEL or WITHOUT_AI_LABEL), pieces,
+    staff_cost_usd, ai_spend_usd and cost_per_piece_usd.
+    """
+    work = pieces_of_work(tables)
+    finished = work[work["month"].notna()]
+    left_out = len(work) - len(finished)
+    monthly = finished.groupby(["use_case_id", "month", "assignment_group"], as_index=False).agg(
+        pieces=("is_piece", "sum"),
+        staff_cost_usd=("staff_cost_usd", "sum"),
+        ai_usage_cost_usd=("ai_usage_cost_usd", "sum"),
+    )
+    seats = (
+        seat_costs(tables, SEAT_SPLIT_BY_REQUESTS)
+        .groupby(["use_case_id", "month"], as_index=False)["seat_cost_usd"]
+        .sum()
+        .assign(assignment_group=WITH_AI)
+    )
+    monthly = monthly.merge(
+        seats, on=["use_case_id", "month", "assignment_group"], how="left", validate="1:1"
+    )
+    # Seats serve AI work, so the comparison group has none.
+    monthly["ai_spend_usd"] = monthly["ai_usage_cost_usd"] + monthly["seat_cost_usd"].fillna(0.0)
+    monthly["cost_per_piece_usd"] = (
+        monthly["staff_cost_usd"] + monthly["ai_spend_usd"]
+    ) / monthly["pieces"].where(monthly["pieces"] > 0)
+    monthly["group"] = monthly["assignment_group"].map(
+        {WITH_AI: WITH_AI_LABEL, WITHOUT_AI: WITHOUT_AI_LABEL}
+    )
+    logger.info(
+        "Cost per piece of work by month: %d use case months with and without AI; %d pieces of "
+        "work still in progress at the data's cut-off left out.",
+        len(monthly),
+        left_out,
+    )
+    return monthly[
+        [
+            "use_case_id",
+            "month",
+            "group",
+            "pieces",
+            "staff_cost_usd",
+            "ai_spend_usd",
+            "cost_per_piece_usd",
+        ]
+    ].sort_values(["use_case_id", "month", "group"], ignore_index=True)
+
+
+def extra_deals_won_by_use_case(tables: dict[str, pd.DataFrame]) -> dict[str, float]:
+    """The extra deals won (DealEffect) shared between the three sales use cases.
+
+    Each combination of AI tools has its own extra wins: its win rate minus the no-AI win rate,
+    times its deals. They are shared between the tools used in that combination by Shapley
+    values (each tool's added win rate, averaged over every order in which the tools could be
+    switched on), so the shares add up to the extra deals won.
+    """
+    cells = deal_won_cells(tables)
+    win_rates = {key: float(won.mean()) for key, won in cells.items()}
+    no_ai_tool = (False,) * len(DEAL_WON_PLAYERS)
+    shares = dict.fromkeys(DEAL_WON_PLAYERS, 0.0)
+    for key, won in cells.items():
+        if key == no_ai_tool:
+            continue
+        tools_used = tuple(
+            tool for tool, is_on in zip(DEAL_WON_PLAYERS, key, strict=True) if is_on
+        )
+        # The win rate of each subset of the tools used here, keyed by which of them are on.
+        subset_win_rates = {}
+        for subset in product((False, True), repeat=len(tools_used)):
+            on = {tool for tool, is_on in zip(tools_used, subset, strict=True) if is_on}
+            subset_win_rates[subset] = win_rates[tuple(tool in on for tool in DEAL_WON_PLAYERS)]
+        for tool, credit in shapley_credits(subset_win_rates, tools_used).items():
+            shares[tool] += float(credit) * len(won)
+    return shares
+
+
+def how_outcomes_are_shared(
+    tables: dict[str, pd.DataFrame], renewals: RenewalEffect, deals: DealEffect
+) -> pd.DataFrame:
+    """Each outcome shared between the use cases that fed it: extra customers renewed equally
+    between the Support use cases, extra deals won by Shapley values (extra_deals_won_by_use_case).
+
+    Columns: outcome, use_case_id, shared, extra (customers or deals), margin_usd.
+    """
+    use_cases = tables["use_cases"]
+    renewal_use_cases = use_cases.loc[
+        use_cases["outcome_credit_group"] == CUSTOMER_RENEWAL_GROUP, "use_case_id"
+    ].tolist()
+    rows = [
+        {
+            "outcome": "Customers renewed",
+            "use_case_id": use_case_id,
+            "shared": SHARED_EQUALLY,
+            "extra": renewals.extra_customers_renewed / len(renewal_use_cases),
+            "margin_usd": renewals.margin_of_extra_customers_usd / len(renewal_use_cases),
+        }
+        for use_case_id in renewal_use_cases
+    ]
+    rows += [
+        {
+            "outcome": "Deals won",
+            "use_case_id": use_case_id,
+            "shared": SHARED_BY_SHAPLEY_VALUES,
+            "extra": extra_deals,
+            "margin_usd": extra_deals * deals.margin_per_won_deal_usd,
+        }
+        for use_case_id, extra_deals in extra_deals_won_by_use_case(tables).items()
+    ]
+    return pd.DataFrame(rows)
+
+
+def seat_cost_by_use_case(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """AI seat cost (billed cost) per use case two ways: split by AI requests, as every answer
+    uses, and split equally between the use cases of each person's team, for comparison.
+
+    Columns: use_case_id, by_ai_requests_usd, equal_split_usd.
+    """
+    by_requests = seat_costs(tables, SEAT_SPLIT_BY_REQUESTS).groupby("use_case_id")[
+        "seat_cost_usd"
+    ]
+    equal_split = seat_costs(tables, SEAT_SPLIT_EQUAL).groupby("use_case_id")["seat_cost_usd"]
+    return pd.DataFrame(
+        {"by_ai_requests_usd": by_requests.sum(), "equal_split_usd": equal_split.sum()}
+    ).reset_index()

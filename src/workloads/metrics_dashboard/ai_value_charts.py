@@ -1,13 +1,12 @@
-"""Plotly chart builders for the AI value dashboard.
+"""Plotly chart builders for the dashboard.
 
-Each panel shows two charts of the same numbers:
-- a bar chart, one bar per division or project (build_group_bar_chart);
-- a "share of the total" chart that the user switches between the types listed
-  in SHARE_CHART_BUILDERS.
-
-To try a new chart type, write one function that takes (panel, chart_height) and
-returns a Plotly figure, then add it to SHARE_CHART_BUILDERS. The dashboard picks
-it up as a new radio button with no other change.
+- The Summary's five charts, one per question, and the detail charts of the Use cases and
+  Sales and renewals pages.
+- The Spend page's panel, which shows two charts of the same numbers: a bar chart, one bar per
+  division or project (build_group_bar_chart), and a "share of the total" chart that the user
+  switches between the types listed in SHARE_CHART_BUILDERS. To try a new chart type there,
+  write one function that takes (panel, chart_height) and returns a Plotly figure, then add it
+  to SHARE_CHART_BUILDERS.
 """
 
 from __future__ import annotations
@@ -15,8 +14,10 @@ from __future__ import annotations
 import textwrap
 from collections.abc import Callable
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import value_calculations as vc
 from ai_value_metrics import UNTAGGED_GROUP, PanelData, format_amount
 
 # --------------------------------------------------------------------------
@@ -333,102 +334,10 @@ def describe_groups_left_out_of_pie(panel: PanelData) -> str:
 
 
 # --------------------------------------------------------------------------
-# Use case charts: cost per unit over time, outcome value ranges, credit splits
+# With AI and without
 # --------------------------------------------------------------------------
 WITH_AI_COLOUR = GAIN_COLOUR
 WITHOUT_AI_COLOUR = TEXT_SECONDARY_COLOUR
-NOT_INCLUDED_COLOUR = AXIS_COLOUR
-
-
-def build_cost_per_unit_trend_chart(trend: pd.DataFrame, chart_height: int) -> go.Figure:
-    """Cost per unit with and without AI, month by month, for one use case."""
-    figure = go.Figure()
-    for column, name, colour in [
-        ("cost_per_unit_with_ai_usd", "With AI", WITH_AI_COLOUR),
-        ("cost_per_unit_without_ai_usd", "Without AI (no-AI group)", WITHOUT_AI_COLOUR),
-    ]:
-        figure.add_trace(
-            go.Scatter(
-                x=trend["month"],
-                y=trend[column],
-                name=name,
-                mode="lines+markers",
-                line={"color": colour, "width": 2.5},
-                hovertemplate="%{x|%B %Y}: $%{y:,.2f} per unit<extra>" + name + "</extra>",
-            )
-        )
-    apply_shared_layout(figure, chart_height, show_legend=True)
-    figure.update_yaxes(tickprefix="$", rangemode="tozero", title="Cost per unit (USD)")
-    figure.update_xaxes(dtick="M1", tickformat="%b %Y")
-    return figure
-
-
-def build_outcome_range_chart(outcomes: pd.DataFrame, chart_height: int) -> go.Figure:
-    """Each outcome value as a point, with its range as a whisker.
-
-    Blue: the whole range is above zero, so the value joins the headline. Red: the whole range is
-    below zero, so it is subtracted. Red outline: likely negative but the range includes zero (the
-    warning flag). Grey: the range includes zero, so the headline is unchanged.
-    """
-    colours, symbols = [], []
-    for row in outcomes.itertuples(index=False):
-        if row.included_in_headline:
-            colours.append(GAIN_COLOUR if row.likely_value_usd >= 0 else LOSS_COLOUR)
-            symbols.append("circle")
-        elif row.warning_flag:
-            colours.append(LOSS_COLOUR)
-            symbols.append("circle-open")
-        else:
-            colours.append(NOT_INCLUDED_COLOUR)
-            symbols.append("circle")
-    figure = go.Figure(
-        go.Scatter(
-            x=outcomes["use_case_id"],
-            y=outcomes["likely_value_usd"],
-            mode="markers",
-            marker={"color": colours, "symbol": symbols, "size": 14, "line": {"width": 2.5}},
-            error_y={
-                "type": "data",
-                "symmetric": False,
-                "array": outcomes["range_high_usd"] - outcomes["likely_value_usd"],
-                "arrayminus": outcomes["likely_value_usd"] - outcomes["range_low_usd"],
-                "color": TEXT_SECONDARY_COLOUR,
-                "thickness": 2,
-                "width": 8,
-            },
-            customdata=outcomes[["range_low_usd", "range_high_usd", "decision_reason"]],
-            hovertemplate=(
-                "%{x}: likely $%{y:,.0f}<br>range $%{customdata[0]:,.0f} to $%{customdata[1]:,.0f}"
-                "<br>%{customdata[2]}<extra></extra>"
-            ),
-        )
-    )
-    apply_shared_layout(figure, chart_height, show_legend=False)
-    figure.update_yaxes(tickprefix="$", tickformat="~s", title="Outcome value, margin (USD)")
-    figure.add_hline(y=0, line={"color": AXIS_COLOUR, "width": 1.5})
-    return figure
-
-
-def build_credit_split_chart(deal_won: pd.DataFrame, chart_height: int) -> go.Figure:
-    """The "deal won" outcome value per use case: Shapley credit next to the equal split."""
-    figure = go.Figure()
-    for column, name, colour in [
-        ("likely_value_usd", "Shapley split", GAIN_COLOUR),
-        ("equal_split_likely_usd", "Equal split", WITHOUT_AI_COLOUR),
-    ]:
-        figure.add_trace(
-            go.Bar(
-                x=deal_won["use_case_id"],
-                y=deal_won[column],
-                name=name,
-                marker={"color": colour, "cornerradius": BAR_CORNER_RADIUS},
-                hovertemplate="%{x}: $%{y:,.0f}<extra>" + name + "</extra>",
-            )
-        )
-    apply_shared_layout(figure, chart_height, show_legend=True)
-    figure.update_layout(barmode="group")
-    figure.update_yaxes(tickprefix="$", tickformat="~s", title="Extra margin credited (USD)")
-    return figure
 
 
 # --------------------------------------------------------------------------
@@ -605,4 +514,62 @@ def build_rates_with_and_without_ai_chart(rates: pd.DataFrame, chart_height: int
     apply_shared_layout(figure, chart_height, show_legend=True)
     figure.update_layout(barmode="group", bargap=0.4, bargroupgap=0.08)
     figure.update_yaxes(tickformat=".0%", range=[0, 1.12], title="Share")
+    return figure
+
+
+# --------------------------------------------------------------------------
+# Detail charts: the Use cases and Sales and renewals pages
+# --------------------------------------------------------------------------
+def build_cost_per_piece_by_month_chart(monthly: pd.DataFrame, chart_height: int) -> go.Figure:
+    """One use case's cost per piece of work by month, with AI and in the comparison group.
+
+    monthly has the columns month, group and cost_per_piece_usd
+    (value_calculations.cost_per_piece_by_month for one use case).
+    """
+    figure = go.Figure()
+    for group, colour in [
+        (vc.WITH_AI_LABEL, WITH_AI_COLOUR),
+        (vc.WITHOUT_AI_LABEL, WITHOUT_AI_COLOUR),
+    ]:
+        rows = monthly[monthly["group"] == group]
+        figure.add_trace(
+            go.Scatter(
+                x=rows["month"],
+                y=rows["cost_per_piece_usd"],
+                name=group,
+                mode="lines+markers",
+                line={"color": colour, "width": 2.5},
+                hovertemplate="%{x|%B %Y}: $%{y:,.2f} a piece of work<extra>" + group + "</extra>",
+            )
+        )
+    apply_shared_layout(figure, chart_height, show_legend=True)
+    figure.update_yaxes(tickprefix="$", rangemode="tozero", title="Cost per piece of work (USD)")
+    figure.update_xaxes(dtick="M1", tickformat="%b %Y")
+    return figure
+
+
+def build_reruns_chart(
+    reruns: np.ndarray, answer: float, amount_label: str, chart_height: int
+) -> go.Figure:
+    """How the re-runs came out: one bar per range of results, with the answer from the data
+    itself marked. The more of the bars sit on the answer's side of zero, the surer we are."""
+    figure = go.Figure(
+        go.Histogram(
+            x=reruns[~np.isnan(reruns)],
+            nbinsx=40,
+            marker={"color": AXIS_COLOUR, "line": {"color": SURFACE_COLOUR, "width": 1}},
+            hovertemplate="%{x}: %{y} re-runs<extra></extra>",
+        )
+    )
+    apply_shared_layout(figure, chart_height, show_legend=False)
+    figure.add_vline(x=0, line={"color": TEXT_SECONDARY_COLOUR, "width": 1.5, "dash": "dot"})
+    figure.add_vline(
+        x=answer,
+        line={"color": WITH_AI_COLOUR, "width": 2.5},
+        annotation_text="The answer from our data",
+        annotation_position="top",
+    )
+    figure.update_xaxes(title=amount_label)
+    figure.update_yaxes(title="Re-runs")
+    figure.update_layout(bargap=0.05)
     return figure

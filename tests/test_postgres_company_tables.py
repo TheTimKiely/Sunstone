@@ -2,7 +2,7 @@
 
 Loads the generator's committed CSV files into a disposable database (set
 SUNSTONE_TEST_DATABASE_URL), reads them back with sunstone.company_tables, and runs every
-value calculation the AI value explorer shows on both. Only the company's data is loaded, so
+calculation the AI spend dashboard shows on both. Only the company's data is loaded, so
 the two sources hold the same charges.
 """
 
@@ -27,7 +27,6 @@ from sunstone.config import REPO_ROOT  # noqa: E402
 sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
 import ai_value_metrics as metrics  # noqa: E402
 import value_calculations as calculations  # noqa: E402
-from use_case_panels import outcome_value_table, unit_economics_table  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("SUNSTONE_TEST_DATABASE_URL"),
@@ -37,7 +36,6 @@ pytestmark = pytest.mark.skipif(
 # Charges are added up in a different row order from each source, so sums of floats can
 # differ in the last digits; anything larger is a real difference.
 RELATIVE_TOLERANCE = 1e-9
-SEAT_SPLIT_METHODS = [calculations.SEAT_SPLIT_BY_REQUESTS, calculations.SEAT_SPLIT_EQUAL]
 
 
 @pytest.fixture(scope="module")
@@ -88,36 +86,6 @@ def test_the_ai_period_start_is_the_same(tables_from_both_sources) -> None:
     assert calculations.ai_period_start(from_database) == pd.Timestamp("2026-05-01")
 
 
-@pytest.mark.parametrize("seat_split_method", SEAT_SPLIT_METHODS)
-def test_headline_values_and_unit_economics_are_the_same(
-    tables_from_both_sources, seat_split_method: str
-) -> None:
-    from_files, from_database = tables_from_both_sources
-    for calculation in (
-        calculations.headline_values,
-        calculations.monthly_unit_economics,
-        unit_economics_table,
-    ):
-        pd.testing.assert_frame_equal(
-            calculation(from_files, seat_split_method),
-            calculation(from_database, seat_split_method),
-            check_exact=False,
-            rtol=RELATIVE_TOLERANCE,
-            obj=calculation.__name__,
-        )
-
-
-@pytest.mark.parametrize("evidence_level", [0.8, 0.9, 0.95])
-def test_outcome_values_are_the_same(tables_from_both_sources, evidence_level: float) -> None:
-    from_files, from_database = tables_from_both_sources
-    pd.testing.assert_frame_equal(
-        outcome_value_table(from_files, evidence_level),
-        outcome_value_table(from_database, evidence_level),
-        check_exact=False,
-        rtol=RELATIVE_TOLERANCE,
-    )
-
-
 def _assert_same_panel(panel_from_files, panel_from_database) -> None:
     assert panel_from_files.title == panel_from_database.title
     pd.testing.assert_frame_equal(
@@ -129,30 +97,14 @@ def _assert_same_panel(panel_from_files, panel_from_database) -> None:
     )
 
 
-def test_every_dashboard_panel_is_the_same(tables_from_both_sources) -> None:
-    """Every panel, for every setting the dashboard offers."""
+def test_every_spend_panel_is_the_same(tables_from_both_sources) -> None:
+    """The Spend page's panel, for every grouping and scope it offers."""
     from_files, from_database = tables_from_both_sources
     for group_by in metrics.GROUP_BY_OPTIONS.values():
         for scope in metrics.SPEND_SCOPE_OPTIONS:
             _assert_same_panel(
                 metrics.build_ai_spend_panel(from_files, group_by, scope),
                 metrics.build_ai_spend_panel(from_database, group_by, scope),
-            )
-        for basis in metrics.COMPARISON_BASIS_OPTIONS:
-            for measure in metrics.OPERATIONAL_MEASURES:
-                _assert_same_panel(
-                    metrics.build_operational_impact_panel(from_files, group_by, measure, basis),
-                    metrics.build_operational_impact_panel(
-                        from_database, group_by, measure, basis
-                    ),
-                )
-            _assert_same_panel(
-                metrics.build_value_captured_panel(from_files, group_by, basis),
-                metrics.build_value_captured_panel(from_database, group_by, basis),
-            )
-            _assert_same_panel(
-                metrics.build_net_value_panel(from_files, group_by, basis),
-                metrics.build_net_value_panel(from_database, group_by, basis),
             )
 
 
@@ -182,3 +134,25 @@ def test_the_five_answers_are_the_same(tables_from_both_sources) -> None:
                 assert np.allclose(in_files, in_database, rtol=RELATIVE_TOLERANCE), (
                     f"{effect.__name__}: {field.name}"
                 )
+
+
+def test_the_detail_behind_the_answers_is_the_same(tables_from_both_sources) -> None:
+    """The Use cases, Sales and renewals, and How we worked this out pages' tables."""
+    from_files, from_database = tables_from_both_sources
+    for calculation in (calculations.cost_per_piece_by_month, calculations.seat_cost_by_use_case):
+        pd.testing.assert_frame_equal(
+            calculation(from_files),
+            calculation(from_database),
+            check_exact=False,
+            rtol=RELATIVE_TOLERANCE,
+            obj=calculation.__name__,
+        )
+
+    def shares(tables):
+        return calculations.how_outcomes_are_shared(
+            tables, calculations.effect_on_renewals(tables), calculations.effect_on_deals(tables)
+        )
+
+    pd.testing.assert_frame_equal(
+        shares(from_files), shares(from_database), check_exact=False, rtol=RELATIVE_TOLERANCE
+    )

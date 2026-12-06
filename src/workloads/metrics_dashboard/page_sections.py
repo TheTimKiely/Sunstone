@@ -1,8 +1,7 @@
-"""Sections that more than one page of the AI value explorer draws.
+"""Sections and settings the dashboard's pages share.
 
-Each section lays out results from the calculation modules (ai_value_metrics.py,
-use_case_panels.py, value_calculations.py) and draws charts from ai_value_charts.py. Nothing
-here calculates a figure.
+render_panel lays out a panel from ai_value_metrics.py with charts from ai_value_charts.py.
+Nothing here calculates a figure.
 """
 
 from __future__ import annotations
@@ -15,18 +14,11 @@ from ai_value_charts import (
     describe_groups_left_out_of_pie,
 )
 from ai_value_metrics import PanelData
-from dashboard_data import Filters
 
 BAR_TO_SHARE_CHART_WIDTHS = [3, 2]
 SINGLE_PANEL_CHART_HEIGHT = 460
-OVERVIEW_CHART_HEIGHT = 320
 # Plotly's own toolbar (zoom, pan, save as image). Set displayModeBar to True to show it.
 PLOTLY_CHART_CONFIG = {"displayModeBar": False}
-
-
-def filters_from_sidebar() -> Filters:
-    """The filters the sidebar set on this run (see ai_value_dashboard.py)."""
-    return st.session_state["filters"]
 
 
 def render_panel(panel: PanelData, location: str, chart_height: int, scope: str) -> None:

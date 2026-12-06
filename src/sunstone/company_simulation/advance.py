@@ -3,16 +3,17 @@
     sunstone example advance
 
 1. The first time, the company's seed is chosen: the whole history is simulated seed by seed,
-   from FIRST_RANDOM_SEED, until each value level (great, medium, low, negative) appears at
-   least twice, in different divisions, by the dashboard's own value calculations. The seed and
-   the seeds tried are kept in data/raw/synthetic/company.json; it is never chosen again.
+   from FIRST_RANDOM_SEED, until the dashboard's own savings calculations give at least two use
+   cases that pay for themselves and two that cost more than they save, each pair in different
+   divisions (the verdict rule). The seed, the seeds tried and the rule are kept in
+   data/raw/synthetic/company.json; the seed is never chosen again.
 2. Every complete week not yet simulated is simulated from the state the week before left, and
    written to data/raw/synthetic/weeks/<week>/ with its state. Each file gets a file_generation
    provenance event: the company seed, the week, the checksum of the state it started from and of
    the simulation's code, so any week can be reproduced and checked.
 3. The weeks are assembled into the company's tables (assembly.py), written to
    data/prepared/synthetic/<time>/ with a transformation provenance event per table, linked to the
-   weekly files it was made from, and a generation_summary.json with each use case's level.
+   weekly files it was made from, and a generation_summary.json with each use case's verdict.
 
 Weeks already written are never changed.
 """
@@ -70,10 +71,9 @@ DASHBOARD_DIRECTORY = PACKAGE_DIRECTORY.parents[1] / "workloads" / "metrics_dash
 SIMULATION_NAME = "sunstone.company_simulation"
 GENERATION_SUMMARY_FILE_NAME = "generation_summary.json"
 ASSEMBLY_TIME_FORMAT = "%Y%m%dT%H%M%SZ"
-LEVEL_RULE = (
-    "Each level (great 3+, medium 1-3, low 0-1, negative below 0) appears at least twice, in "
-    "different divisions. Return is the value-view headline per dollar of AI cost, with seats "
-    "split by AI requests."
+VERDICT_RULE = (
+    "At least two use cases pay for themselves and at least two cost more than they save, each "
+    "pair in different divisions, by the dashboard's savings minus AI cost and how sure."
 )
 
 
@@ -155,7 +155,7 @@ def _simulate_until(
 def choose_company_seed(
     target: Week, parameters: Parameters
 ) -> tuple[dict[str, Any], list[tuple[WeekResult, SimulationState, str]]]:
-    """The first seed whose history meets the level rule, and that history's weeks."""
+    """The first seed whose history meets the verdict rule, and that history's weeks."""
     calculations = _value_calculations()
     seeds_tried = []
     for seed in range(
@@ -175,14 +175,14 @@ def choose_company_seed(
             str(parameters.simulation.ai_period_start),
             open_tasks(weeks[-1][1]),
         )
-        headline = _headline(tables)
-        levels = headline.groupby("level")["division_id"].nunique().to_dict()
-        meets_rule = calculations.levels_meet_the_rule(headline)
+        savings = _use_case_savings(tables)
+        divisions_per_verdict = savings.groupby("verdict")["division_id"].nunique().to_dict()
+        meets_rule = calculations.verdicts_meet_the_rule(savings)
         logger.info(
-            "Seed %d %s the level rule (divisions per level: %s), %d weeks in %.1f seconds.",
+            "Seed %d %s the verdict rule (divisions per verdict: %s), %d weeks in %.1f seconds.",
             seed,
             "meets" if meets_rule else "does not meet",
-            levels,
+            divisions_per_verdict,
             len(weeks),
             time.perf_counter() - started,
         )
@@ -191,7 +191,7 @@ def choose_company_seed(
                 "label": SYNTHETIC_DATA_LABEL,
                 "seed": seed,
                 "seeds_tried": seeds_tried,
-                "level_rule": LEVEL_RULE,
+                "seed_rule": VERDICT_RULE,
                 "chosen_with_weeks_through": target.label,
                 "chosen_at": datetime.now(UTC)
                 .isoformat(timespec="seconds")
@@ -199,10 +199,17 @@ def choose_company_seed(
             }
             return company, weeks
     raise RuntimeError(
-        f"No seed from {settings.FIRST_RANDOM_SEED} to {seeds_tried[-1]} gave each value level "
-        "twice in different divisions. Widen the ranges in value_driver_settings.py or raise "
+        f"No seed from {settings.FIRST_RANDOM_SEED} to {seeds_tried[-1]} met the verdict rule: "
+        f"{VERDICT_RULE} Widen the ranges in value_driver_settings.py or raise "
         "MAXIMUM_SEEDS_TRIED."
     )
+
+
+def seed_rule(company: dict[str, Any]) -> str:
+    """The rule the company's seed was chosen by, as company.json records it. A company chosen
+    before the verdict rule records the older value-level rule, under "level_rule"; its seed is
+    never chosen again, so that is still the rule it was chosen by."""
+    return company["seed_rule"] if "seed_rule" in company else company["level_rule"]
 
 
 def open_tasks(state: SimulationState) -> list[dict[str, Any]]:
@@ -231,9 +238,9 @@ def _value_calculations() -> Any:
     return value_calculations
 
 
-def _headline(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Each use case's headline value and level, by the dashboard's calculations, read from the
-    tables as the dashboard reads its files."""
+def _use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Each use case's savings minus AI cost, how sure, and verdict, by the dashboard's
+    calculations, read from the tables as the dashboard reads its files."""
     calculations = _value_calculations()
     import ai_value_metrics  # noqa: PLC0415 - needs the dashboard folder on the path
 
@@ -241,7 +248,7 @@ def _headline(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         for name, table in tables.items():
             write_table(table, Path(directory) / f"{name}.csv")
         company = ai_value_metrics.load_input_tables(Path(directory))
-    return calculations.headline_values(company, calculations.SEAT_SPLIT_BY_REQUESTS)
+    return calculations.use_case_savings(company)
 
 
 # --- Writing weeks ---------------------------------------------------------------------------
@@ -346,7 +353,7 @@ def assemble_company_files(
                 for event_id in writers.get(weekly_file, ())
             ],
         )
-    summary = generation_summary(company, drivers, _headline(tables), folders[-1].name)
+    summary = generation_summary(company, drivers, _use_case_savings(tables), folders[-1].name)
     (directory / GENERATION_SUMMARY_FILE_NAME).write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
@@ -366,11 +373,11 @@ def assemble_company_files(
 def generation_summary(
     company: dict[str, Any],
     drivers: dict[str, UseCaseDrivers],
-    headline: pd.DataFrame,
+    savings: pd.DataFrame,
     weeks_through: str,
 ) -> dict[str, Any]:
-    """The seed, each use case's drawn drivers, and its headline return and level."""
-    headline = headline.set_index("use_case_id")
+    """The seed, each use case's drawn drivers, and its savings minus AI cost and verdict."""
+    savings = savings.set_index("use_case_id")
     use_cases = {}
     for use_case in USE_CASES:
         drawn = asdict(drivers[use_case.use_case_id])
@@ -387,16 +394,17 @@ def generation_summary(
                 for name, value in drawn.items()
                 if name != "use_case_id"
             },
-            "headline_return_per_ai_dollar": round(
-                float(headline.loc[use_case.use_case_id, "return_per_ai_dollar"]), 3
+            "savings_minus_ai_cost_usd": round(
+                float(savings.loc[use_case.use_case_id, "savings_minus_ai_cost_usd"]), 2
             ),
-            "level": headline.loc[use_case.use_case_id, "level"],
+            "how_sure": savings.loc[use_case.use_case_id, "how_sure"],
+            "verdict": savings.loc[use_case.use_case_id, "verdict"],
         }
     return {
         "label": company["label"],
         "seed": company["seed"],
         "seeds_tried": company["seeds_tried"],
-        "level_rule": company["level_rule"],
+        "seed_rule": seed_rule(company),
         "weeks_through": weeks_through,
         "improving_use_case": next(
             d.use_case_id for d in drivers.values() if d.trend == IMPROVING

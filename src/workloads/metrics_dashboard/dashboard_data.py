@@ -1,17 +1,15 @@
-"""What every page of the AI value explorer reads, and the filters they share.
+"""What every page of the dashboard reads, cached.
 
 All data comes from PostgreSQL (sunstone.company_tables); nothing is read from files. The
-tables are read once and cached; the sidebar filters are then applied cheaply on each rerun:
+tables are read once and cached.
 
-- Date range: limits spend and AI usage to the chosen months. Tasks, labor and outcomes keep
-  their full history, so each use case is still compared with its whole baseline period.
-- Divisions: limits which divisions (and their projects) the panels show. The calculations
-  still see every division, so the comparison groups behind the outcome values stay whole.
-- Use cases: limits the rows of the unit economics table on the Value page.
-- Providers: limits the bill to the chosen providers (FOCUS ProviderName).
-
-The Summary page takes no filters: it always covers the whole company and every provider,
-since AI started (five_answers).
+- The five answers and their detail pages (Summary, Use cases, Sales and renewals, How we
+  worked this out) always cover the whole company and every provider, since AI started
+  (whole_company_in_ai_period, five_answers).
+- The Spend page alone has filters, applied cheaply on each rerun:
+  - Months: limits spend and AI usage to the chosen months.
+  - Divisions: limits which divisions (and their projects) the panels show.
+  - Providers: limits the bill to the chosen providers (FOCUS ProviderName).
 
 The pages only lay out what this module and the calculation modules return.
 """
@@ -23,10 +21,9 @@ from dataclasses import dataclass
 from datetime import date
 
 import ai_value_metrics as metrics
+import answers
 import pandas as pd
 import streamlit as st
-import summary_answers
-import use_case_panels
 import value_calculations
 
 from sunstone import company_tables, cost_allocation, db, provenance, reporting
@@ -53,12 +50,11 @@ ORDER BY domain
 
 @dataclass(frozen=True)
 class Filters:
-    """The sidebar's choices, shared by every page."""
+    """The Spend page's sidebar choices."""
 
     first_month: pd.Timestamp  # first day of the first month in the range
     last_month: pd.Timestamp  # first day of the last month in the range (included)
     division_ids: tuple[str, ...]
-    use_case_ids: tuple[str, ...]
     providers: tuple[str, ...]  # FOCUS ProviderName
 
     @property
@@ -135,17 +131,6 @@ def spend_tables(filters: Filters) -> dict[str, pd.DataFrame]:
     )
 
 
-def value_tables(filters: Filters) -> dict[str, pd.DataFrame]:
-    """The tables for impact and value views: providers and divisions, and spend and usage in
-    the AI period (in_ai_period).
-
-    Not the sidebar's date range: value is measured over the whole AI period against the whole
-    baseline, so AI spend is taken over the same months, or net value and return per AI dollar
-    would set one period's value against another period's spend.
-    """
-    return in_ai_period(_with_providers_and_divisions(filters))
-
-
 def in_ai_period(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """Spend and usage limited to the AI period: from its first month to the last month with
     tasks. Later months hold billing data only, and would set spend against no work."""
@@ -176,19 +161,16 @@ def _with_divisions(tables: dict[str, pd.DataFrame], filters: Filters) -> dict[s
     }
 
 
-def allocation_coverage(filters: Filters) -> list[dict]:
-    """Allocation coverage for the range and providers, on usage cost before credits.
+def allocation_coverage(billing_month: pd.Timestamp) -> list[dict]:
+    """Allocation coverage for one billing month, every provider, on usage cost before credits.
 
     Usage before credits, because credits can cancel a month's billed cost and leave no total
     to take a share of (see sunstone.metrics.allocation_coverage).
     """
-    rows = [
-        row
-        for row in load_allocated_charges(filters.first_month.date(), filters.range_end.date())
-        if row["provider_name"] in filters.providers
-    ]
+    month_end = billing_month + pd.offsets.MonthBegin(1)
     return sunstone_metrics.allocation_coverage(
-        rows, sunstone_metrics.COST_BASIS_USAGE_BEFORE_CREDITS
+        load_allocated_charges(billing_month.date(), month_end.date()),
+        sunstone_metrics.COST_BASIS_USAGE_BEFORE_CREDITS,
     )
 
 
@@ -256,38 +238,40 @@ def spend_by_service(charges: pd.DataFrame, cost_basis: str) -> pd.DataFrame:
     return totals.sort_values("Amount (USD)", ascending=False, ignore_index=True)
 
 
-# Cached results for the Summary, Value and Evidence pages -------------------------------
+# The five answers and their detail, and the evidence behind them -------------------------------
+
+
+def whole_company_in_ai_period() -> dict[str, pd.DataFrame]:
+    """Every team and provider, with spend and usage in the AI period: what the five answers
+    and their detail pages cover. No sidebar filter applies to them."""
+    return in_ai_period(load_company_tables())
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner="Working out the five answers")
-def five_answers() -> summary_answers.FiveAnswers:
-    """The Summary's five answers: the whole company and every provider, since AI started.
-    No sidebar filter applies to them."""
-    return summary_answers.five_answers(in_ai_period(load_company_tables()))
+def five_answers() -> answers.FiveAnswers:
+    """The five answers: the whole company and every provider, since AI started."""
+    return answers.five_answers(whole_company_in_ai_period())
 
 
-@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Calculating unit economics")
-def unit_economics(filters: Filters, group_by: str, seat_split_method: str):
-    """The unit economics panel and table (use_case_panels.py) under these filters."""
-    tables = value_tables(filters)
-    return (
-        use_case_panels.build_unit_economics_panel(tables, group_by, seat_split_method),
-        use_case_panels.unit_economics_table(tables, seat_split_method),
+@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Working out the cost per piece of work")
+def cost_per_piece_by_month() -> pd.DataFrame:
+    """Each use case's cost per piece of work by month (value_calculations.py)."""
+    return value_calculations.cost_per_piece_by_month(whole_company_in_ai_period())
+
+
+@st.cache_data(ttl=CACHE_SECONDS)
+def outcome_shares() -> pd.DataFrame:
+    """How the extra customers renewed and deals won are shared between use cases."""
+    company_answers = five_answers()
+    return value_calculations.how_outcomes_are_shared(
+        whole_company_in_ai_period(), company_answers.renewals, company_answers.deals
     )
 
 
 @st.cache_data(ttl=CACHE_SECONDS)
-def cost_per_unit_trend(filters: Filters, use_case_id: str, seat_split_method: str):
-    """One use case's monthly cost per unit with and without AI (use_case_panels.py)."""
-    return use_case_panels.cost_per_unit_trend(
-        value_tables(filters), use_case_id, seat_split_method
-    )
-
-
-@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Calculating outcome values")
-def outcome_values(filters: Filters, evidence_level: float) -> pd.DataFrame:
-    """Outcome values with their ranges (use_case_panels.py) under these filters."""
-    return use_case_panels.outcome_value_table(value_tables(filters), evidence_level)
+def seat_cost_by_use_case() -> pd.DataFrame:
+    """AI seat cost per use case, split by AI requests and split equally."""
+    return value_calculations.seat_cost_by_use_case(whole_company_in_ai_period())
 
 
 @st.cache_data(ttl=CACHE_SECONDS)

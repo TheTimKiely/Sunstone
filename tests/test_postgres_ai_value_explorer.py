@@ -22,7 +22,7 @@ from sunstone.config import REPO_ROOT  # noqa: E402
 
 # The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
 sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
-import summary_answers  # noqa: E402
+import answers  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("SUNSTONE_TEST_DATABASE_URL"),
@@ -37,6 +37,12 @@ DEFAULT_MONTHS = "June to November 2026"
 PROVIDERS = "AWS, Example AI Vendor and Google Cloud"
 # AI seats and AI usage over the AI period, from billing_charges.csv.
 AI_SPEND_TILE = "$17,717"
+# The pages that answer for the whole company, with no filters, besides the Summary.
+ANSWERS_PAGES = [
+    "app_pages/use_cases.py",
+    "app_pages/sales_and_renewals.py",
+    "app_pages/how_we_worked_this_out.py",
+]
 
 
 @pytest.fixture(scope="module")
@@ -79,11 +85,11 @@ def test_the_summary_answers_the_five_questions_for_the_whole_company(explorer) 
     app = explorer()
 
     assert [subheader.value for subheader in app.subheader] == [
-        summary_answers.SPEND_QUESTION,
-        summary_answers.WORK_QUESTION,
-        summary_answers.SAVINGS_QUESTION,
-        summary_answers.CASH_QUESTION,
-        summary_answers.SALES_AND_RENEWALS_QUESTION,
+        answers.SPEND_QUESTION,
+        answers.WORK_QUESTION,
+        answers.SAVINGS_QUESTION,
+        answers.CASH_QUESTION,
+        answers.SALES_AND_RENEWALS_QUESTION,
     ]
     sentences = [markdown.value for markdown in app.markdown]
     assert any(
@@ -112,21 +118,8 @@ def test_each_page_shows_only_the_filters_it_reads(explorer) -> None:
         "filter-divisions",
         "filter-providers",
     }
-    assert _sidebar_filter_keys(explorer("app_pages/value.py")) == {
-        "filter-divisions",
-        "filter-use-cases",
-        "filter-providers",
-    }
-
-
-def test_the_overview_answers_for_the_ai_period(explorer) -> None:
-    app = explorer("app_pages/overview.py")
-
-    tiles = {metric.label: metric.value for metric in app.metric}
-    assert tiles["AI spend (billed cost)"] == AI_SPEND_TILE
-    assert tiles["Data as of (UTC)"] != "Nothing loaded"
-    texts = _texts(app)
-    assert any(AI_PERIOD in text and PROVIDERS in text for text in texts)
+    for answers_page in ANSWERS_PAGES:
+        assert _sidebar_filter_keys(explorer(answers_page)) == set(), answers_page
 
 
 def test_the_spend_page_names_cost_type_range_and_providers(explorer) -> None:
@@ -152,30 +145,32 @@ def test_the_spend_page_switches_to_usage_before_credits(explorer) -> None:
     )
 
 
-def test_the_impact_page_measures_tasks_over_the_ai_period(explorer) -> None:
-    app = explorer("app_pages/impact.py")
+def test_the_use_cases_page_shows_every_use_case_and_the_first_one_by_month(explorer) -> None:
+    app = explorer("app_pages/use_cases.py")
 
-    assert any(f"AI period, {AI_PERIOD}" in caption.value for caption in app.caption)
-    app.segmented_control(key="impact-measure").set_value("Rework").run()
-    assert not app.exception
-
-
-def test_the_value_page_shows_unit_economics_for_the_chosen_use_cases(explorer) -> None:
-    app = explorer("app_pages/value.py")
-
-    unit_table = next(
-        frame.value for frame in app.dataframe if "Cost per unit with AI (USD)" in frame.value
+    table = app.dataframe(key="use-cases-table").value
+    assert len(table) == 10
+    first = table.iloc[0]
+    assert app.subheader[0].value == f"{first['Use case']} ({first['Team']})"
+    assert any(
+        caption.value.startswith(f"Cost per piece of work, {AI_PERIOD}") for caption in app.caption
     )
-    assert len(unit_table) == 10
-    app.sidebar.multiselect(key="filter-use-cases").set_value(["UC-SUPPORT-01"]).run()
-    assert not app.exception
-    unit_table = next(
-        frame.value for frame in app.dataframe if "Cost per unit with AI (USD)" in frame.value
-    )
-    assert unit_table["Use case"].tolist() == ["UC-SUPPORT-01 Ticket reply drafting"]
 
 
-def test_the_evidence_page_shows_status_costs_usage_and_provenance(
+def test_the_sales_and_renewals_page_shows_each_group_and_how_outcomes_are_shared(
+    explorer,
+) -> None:
+    app = explorer("app_pages/sales_and_renewals.py")
+
+    assert [subheader.value for subheader in app.subheader] == ["Customers renewed", "Deals won"]
+    frames = [frame.value for frame in app.dataframe]
+    renewal_groups = next(frame for frame in frames if "Renewal rate" in frame.columns)
+    assert renewal_groups.index.tolist() == ["With AI support", "Without AI (comparison group)"]
+    shares = next(frame for frame in frames if "Extra customers or deals" in frame.columns)
+    assert len(shares) == 5  # two Support use cases and three sales tools
+
+
+def test_how_we_worked_this_out_shows_the_rules_status_costs_usage_and_provenance(
     explorer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from datetime import UTC, datetime
@@ -209,7 +204,7 @@ def test_the_evidence_page_shows_status_costs_usage_and_provenance(
     monkeypatch.setattr(reporting, "read_billing_status", lambda period, providers: [status])
     monkeypatch.setattr(reporting, "read_provider_usage_metrics", lambda period: usage)
 
-    app = explorer("app_pages/evidence.py")
+    app = explorer("app_pages/how_we_worked_this_out.py")
 
     status_table = next(item.value for item in app.dataframe if "Needs attention" in item.value)
     assert status_table["Status"].tolist() == ["Open (provisional)"]
@@ -219,3 +214,7 @@ def test_the_evidence_page_shows_status_costs_usage_and_provenance(
     assert bedrock[["Calls", "Input tokens"]].values.tolist() == [["11", "2,420"]]
     coverage = next(item.value for item in app.dataframe if "Untagged share" in item.value)
     assert coverage["Provider"].iloc[0] == "All providers"
+    seats = next(
+        item.value for item in app.dataframe if "Split equally (for comparison)" in item.value
+    )
+    assert len(seats) == 10

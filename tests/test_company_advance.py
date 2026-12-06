@@ -31,7 +31,7 @@ def advanced(tmp_path_factory: pytest.TempPathFactory):
             "label": "test",
             "seed": COMPANY_SEED,
             "seeds_tried": [COMPANY_SEED],
-            "level_rule": "test",
+            "seed_rule": "test",
         },
     )
     run = ProvenanceRun.start(root / "events.jsonl")
@@ -108,3 +108,12 @@ def test_every_assembled_table_traces_back_to_the_weeks_it_came_from(advanced) -
     assert {event.request_parameters["CompanySeed"] for event in generations} == {COMPANY_SEED}
     summary = json.loads((first.company_directory / "generation_summary.json").read_text("utf-8"))
     assert summary["weeks_through"] == "2026-W47"
+
+
+def test_the_generation_summary_records_each_use_cases_verdict(advanced) -> None:
+    _, first, _, _, _ = advanced
+    summary = json.loads((first.company_directory / "generation_summary.json").read_text("utf-8"))
+    committed = json.loads((FIXTURE / "generation_summary.json").read_text("utf-8"))
+
+    assert summary["seed_rule"] == "test"
+    assert summary["use_cases"] == committed["use_cases"]

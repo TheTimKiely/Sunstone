@@ -1,17 +1,73 @@
-"""Spend: what we spend on AI, where, and whether it is growing."""
+"""Spend: what we spend on AI, where, and whether it is growing.
+
+The only page with filters: months, divisions and providers, in the sidebar. Every other page
+covers the whole company and every provider since AI started.
+"""
 
 import ai_value_metrics as metrics
 import dashboard_data
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 from page_sections import (
     PLOTLY_CHART_CONFIG,
     SINGLE_PANEL_CHART_HEIGHT,
-    filters_from_sidebar,
     render_panel,
 )
 
-filters = filters_from_sidebar()
+
+def choose_filters_in_sidebar(tables: dict[str, pd.DataFrame]) -> dashboard_data.Filters:
+    """Months, divisions and providers. Each keeps its choice for the whole session
+    (persist_state), so it is still set when you come back from another page."""
+    st.sidebar.header("Filters")
+    first_month, last_month = st.sidebar.select_slider(
+        "Months",
+        options=dashboard_data.months_with_charges(tables),
+        value=dashboard_data.default_range(tables),
+        format_func=lambda month: month.strftime("%b %Y"),
+        key="filter-months",
+        persist_state="session",
+        help="Limits spend and usage.",
+    )
+    last_task_month = dashboard_data.months_with_tasks(tables)[-1]
+    if last_month > last_task_month:
+        st.sidebar.caption(
+            f"Months after {last_task_month:%B %Y} hold billing data only: the company's "
+            "operations data ends there."
+        )
+    divisions = tables["divisions"].set_index("division_id")["division_name"]
+    division_ids = st.sidebar.pills(
+        "Divisions",
+        list(divisions.index),
+        selection_mode="multi",
+        default=list(divisions.index),
+        format_func=divisions.get,
+        key="filter-divisions",
+        persist_state="session",
+    )
+    providers = sorted(tables["billing_charges"]["ServiceProviderName"].unique())
+    chosen_providers = st.sidebar.pills(
+        "Providers",
+        providers,
+        selection_mode="multi",
+        default=providers,
+        key="filter-providers",
+        persist_state="session",
+        help="FOCUS ProviderName. Limits the bill.",
+    )
+    for label, chosen in [("division", division_ids), ("provider", chosen_providers)]:
+        if not chosen:
+            st.warning(f"Choose at least one {label} in the sidebar.")
+            st.stop()
+    return dashboard_data.Filters(
+        first_month=first_month,
+        last_month=last_month,
+        division_ids=tuple(division_ids),
+        providers=tuple(chosen_providers),
+    )
+
+
+filters = choose_filters_in_sidebar(dashboard_data.load_company_tables())
 spend_tables = dashboard_data.spend_tables(filters)
 charges = spend_tables["billing_charges"]
 

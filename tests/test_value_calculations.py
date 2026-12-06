@@ -74,8 +74,8 @@ def example_tables(tasks: list[dict], usage: dict[str, float] | None = None) -> 
     }
 
 
-# --- Rework is counted once, and its cost stays in the original's month (decision 2) ------------
-def test_a_reworked_unit_counts_once_and_its_rework_cost_counts_in_the_original_month() -> None:
+# --- Cost per piece of work by month: redoing stays in the original's month ---------------------
+def test_redoing_counts_once_and_its_cost_counts_in_the_original_month() -> None:
     tables = example_tables(
         [
             task(
@@ -94,44 +94,53 @@ def test_a_reworked_unit_counts_once_and_its_rework_cost_counts_in_the_original_
             ),
             task("T3", completed_at="2026-06-05 12:00:00"),
         ],
-        usage={"T2": 0.5},  # regenerated AI output on the rework also counts
+        usage={"T2": 0.5},  # regenerated AI output on the redoing also counts
     )
 
-    monthly = vc.monthly_unit_costs(tables, vc.SEAT_SPLIT_BY_REQUESTS).set_index(
-        ["use_case_id", "month"]
-    )
+    monthly = vc.cost_per_piece_by_month(tables).set_index(["use_case_id", "month", "group"])
 
-    may = monthly.loc[("UC-A", MAY)]
-    assert may["units"] == 1
-    assert may["first_time_units"] == 0
-    assert may["labor_cost_usd"] == pytest.approx(150.0)  # 2 h + 1 h of rework at $50
-    assert may["ai_usage_cost_usd"] == pytest.approx(0.5)
-    june = monthly.loc[("UC-A", JUNE)]
-    assert (june["units"], june["labor_cost_usd"]) == (1, pytest.approx(50.0))
+    may = monthly.loc[("UC-A", MAY, vc.WITH_AI_LABEL)]
+    assert may["pieces"] == 1
+    assert may["staff_cost_usd"] == pytest.approx(150.0)  # 2 h + 1 h of redoing at $50
+    # $0.50 of usage, and half the $40 seat: with no AI requests, it is split equally between
+    # the division's two use cases.
+    assert may["ai_spend_usd"] == pytest.approx(20.5)
+    assert may["cost_per_piece_usd"] == pytest.approx(170.5)
+    june = monthly.loc[("UC-A", JUNE, vc.WITH_AI_LABEL)]
+    assert (june["pieces"], june["cost_per_piece_usd"]) == (1, pytest.approx(50.0))
 
 
-def test_abandoned_and_value_lost_tasks_are_not_units_but_their_costs_stay_in() -> None:
+def test_abandoned_work_is_not_a_piece_but_its_cost_stays_in_and_work_in_progress_waits() -> None:
     tables = example_tables(
         [
             task("T1"),
             task("T2", quality_status="abandoned"),
             task("T3", quality_status="value_lost"),
+            task("T4", quality_status="in_progress", completed_at=None, hands_on_hours=None),
         ]
     )
 
-    may = (
-        vc.monthly_unit_costs(tables, vc.SEAT_SPLIT_BY_REQUESTS)
-        .set_index(["use_case_id", "month"])
-        .loc[("UC-A", MAY)]
+    monthly = vc.cost_per_piece_by_month(tables)
+
+    assert monthly["month"].tolist() == [MAY]  # the work in progress has no month yet
+    assert monthly.loc[0, "pieces"] == 1
+    assert monthly.loc[0, "staff_cost_usd"] == pytest.approx(150.0)
+
+
+def test_the_comparison_group_has_no_ai_spend() -> None:
+    tables = example_tables(
+        [
+            task("T1", ai_request_count=1),
+            task("T2", assignment_group="holdout", hands_on_hours=2.0),
+        ]
     )
 
-    assert may["units"] == 1
-    assert may["labor_cost_usd"] == pytest.approx(150.0)
+    monthly = vc.cost_per_piece_by_month(tables).set_index("group")
 
-
-def test_first_pass_rate() -> None:
-    assert vc.first_pass_rate(first_time_units=3, units=4) == 0.75
-    assert np.isnan(vc.first_pass_rate(first_time_units=0, units=0))
+    # With AI: $50 of staff time and the whole $40 seat (UC-A had every AI request).
+    assert monthly.loc[vc.WITH_AI_LABEL, "cost_per_piece_usd"] == pytest.approx(90.0)
+    assert monthly.loc[vc.WITHOUT_AI_LABEL, "ai_spend_usd"] == 0.0
+    assert monthly.loc[vc.WITHOUT_AI_LABEL, "cost_per_piece_usd"] == pytest.approx(100.0)
 
 
 # --- Seat cost split (decision 5) ----------------------------------------------------------------
@@ -170,34 +179,23 @@ def test_the_equal_split_divides_the_seat_between_the_use_cases_sharing_it() -> 
     assert set(shares["method_used"]) == {vc.SEAT_SPLIT_EQUAL}
 
 
-# --- Realization rate (decision 4) and value levels (decision 7) --------------------------------
-def test_realization_scales_saved_labor_but_extra_hours_count_in_full() -> None:
-    assert vc.apply_realization(100.0, 0.4) == pytest.approx(40.0)
-    assert vc.apply_realization(-100.0, 0.4) == pytest.approx(-100.0)
+def test_seat_cost_by_use_case_shows_both_splits_side_by_side() -> None:
+    seats = vc.seat_cost_by_use_case(seat_example((3, 1))).set_index("use_case_id")
+
+    assert seats.loc["UC-A"].tolist() == pytest.approx([30.0, 20.0])
+    assert seats.loc["UC-B"].tolist() == pytest.approx([10.0, 20.0])
 
 
-@pytest.mark.parametrize(
-    ("return_per_ai_dollar", "level"),
-    [
-        (3.0, "great"),
-        (2.99, "medium"),
-        (1.0, "medium"),
-        (0.99, "low"),
-        (0.0, "low"),
-        (-0.01, "negative"),
-    ],
-)
-def test_return_levels(return_per_ai_dollar: float, level: str) -> None:
-    assert vc.return_level(return_per_ai_dollar) == level
+# --- The verdict rule the example company's seed is chosen by ------------------------------------
+def test_two_verdicts_each_must_appear_in_two_different_divisions() -> None:
+    verdicts = (
+        [vc.PAYS_FOR_ITSELF] * 2 + [vc.COSTS_MORE_THAN_IT_SAVES] * 2 + [vc.TOO_EARLY_TO_TELL]
+    )
+    savings = pd.DataFrame({"verdict": verdicts, "division_id": ["D1", "D2", "D1", "D2", "D3"]})
+    assert vc.verdicts_meet_the_rule(savings)
 
-
-def test_each_level_must_appear_twice_in_different_divisions() -> None:
-    levels = ["great", "great", "medium", "medium", "low", "low", "negative", "negative"]
-    headline = pd.DataFrame({"level": levels, "division_id": ["D1", "D2"] * 4})
-    assert vc.levels_meet_the_rule(headline)
-
-    same_division = headline.assign(division_id=["D1", "D1", "D1", "D2", "D1", "D2", "D1", "D2"])
-    assert not vc.levels_meet_the_rule(same_division)  # both "great" use cases are in D1
+    same_division = savings.assign(division_id=["D1", "D1", "D1", "D2", "D3"])
+    assert not vc.verdicts_meet_the_rule(same_division)  # both that pay are in D1
 
 
 # --- Shapley split of the "deal won" lift (decision 6) -------------------------------------------
@@ -304,80 +302,6 @@ def test_divisions_with_different_ai_period_starts_are_refused() -> None:
     )
     with pytest.raises(ValueError, match="one AI period start"):
         vc.ai_period_start({"measurement_periods": periods})
-
-
-def test_renewal_outcome_value_is_rate_change_times_customers_times_margin() -> None:
-    subscriptions = pd.DataFrame(
-        {
-            "renewal_date": ["2026-06-01"] * 8,
-            "renewal_outcome": [
-                "Renewed",
-                "Renewed",
-                "Renewed",
-                "Cancelled",
-                "Renewed",
-                "Renewed",
-                "Cancelled",
-                "Cancelled",
-            ],
-            "assignment_group": ["ai_supported"] * 4 + ["holdout"] * 4,
-            "annual_margin_usd": [1000.0] * 8,
-        }
-    )
-
-    outcome = vc.renewal_outcome(
-        {"customer_subscriptions": subscriptions, "measurement_periods": AI_PERIOD_FROM_MAY}
-    )
-
-    # (3/4 renewed with AI - 2/4 without) x 4 customers x $1,000 margin
-    assert outcome["likely_usd"] == pytest.approx(1000.0)
-
-
-def test_a_clear_gain_is_added_to_the_headline() -> None:
-    decision = vc.inclusion_decision(likely_usd=100.0, low_usd=20.0, high_usd=180.0)
-    assert (decision.included, decision.headline_adjustment_usd, decision.warning_flag) == (
-        True,
-        100.0,
-        False,
-    )
-
-
-def test_an_unclear_gain_is_not_added() -> None:
-    decision = vc.inclusion_decision(likely_usd=50.0, low_usd=-10.0, high_usd=110.0)
-    assert (decision.included, decision.headline_adjustment_usd, decision.warning_flag) == (
-        False,
-        0.0,
-        False,
-    )
-
-
-def test_a_clear_loss_is_subtracted_from_the_headline() -> None:
-    decision = vc.inclusion_decision(likely_usd=-100.0, low_usd=-180.0, high_usd=-20.0)
-    assert (decision.included, decision.headline_adjustment_usd, decision.warning_flag) == (
-        True,
-        -100.0,
-        False,
-    )
-
-
-def test_an_unclear_loss_only_raises_the_flag() -> None:
-    decision = vc.inclusion_decision(likely_usd=-50.0, low_usd=-110.0, high_usd=10.0)
-    assert (decision.included, decision.headline_adjustment_usd, decision.warning_flag) == (
-        False,
-        0.0,
-        True,
-    )
-
-
-@pytest.mark.parametrize("sign", [1, -1])
-def test_a_higher_evidence_level_is_stricter_for_gains_and_losses_alike(sign: int) -> None:
-    samples = sign * np.random.default_rng(1).normal(50.0, 30.0, size=2000)
-
-    loose = vc.inclusion_decision(sign * 50.0, *vc.range_for_evidence_level(samples, 0.50))
-    strict = vc.inclusion_decision(sign * 50.0, *vc.range_for_evidence_level(samples, 0.99))
-
-    assert loose.included
-    assert not strict.included
 
 
 # --- The five questions: savings, cash saved, and the effect on sales and renewals ---------------
@@ -587,8 +511,9 @@ def test_cash_saved_is_overtime_and_contractor_spend_below_the_average_month_bef
     assert cash["cash_saved_usd"] == pytest.approx(10_030.0)
 
 
-def test_extra_customers_renewed_and_a_year_of_their_margin() -> None:
-    subscriptions = pd.DataFrame(
+def subscriptions_example() -> pd.DataFrame:
+    """With AI support 3 of 4 customers renewed; without, 2 of 4; one renewal is still pending."""
+    return pd.DataFrame(
         {
             "renewal_date": ["2026-06-01"] * 9,
             "renewal_outcome": ["Renewed"] * 3
@@ -601,8 +526,13 @@ def test_extra_customers_renewed_and_a_year_of_their_margin() -> None:
         }
     )
 
+
+def test_extra_customers_renewed_and_a_year_of_their_margin() -> None:
     effect = vc.effect_on_renewals(
-        {"customer_subscriptions": subscriptions, "measurement_periods": AI_PERIOD_FROM_MAY}
+        {
+            "customer_subscriptions": subscriptions_example(),
+            "measurement_periods": AI_PERIOD_FROM_MAY,
+        }
     )
 
     assert (effect.customers_with_ai, effect.customers_without_ai) == (4, 4)
@@ -612,22 +542,67 @@ def test_extra_customers_renewed_and_a_year_of_their_margin() -> None:
     assert effect.margin_of_extra_customers_usd == pytest.approx(1000.0)
 
 
-def test_extra_deals_won_are_beyond_what_the_no_ai_win_rate_predicts() -> None:
+def deals_example() -> pd.DataFrame:
+    """With no AI tool: 4 deals, 1 won. Every other combination of tools: 2 deals, 1 won."""
     rows = []
     for flags in itertools.product(["ai_supported", "holdout"], repeat=3):
-        # With no AI tool: 4 deals, 1 won. Every other combination: 2 deals, 1 won.
         outcomes = (
             ["Won", "Lost", "Lost", "Lost"] if set(flags) == {"holdout"} else ["Won", "Lost"]
         )
         for outcome in outcomes:
             rows.append((*flags, outcome, 1000.0))
-    deals = pd.DataFrame(
+    return pd.DataFrame(
         rows, columns=[*vc.DEAL_WON_FLAG_COLUMNS, "deal_outcome", "deal_margin_usd"]
     )
 
-    effect = vc.effect_on_deals({"sales_deals": deals})
+
+def test_extra_deals_won_are_beyond_what_the_no_ai_win_rate_predicts() -> None:
+    effect = vc.effect_on_deals({"sales_deals": deals_example()})
 
     assert (effect.deals_with_ai_tools, effect.deals_with_no_ai_tool) == (14, 4)
     assert (effect.win_rate_with_ai_tools, effect.win_rate_with_no_ai_tool) == (0.5, 0.25)
     assert effect.extra_deals_won == pytest.approx(7 - 0.25 * 14)  # won, less those predicted
     assert effect.margin_of_extra_deals_usd == pytest.approx(3.5 * 1000.0)
+
+
+# --- The detail behind the answers: ranges and sharing outcomes between use cases ---------------
+def test_the_range_holds_the_middle_9_in_10_re_runs() -> None:
+    reruns = np.append(np.linspace(0.0, 100.0, 101), np.nan)  # NaN: a re-run with no work drawn
+
+    assert vc.range_of_reruns(reruns) == pytest.approx((5.0, 95.0))
+
+
+def test_extra_deals_won_are_shared_by_shapley_values_and_add_up() -> None:
+    shares = vc.extra_deals_won_by_use_case({"sales_deals": deals_example()})
+
+    # Every tool does the same, so each gets a third of the 3.5 extra deals: 0.5 from the deals
+    # worked with it alone, 0.25 from each pair it is in, and 1/6 from the deals with all three.
+    assert shares == pytest.approx(dict.fromkeys(vc.DEAL_WON_PLAYERS, 3.5 / 3))
+    assert sum(shares.values()) == pytest.approx(3.5)
+
+
+def test_renewals_are_shared_equally_and_deals_by_shapley_values() -> None:
+    tables = {
+        "use_cases": pd.DataFrame(
+            {
+                "use_case_id": ["UC-SUPPORT-A", "UC-SUPPORT-B", *vc.DEAL_WON_PLAYERS],
+                "outcome_credit_group": [vc.CUSTOMER_RENEWAL_GROUP] * 2 + ["deal_won"] * 3,
+            }
+        ),
+        "customer_subscriptions": subscriptions_example(),
+        "sales_deals": deals_example(),
+        "measurement_periods": AI_PERIOD_FROM_MAY,
+    }
+
+    shares = vc.how_outcomes_are_shared(
+        tables, vc.effect_on_renewals(tables), vc.effect_on_deals(tables)
+    ).set_index("use_case_id")
+
+    # One extra customer renewed, a year of $1,000 margin: half each.
+    assert shares.loc["UC-SUPPORT-A", ["extra", "margin_usd"]].tolist() == pytest.approx(
+        [0.5, 500.0]
+    )
+    assert shares.loc["UC-SUPPORT-A", "shared"] == vc.SHARED_EQUALLY
+    deals = shares[shares["outcome"] == "Deals won"]
+    assert deals["margin_usd"].sum() == pytest.approx(3.5 * 1000.0)
+    assert set(deals["shared"]) == {vc.SHARED_BY_SHAPLEY_VALUES}

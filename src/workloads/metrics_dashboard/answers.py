@@ -1,23 +1,25 @@
-"""The Summary page's five answers: the figures behind each question, and its sentence.
+"""The dashboard's five answers: the figures behind each question, and their words.
 
 The rules come from value_calculations.py (savings, cash saved, renewals and deals) and the AI
 spend from the bill (FOCUS BilledCost of AI seats and AI usage). This module only puts them
-together and words them, so the page has nothing to calculate.
+together and words them, so the pages have nothing to calculate: the Summary gives one sentence
+per question, and the Use cases and Sales and renewals pages give the detail.
 
-The Summary always covers the whole company and every provider, from the first month of the AI
+The answers always cover the whole company and every provider, from the first month of the AI
 period to the last month with operations data (docs/dashboard_five_questions_plan.md).
 """
 
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 
 import ai_value_metrics as metrics
 import pandas as pd
 import value_calculations as vc
 
-logger = logging.getLogger("summary_answers")
+logger = logging.getLogger("answers")
 
 # The five questions, in the order the Summary answers them.
 SPEND_QUESTION = "How much are we spending on AI?"
@@ -274,19 +276,21 @@ def cash_sentence(
 
 
 def renewals_sentence(renewals: vc.RenewalEffect) -> str:
-    extra = renewals.extra_customers_renewed
     groups = (
         f"({renewals.renewal_rate_with_ai:.0%} renewed with AI support, "
         f"{renewals.renewal_rate_without_ai:.0%} without; {renewals.customers_with_ai:,} and "
         f"{renewals.customers_without_ai:,} customers)"
     )
-    if extra >= ABOUT_THE_SAME:
-        change = f"About **{extra:,.0f} more customers renewed** than we would expect without AI"
-    elif extra <= -ABOUT_THE_SAME:
-        change = f"About **{-extra:,.0f} fewer customers renewed** than we would expect without AI"
-    else:
-        change = "About as many customers renewed with AI support as without"
-    return f"{change} {groups}. {HOW_SURE_SENTENCES[renewals.how_sure]}"
+    return (
+        f"{_renewal_change(renewals.extra_customers_renewed)} {groups}. "
+        f"{HOW_SURE_SENTENCES[renewals.how_sure]}"
+    )
+
+
+def _renewal_change(extra: float) -> str:
+    if abs(extra) < ABOUT_THE_SAME:
+        return "About as many customers renewed with AI support as without"
+    return f"About **{change_in_words(extra)} customers renewed** than we would expect without AI"
 
 
 def deals_sentence(deals: vc.DealEffect) -> str:
@@ -303,3 +307,130 @@ def deals_sentence(deals: vc.DealEffect) -> str:
     else:
         change = "about as many won as expected without AI"
     return f"{rates}: {change}. {HOW_SURE_SENTENCES[deals.how_sure]}"
+
+
+# --------------------------------------------------------------------------
+# The detail pages: Use cases, and Sales and renewals
+# --------------------------------------------------------------------------
+# "9 in 10", from the share of re-runs a range holds.
+RERUN_RANGE_IN_WORDS = f"{round(vc.RERUN_RANGE_SHARE * 10)} in 10 re-runs"
+VERDICT_SENTENCES = {
+    vc.PAYS_FOR_ITSELF: "It pays for itself",
+    vc.COSTS_MORE_THAN_IT_SAVES: "It costs more than it saves",
+}
+
+
+def use_case_sentence(use_case: pd.Series) -> str:
+    """One row of use_case_savings in words: time per piece of work, and whether it pays."""
+    time_per_piece = (
+        f"A piece of work took **{use_case['hours_per_piece_with_ai']:.2f} hours** with AI and "
+        f"**{use_case['hours_per_piece_without_ai']:.2f} hours** without "
+        f"({use_case['pieces_with_ai']:,} and {use_case['pieces_without_ai']:,} pieces of work)."
+    )
+    savings = f"Savings minus AI cost: **{dollars(use_case['savings_minus_ai_cost_usd'])}**."
+    share = f"{use_case['share_of_reruns_agreeing']:.0%} of re-runs agree"
+    if use_case["verdict"] == vc.TOO_EARLY_TO_TELL:
+        pays = f"It is too early to tell whether it pays for itself: only {share}."
+    else:
+        pays = (
+            f"{VERDICT_SENTENCES[use_case['verdict']]}, and that is "
+            f"{use_case['how_sure'].lower()}: {share}."
+        )
+    return f"{time_per_piece} {savings} {pays}"
+
+
+def change_in_words(change: float) -> str:
+    """A count against what we would expect: "5 more", "23 fewer" or "no more".
+
+    A half rounds up, so that a change of ABOUT_THE_SAME or more never reads as "0 more"
+    (Python's round() and format() round a half to the even number, 0).
+    """
+    count = math.floor(abs(change) + 0.5)
+    if count == 0:
+        return "no more"
+    return f"{count:,} more" if change > 0 else f"{count:,} fewer"
+
+
+def renewals_detail_sentence(renewals: vc.RenewalEffect) -> str:
+    return (
+        f"{_renewal_change(renewals.extra_customers_renewed)}, worth "
+        f"**{dollars(renewals.margin_of_extra_customers_usd)}** in a year of their margin. "
+        f"{HOW_SURE_SENTENCES[renewals.how_sure]}"
+    )
+
+
+def renewals_range_sentence(renewals: vc.RenewalEffect) -> str:
+    low, high = vc.range_of_reruns(renewals.reruns_extra_customers_renewed)
+    low_usd, high_usd = vc.range_of_reruns(renewals.reruns_margin_of_extra_customers_usd)
+    return (
+        f"In {RERUN_RANGE_IN_WORDS}, anywhere from {change_in_words(low)} to "
+        f"{change_in_words(high)} customers renewed than we would expect, worth "
+        f"{dollars(low_usd)} to {dollars(high_usd)}."
+    )
+
+
+def deals_detail_sentence(deals: vc.DealEffect) -> str:
+    extra = deals.extra_deals_won
+    if abs(extra) < ABOUT_THE_SAME:
+        change = "About as many deals were won with AI tools as we would expect without them"
+    else:
+        change = (
+            f"About **{change_in_words(extra)} deals were won** with AI tools than we would "
+            "expect without them"
+        )
+    return (
+        f"{change}, worth **{dollars(deals.margin_of_extra_deals_usd)}** at "
+        f"{dollars(deals.margin_per_won_deal_usd)} of margin a won deal. "
+        f"{HOW_SURE_SENTENCES[deals.how_sure]}"
+    )
+
+
+def deals_range_sentence(deals: vc.DealEffect) -> str:
+    low, high = vc.range_of_reruns(deals.reruns_extra_deals_won)
+    return (
+        f"In {RERUN_RANGE_IN_WORDS}, anywhere from {change_in_words(low)} to "
+        f"{change_in_words(high)} deals were won than we would expect."
+    )
+
+
+def renewal_groups(renewals: vc.RenewalEffect) -> pd.DataFrame:
+    """Each group's size and renewal rate, for renewals decided in the AI period."""
+    customers = [renewals.customers_with_ai, renewals.customers_without_ai]
+    rates = [renewals.renewal_rate_with_ai, renewals.renewal_rate_without_ai]
+    return pd.DataFrame(
+        {
+            "Customers (renewed or cancelled)": customers,
+            # The rate is renewed customers over customers, so this gives back the count.
+            "Renewed": [round(rate * count) for rate, count in zip(rates, customers, strict=True)],
+            "Renewal rate": rates,
+        },
+        index=pd.Index(["With AI support", "Without AI (comparison group)"], name="Customers"),
+    )
+
+
+def deal_groups(deals: vc.DealEffect) -> pd.DataFrame:
+    """Each group's size and win rate, for deals closed in the AI period."""
+    closed = [deals.deals_with_ai_tools, deals.deals_with_no_ai_tool]
+    rates = [deals.win_rate_with_ai_tools, deals.win_rate_with_no_ai_tool]
+    return pd.DataFrame(
+        {
+            "Deals closed (won or lost)": closed,
+            # The rate is won deals over closed deals, so this gives back the count.
+            "Won": [round(rate * count) for rate, count in zip(rates, closed, strict=True)],
+            "Win rate": rates,
+        },
+        index=pd.Index(["With at least one AI tool", "With no AI tool"], name="Deals"),
+    )
+
+
+def outcome_shares_table(shares: pd.DataFrame, use_case_names: pd.Series) -> pd.DataFrame:
+    """value_calculations.how_outcomes_are_shared with plain headings and use case names."""
+    return pd.DataFrame(
+        {
+            "Outcome": shares["outcome"],
+            "Use case": shares["use_case_id"].map(use_case_names),
+            "Shared": shares["shared"],
+            "Extra customers or deals": shares["extra"],
+            "A year of margin (USD)": shares["margin_usd"],
+        }
+    )
