@@ -847,8 +847,8 @@ def pieces_of_work(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
     Columns: unit_task_id, use_case_id, assignment_group, is_piece (it was finished and met the
     quality bar), hands_on_hours, staff_cost_usd (each person's hours at their own hourly
-    cost, so redoing by someone else is costed at their rate) and caught_usd (the use case's
-    other saving on this task, if it has one).
+    cost, so redoing by someone else is costed at their rate), caught_usd (the use case's
+    other saving on this task, if it has one) and ai_usage_cost_usd.
     """
     costs = task_costs(tables)
     costs = costs[costs["assignment_group"].isin([WITH_AI, WITHOUT_AI])]
@@ -872,6 +872,7 @@ def pieces_of_work(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         hands_on_hours=("hands_on_hours", "sum"),
         staff_cost_usd=("staff_cost_usd", "sum"),
         caught_usd=("caught_usd", "sum"),
+        ai_usage_cost_usd=("ai_usage_cost_usd", "sum"),
     )
 
 
@@ -958,14 +959,18 @@ def use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Questions 2 and 3, one row per use case over the AI period: hours saved, staff time saved,
     other savings, AI spend, savings minus AI cost, how sure we are, and the verdict.
 
-    AI spend is the billed cost of AI usage and AI seats, with seats split between use cases by
-    AI requests. Every use case is measured the same way, against its comparison group.
+    AI spend is the billed cost of the AI usage on the use case's tasks, including tasks still in
+    progress, and its share of AI seats, split between use cases by AI requests. Every use case
+    is measured the same way, against its comparison group.
     """
     started = time.perf_counter()
     work = pieces_of_work(tables)
-    monthly = monthly_unit_costs(tables, SEAT_SPLIT_BY_REQUESTS)
+    # Usage on every task counts, including tasks still in progress at the data's cut-off.
+    seat_share = (
+        seat_costs(tables, SEAT_SPLIT_BY_REQUESTS).groupby("use_case_id")["seat_cost_usd"].sum()
+    )
     ai_spend = (
-        monthly[monthly["assignment_group"] == WITH_AI].groupby("use_case_id")["ai_cost_usd"].sum()
+        work.groupby("use_case_id")["ai_usage_cost_usd"].sum().add(seat_share, fill_value=0.0)
     )
     use_cases = tables["use_cases"]
     other_savings_kind = other_savings_kind_by_use_case(tables)
@@ -1013,10 +1018,17 @@ def use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return result
 
 
-def cash_saved(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Question 4, one row per team (division) over the AI period: overtime and contractor
-    spend below the team's average month before AI, plus planned hires that were not needed (a
-    month of the planned hire's annual cost for each month a hire was not made).
+CASH_SAVED_COLUMNS = [
+    "overtime_and_contractor_saving_usd",
+    "avoided_hire_saving_usd",
+    "cash_saved_usd",
+]
+
+
+def cash_saved_by_month(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Question 4, one row per team (division) and month of the AI period: overtime and
+    contractor spend below the team's average month before AI, plus planned hires that were not
+    needed (a month of the planned hire's annual cost for each hire not made that month).
 
     This is what happened to spending, not proof that AI caused it: busy seasons and people
     leaving move overtime too. It is by team because each team has one overtime and contractor
@@ -1033,11 +1045,13 @@ def cash_saved(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     )
     ai_period_spend = spend[is_ai_period]
     overtime_and_contractor_saving = (
-        (
-            ai_period_spend["division_id"].map(average_month_before_ai)
+        ai_period_spend.assign(
+            overtime_and_contractor_saving_usd=ai_period_spend["division_id"].map(
+                average_month_before_ai
+            )
             - ai_period_spend["extra_labor_cost_usd"]
         )
-        .groupby(ai_period_spend["division_id"])
+        .groupby(["division_id", "month_start_date"])["overtime_and_contractor_saving_usd"]
         .sum()
     )
 
@@ -1045,23 +1059,28 @@ def cash_saved(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     plan = plan[plan["month_start_date"] >= first_ai_month]
     hires_not_needed = (plan["planned_headcount"] - plan["actual_headcount"]).clip(lower=0)
     avoided_hire_saving = (
-        (hires_not_needed * plan["planned_hire_annual_cost_usd"] / 12)
-        .groupby(plan["division_id"])
+        plan.assign(
+            avoided_hire_saving_usd=hires_not_needed * plan["planned_hire_annual_cost_usd"] / 12
+        )
+        .groupby(["division_id", "month_start_date"])["avoided_hire_saving_usd"]
         .sum()
     )
 
-    result = pd.DataFrame(
-        {
-            "overtime_and_contractor_saving_usd": overtime_and_contractor_saving,
-            "avoided_hire_saving_usd": avoided_hire_saving,
-        }
+    # A month with no overtime row, or no headcount plan row, saved nothing on that side.
+    result = pd.concat([overtime_and_contractor_saving, avoided_hire_saving], axis=1).fillna(0.0)
+    result["cash_saved_usd"] = (
+        result["overtime_and_contractor_saving_usd"] + result["avoided_hire_saving_usd"]
     )
-    result.index.name = "division_id"
-    result["cash_saved_usd"] = result.fillna(0.0).sum(axis=1)
+    return result.reset_index()
+
+
+def cash_saved(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Question 4, one row per team (division): cash_saved_by_month added up over the AI period."""
+    result = cash_saved_by_month(tables).groupby("division_id")[CASH_SAVED_COLUMNS].sum()
     logger.info(
         "Cash saved since %s, by team: %s (overtime and contractor spend below the average month "
         "before AI, plus planned hires not needed).",
-        f"{first_ai_month:%B %Y}",
+        f"{ai_period_start(tables):%B %Y}",
         ", ".join(f"{team} ${amount:,.0f}" for team, amount in result["cash_saved_usd"].items()),
     )
     return result

@@ -1,4 +1,4 @@
-"""The AI value explorer's pages run against PostgreSQL, and say what each figure covers.
+"""The dashboard's pages run against PostgreSQL, and say what each figure covers.
 
 Runs each page with Streamlit's AppTest against a disposable database holding the example
 company (set SUNSTONE_TEST_DATABASE_URL). The figures themselves are checked against the CSV
@@ -8,6 +8,7 @@ files by tests/test_postgres_company_tables.py.
 from __future__ import annotations
 
 import os
+import sys
 from contextlib import contextmanager
 
 import pytest
@@ -18,6 +19,10 @@ from company_database import company_database  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from sunstone.config import REPO_ROOT  # noqa: E402
+
+# The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
+sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
+import summary_answers  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("SUNSTONE_TEST_DATABASE_URL"),
@@ -70,8 +75,52 @@ def _texts(app: AppTest) -> list[str]:
     return [element.value for element in [*app.caption, *app.subheader, *app.markdown]]
 
 
-def test_the_overview_answers_for_the_ai_period(explorer) -> None:
+def test_the_summary_answers_the_five_questions_for_the_whole_company(explorer) -> None:
     app = explorer()
+
+    assert [subheader.value for subheader in app.subheader] == [
+        summary_answers.SPEND_QUESTION,
+        summary_answers.WORK_QUESTION,
+        summary_answers.SAVINGS_QUESTION,
+        summary_answers.CASH_QUESTION,
+        summary_answers.SALES_AND_RENEWALS_QUESTION,
+    ]
+    sentences = [markdown.value for markdown in app.markdown]
+    assert any(
+        AI_PERIOD in sentence and PROVIDERS in sentence and "Data as of" in sentence
+        for sentence in sentences
+    )
+    assert any(
+        sentence.startswith(f"We spent **{AI_SPEND_TILE}** on AI (billed cost) from {AI_PERIOD}")
+        for sentence in sentences
+    )
+    # Every chart says which cost type, period and providers it covers.
+    spend_caption = app.caption[0].value
+    assert "billed cost" in spend_caption and AI_PERIOD in spend_caption
+    assert PROVIDERS in spend_caption
+
+
+def _sidebar_filter_keys(app: AppTest) -> set[str]:
+    widgets = [*app.sidebar.select_slider, *app.sidebar.pills, *app.sidebar.multiselect]
+    return {widget.key for widget in widgets}
+
+
+def test_each_page_shows_only_the_filters_it_reads(explorer) -> None:
+    assert _sidebar_filter_keys(explorer()) == set()
+    assert _sidebar_filter_keys(explorer("app_pages/spend.py")) == {
+        "filter-months",
+        "filter-divisions",
+        "filter-providers",
+    }
+    assert _sidebar_filter_keys(explorer("app_pages/value.py")) == {
+        "filter-divisions",
+        "filter-use-cases",
+        "filter-providers",
+    }
+
+
+def test_the_overview_answers_for_the_ai_period(explorer) -> None:
+    app = explorer("app_pages/overview.py")
 
     tiles = {metric.label: metric.value for metric in app.metric}
     assert tiles["AI spend (billed cost)"] == AI_SPEND_TILE

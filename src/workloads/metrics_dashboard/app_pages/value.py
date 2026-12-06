@@ -31,9 +31,8 @@ value_tables = dashboard_data.value_tables(filters)
 ai_period = value_calculations.ai_period_label(value_tables)
 
 st.caption(
-    f"Value over the AI period, {ai_period}, against the whole baseline, whatever months are "
-    f"chosen in the sidebar. AI cost is billed cost from {filters.providers_label} over the "
-    "same period."
+    f"Value over the AI period, {ai_period}, against the whole baseline. AI cost is billed "
+    f"cost from {filters.providers_label} over the same period."
 )
 settings_row = st.container(horizontal=True)
 group_by_label = (

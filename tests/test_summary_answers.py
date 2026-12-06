@@ -1,0 +1,190 @@
+"""The Summary page's five answers: their sentences, and that the figures add up.
+
+The sentences are checked on small hand-made figures; the figures themselves on the example
+company's committed files (tests/data/example_company), over the AI period as the dashboard
+takes it.
+"""
+
+from __future__ import annotations
+
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from sunstone.config import REPO_ROOT
+
+# The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
+sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
+
+import ai_value_metrics as metrics  # noqa: E402
+import dashboard_data  # noqa: E402
+import summary_answers as sa  # noqa: E402
+import value_calculations as vc  # noqa: E402
+
+EXAMPLE_COMPANY = REPO_ROOT / "tests" / "data" / "example_company"
+
+
+# --- The sentences --------------------------------------------------------------------------
+def test_spend_sentence_gives_the_total_and_a_month() -> None:
+    assert sa.spend_sentence(7_000.0, 7, "May to November 2026") == (
+        "We spent **$7,000** on AI (billed cost) from May to November 2026, about **$1,000** "
+        "a month."
+    )
+
+
+def test_work_sentence_says_when_the_work_took_longer() -> None:
+    assert sa.work_sentence(2_231, 685.4) == (
+        "AI helped finish **2,231** pieces of work and saved about **685 hours** of staff time."
+    )
+    assert sa.work_sentence(40, -12.0) == (
+        "AI helped finish **40** pieces of work, but they took about **12 hours** more staff "
+        "time than the same work without AI."
+    )
+    assert sa.work_sentence(40, 0.2).endswith(
+        "in about the same staff time as the same work without AI."
+    )
+
+
+def test_savings_sentence_counts_verdicts_by_how_sure() -> None:
+    verdicts = [
+        (vc.PAYS_FOR_ITSELF, vc.CLEAR),
+        (vc.PAYS_FOR_ITSELF, vc.CLEAR),
+        (vc.PAYS_FOR_ITSELF, vc.LIKELY),
+        (vc.COSTS_MORE_THAN_IT_SAVES, vc.CLEAR),
+        (vc.TOO_EARLY_TO_TELL, vc.TOO_EARLY_TO_TELL),
+    ]
+
+    assert sa.savings_sentence(verdicts, 1_234.0) == (
+        "Of our 5 AI use cases, **2** clearly pay for themselves, **1** likely pays for itself, "
+        "**1** clearly costs more than it saves, and for **1** it is too early to tell. "
+        "Together they saved **$1,234** more than the AI cost."
+    )
+
+
+def test_savings_sentence_when_ai_costs_more_than_it_saves() -> None:
+    verdicts = [(vc.COSTS_MORE_THAN_IT_SAVES, vc.CLEAR), (vc.COSTS_MORE_THAN_IT_SAVES, vc.CLEAR)]
+
+    assert sa.savings_sentence(verdicts, -500.0) == (
+        "Of our 2 AI use cases, **2** clearly cost more than they save. "
+        "Together they cost **$500** more than they saved."
+    )
+
+
+def test_cash_sentence_lower_higher_and_hires() -> None:
+    assert sa.cash_sentence(3_153.0, 0.0) == (
+        "Overtime and contractor spend is **$3,153 lower** than before AI."
+    )
+    assert sa.cash_sentence(-200.0, 10_000.0) == (
+        "Overtime and contractor spend is **$200 higher** than before AI. Planned hires that "
+        "were not needed saved another **$10,000**."
+    )
+
+
+def renewal_effect(extra_customers_renewed: float, how_sure: str) -> vc.RenewalEffect:
+    return vc.RenewalEffect(
+        customers_with_ai=186,
+        customers_without_ai=48,
+        pending_renewals=95,
+        renewal_rate_with_ai=0.952,
+        renewal_rate_without_ai=0.833,
+        extra_customers_renewed=extra_customers_renewed,
+        margin_of_extra_customers_usd=160_000.0,
+        reruns_extra_customers_renewed=np.array([]),
+        reruns_margin_of_extra_customers_usd=np.array([]),
+        share_of_reruns_agreeing=0.98,
+        how_sure=how_sure,
+    )
+
+
+def deal_effect(extra_deals_won: float, how_sure: str) -> vc.DealEffect:
+    return vc.DealEffect(
+        deals_with_ai_tools=131,
+        deals_with_no_ai_tool=19,
+        win_rate_with_ai_tools=0.328,
+        win_rate_with_no_ai_tool=0.316,
+        extra_deals_won=extra_deals_won,
+        margin_per_won_deal_usd=6_472.0,
+        margin_of_extra_deals_usd=10_560.0,
+        reruns_extra_deals_won=np.array([]),
+        share_of_reruns_agreeing=0.56,
+        how_sure=how_sure,
+    )
+
+
+def test_renewals_sentence_gives_counts_rates_group_sizes_and_how_sure() -> None:
+    assert sa.renewals_sentence(renewal_effect(22.0, vc.CLEAR)) == (
+        "About **22 more customers renewed** than we would expect without AI (95% renewed with "
+        "AI support, 83% without; 186 and 48 customers). That is clear."
+    )
+    assert sa.renewals_sentence(renewal_effect(-3.0, vc.LIKELY)).startswith(
+        "About **3 fewer customers renewed**"
+    )
+    assert sa.renewals_sentence(renewal_effect(-3.0, vc.LIKELY)).endswith(
+        "That is likely, but not yet clear."
+    )
+
+
+def test_deals_sentence_gives_win_rates_counts_and_how_sure() -> None:
+    assert sa.deals_sentence(deal_effect(1.6, vc.TOO_EARLY_TO_TELL)) == (
+        "Deals worked with AI tools were won **33%** of the time, against **32%** with none "
+        "(131 and 19 deals): about 2 more won than expected without AI. It is too early to tell."
+    )
+    assert "about as many won as expected" in sa.deals_sentence(deal_effect(0.2, vc.CLEAR))
+
+
+def test_names_in_words() -> None:
+    assert sa.names_in_words(["AWS"]) == "AWS"
+    assert sa.names_in_words(["AWS", "Google Cloud"]) == "AWS and Google Cloud"
+    assert sa.names_in_words(["A", "B", "C"]) == "A, B and C"
+
+
+# --- The figures, on the example company ------------------------------------------------------
+@pytest.fixture(scope="module")
+def answers() -> sa.FiveAnswers:
+    tables = metrics.load_input_tables(EXAMPLE_COMPANY)
+    return sa.five_answers(dashboard_data.in_ai_period(tables))
+
+
+def test_ai_spend_is_the_billed_cost_of_ai_charges_in_the_ai_period(answers) -> None:
+    tables = dashboard_data.in_ai_period(metrics.load_input_tables(EXAMPLE_COMPANY))
+    charges = tables["billing_charges"]
+
+    assert answers.ai_spend_usd == pytest.approx(
+        charges.loc[metrics.ai_charges(charges), "BilledCost"].sum()
+    )
+    assert answers.period_label == vc.ai_period_label(tables)
+    assert answers.months_of_ai_spend == answers.ai_spend_by_month_and_team["Month"].nunique()
+
+
+def test_every_dollar_of_ai_spend_is_in_a_use_case(answers) -> None:
+    # Usage of tasks still in progress counts, so the use cases add up to the bill. Only
+    # charges with no AI usage event behind them (such as rounding on the bill) are left over.
+    assert answers.savings["ai_spend_usd"].sum() == pytest.approx(answers.ai_spend_usd, abs=1.0)
+
+
+def test_savings_minus_ai_cost_is_savings_less_the_billed_ai_spend(answers) -> None:
+    savings = answers.savings
+    assert answers.savings_minus_ai_cost_usd == pytest.approx(
+        savings["staff_time_saved_usd"].sum()
+        + savings["other_savings_usd"].sum()
+        - answers.ai_spend_usd
+    )
+
+
+def test_the_charts_add_up_to_the_sentences(answers) -> None:
+    assert answers.hours_saved_by_team["Hours saved"].sum() == pytest.approx(answers.hours_saved)
+    assert answers.ai_spend_by_month_and_team["AI spend (USD)"].sum() == pytest.approx(
+        answers.ai_spend_usd
+    )
+    by_month = answers.cash_saved_by_month_and_team
+    assert by_month["All teams"].sum() == pytest.approx(answers.cash["cash_saved_usd"].sum())
+    assert list(answers.rates_with_and_without_ai["Measure"]) == ["Renewal rate", "Deal win rate"]
+
+
+def test_every_use_case_has_a_name_and_a_team(answers) -> None:
+    assert len(answers.savings) == 10
+    assert answers.savings[["Use case", "Team"]].notna().all().all()
+    assert set(answers.savings["Team"]) <= set(answers.team_names)
+    assert pd.Index(answers.hours_saved_by_team["Team"]).is_unique

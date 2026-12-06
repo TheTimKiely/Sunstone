@@ -429,3 +429,180 @@ def build_credit_split_chart(deal_won: pd.DataFrame, chart_height: int) -> go.Fi
     figure.update_layout(barmode="group")
     figure.update_yaxes(tickprefix="$", tickformat="~s", title="Extra margin credited (USD)")
     return figure
+
+
+# --------------------------------------------------------------------------
+# Summary charts: one per question (app_pages/summary.py)
+# --------------------------------------------------------------------------
+# Blue where AI saved, red where it cost more, grey where it is too early to tell.
+SAVED_COLOUR = GAIN_COLOUR
+COST_MORE_COLOUR = LOSS_COLOUR
+TOO_EARLY_COLOUR = UNTAGGED_COLOUR
+WHOLE_DOLLAR = 0.5  # amounts smaller than this round to $0
+
+
+def colour_by_team(team_names: list[str]) -> dict[str, str]:
+    """One colour per team, in the company's reporting order, as in GROUP_COLOURS."""
+    return dict(zip(team_names, GROUP_COLOURS, strict=False))
+
+
+def _colour_by_sign(amounts: pd.Series) -> list[str]:
+    return [SAVED_COLOUR if amount >= 0 else COST_MORE_COLOUR for amount in amounts]
+
+
+def _signed_bar_chart(
+    names: pd.Series,
+    amounts: pd.Series,
+    labels: list[str],
+    colours: list[str],
+    chart_height: int,
+) -> go.Figure:
+    """Horizontal bars that can go either side of zero, with each bar's label beside it."""
+    figure = go.Figure(
+        go.Bar(
+            y=names,
+            x=amounts,
+            orientation="h",
+            marker={"color": colours, "cornerradius": BAR_CORNER_RADIUS},
+            text=labels,
+            textposition="outside",
+            textfont={"color": TEXT_PRIMARY_COLOUR, "size": FONT_SIZE},
+            cliponaxis=False,
+            hovertemplate="<b>%{y}</b><br>%{text}<extra></extra>",
+            showlegend=False,
+        )
+    )
+    apply_shared_layout(figure, chart_height, show_legend=False)
+    # Leave room either side so the labels outside the bars are not cut off.
+    lowest, highest = min(0.0, amounts.min()), max(0.0, amounts.max())
+    room = (highest - lowest) * 0.25
+    figure.update_xaxes(
+        range=[lowest - (room if lowest < 0 else 0), highest + room],
+        showgrid=True,
+        gridcolor=GRID_COLOUR,
+        zeroline=True,
+        zerolinecolor=AXIS_COLOUR,
+        zerolinewidth=1.5,
+    )
+    figure.update_yaxes(autorange="reversed", showgrid=False)  # first row at the top
+    figure.update_layout(bargap=0.35, margin={"t": 8})
+    return figure
+
+
+def build_ai_spend_by_month_chart(
+    spend: pd.DataFrame, team_names: list[str], chart_height: int
+) -> go.Figure:
+    """Question 1: AI spend (billed cost) by month, stacked by team. spend has the columns
+    Month, Team and AI spend (USD); a team not in team_names (AI charges not tied to a team)
+    is grey."""
+    colours = colour_by_team(team_names)
+    teams_in_order = [team for team in team_names if team in set(spend["Team"])]
+    teams_in_order += sorted(set(spend["Team"]) - set(teams_in_order))
+    figure = go.Figure()
+    for team in teams_in_order:
+        rows = spend[spend["Team"] == team]
+        if abs(rows["AI spend (USD)"].sum()) < WHOLE_DOLLAR:
+            continue  # nothing to draw, so no legend entry; the page's caption gives the amount
+        figure.add_trace(
+            go.Bar(
+                x=rows["Month"],
+                y=rows["AI spend (USD)"],
+                name=team,
+                marker={
+                    "color": colours.get(team, UNTAGGED_COLOUR),
+                    "line": {"color": SURFACE_COLOUR, "width": GAP_BETWEEN_SEGMENTS},
+                },
+                hovertemplate=f"<b>{team}</b><br>%{{x|%B %Y}}: $%{{y:,.0f}}<extra></extra>",
+            )
+        )
+    apply_shared_layout(figure, chart_height, show_legend=True)
+    figure.update_layout(barmode="relative", bargap=0.35)
+    figure.update_xaxes(dtick="M1", tickformat="%b %Y")
+    figure.update_yaxes(tickformat="$,.0f", title="AI spend, billed cost (USD)")
+    return figure
+
+
+def build_hours_saved_by_team_chart(hours: pd.DataFrame, chart_height: int) -> go.Figure:
+    """Question 2: hours of staff time saved, one bar per team (columns Team, Hours saved)."""
+    labels = [f"{amount:,.0f} hours" for amount in hours["Hours saved"]]
+    figure = _signed_bar_chart(
+        hours["Team"],
+        hours["Hours saved"],
+        labels,
+        _colour_by_sign(hours["Hours saved"]),
+        chart_height,
+    )
+    figure.update_xaxes(tickformat=",.0f", title="Hours saved")
+    return figure
+
+
+def build_savings_minus_ai_cost_chart(
+    savings: pd.DataFrame, colour_by_verdict: dict[str, str], chart_height: int
+) -> go.Figure:
+    """Question 3: savings minus AI cost per use case, largest first, coloured by verdict.
+
+    savings has the columns Use case, savings_minus_ai_cost_usd and verdict;
+    colour_by_verdict gives each verdict its colour, and the legend shows them in that order.
+    """
+    rows = savings.sort_values("savings_minus_ai_cost_usd", ascending=False)
+    figure = _signed_bar_chart(
+        rows["Use case"],
+        rows["savings_minus_ai_cost_usd"],
+        [format_amount(amount, is_dollars=True) for amount in rows["savings_minus_ai_cost_usd"]],
+        [colour_by_verdict[verdict] for verdict in rows["verdict"]],
+        chart_height,
+    )
+    # One empty trace per verdict, only to draw the legend.
+    for verdict, colour in colour_by_verdict.items():
+        figure.add_trace(
+            go.Bar(x=[None], y=[None], name=verdict, marker={"color": colour}, showlegend=True)
+        )
+    # The legend goes above the bars, clear of the axis title beneath them.
+    figure.update_layout(
+        showlegend=True,
+        legend={"y": 1.0, "yanchor": "bottom", "x": 0.5, "xanchor": "center"},
+        margin={"t": 40},
+    )
+    figure.update_xaxes(tickformat="$,.0f", title="Savings minus AI cost (USD)")
+    return figure
+
+
+def build_cash_saved_by_team_chart(cash: pd.DataFrame, chart_height: int) -> go.Figure:
+    """Question 4: cash saved by team (columns Team, cash_saved_usd); below zero, the team
+    spent more on overtime and contractors than before AI."""
+    figure = _signed_bar_chart(
+        cash["Team"],
+        cash["cash_saved_usd"],
+        [format_amount(amount, is_dollars=True) for amount in cash["cash_saved_usd"]],
+        _colour_by_sign(cash["cash_saved_usd"]),
+        chart_height,
+    )
+    figure.update_xaxes(tickformat="$,.0f", title="Cash saved (USD)")
+    return figure
+
+
+def build_rates_with_and_without_ai_chart(rates: pd.DataFrame, chart_height: int) -> go.Figure:
+    """Question 5: renewal rate and deal win rate, with AI next to without.
+
+    rates has one row per measure (column Measure) and the columns With AI and Without AI,
+    as shares between 0 and 1.
+    """
+    figure = go.Figure()
+    for column, colour in [("With AI", WITH_AI_COLOUR), ("Without AI", WITHOUT_AI_COLOUR)]:
+        figure.add_trace(
+            go.Bar(
+                x=rates["Measure"],
+                y=rates[column],
+                name=column,
+                marker={"color": colour, "cornerradius": BAR_CORNER_RADIUS},
+                text=[f"{rate:.0%}" for rate in rates[column]],
+                textposition="outside",
+                textfont={"color": TEXT_PRIMARY_COLOUR, "size": FONT_SIZE},
+                cliponaxis=False,
+                hovertemplate="%{x}: %{y:.1%}<extra>" + column + "</extra>",
+            )
+        )
+    apply_shared_layout(figure, chart_height, show_legend=True)
+    figure.update_layout(barmode="group", bargap=0.4, bargroupgap=0.08)
+    figure.update_yaxes(tickformat=".0%", range=[0, 1.12], title="Share")
+    return figure

@@ -10,6 +10,9 @@ tables are read once and cached; the sidebar filters are then applied cheaply on
 - Use cases: limits the rows of the unit economics table on the Value page.
 - Providers: limits the bill to the chosen providers (FOCUS ProviderName).
 
+The Summary page takes no filters: it always covers the whole company and every provider,
+since AI started (five_answers).
+
 The pages only lay out what this module and the calculation modules return.
 """
 
@@ -22,6 +25,7 @@ from datetime import date
 import ai_value_metrics as metrics
 import pandas as pd
 import streamlit as st
+import summary_answers
 import use_case_panels
 import value_calculations
 
@@ -133,14 +137,18 @@ def spend_tables(filters: Filters) -> dict[str, pd.DataFrame]:
 
 def value_tables(filters: Filters) -> dict[str, pd.DataFrame]:
     """The tables for impact and value views: providers and divisions, and spend and usage in
-    the AI period, from its first month to the last month with tasks.
+    the AI period (in_ai_period).
 
     Not the sidebar's date range: value is measured over the whole AI period against the whole
     baseline, so AI spend is taken over the same months, or net value and return per AI dollar
-    would set one period's value against another period's spend. Later months (billing data
-    only) are left out for the same reason.
+    would set one period's value against another period's spend.
     """
-    tables = _with_providers_and_divisions(filters)
+    return in_ai_period(_with_providers_and_divisions(filters))
+
+
+def in_ai_period(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Spend and usage limited to the AI period: from its first month to the last month with
+    tasks. Later months hold billing data only, and would set spend against no work."""
     return company_tables.with_spend_and_usage_in_range(
         tables,
         value_calculations.ai_period_start(tables),
@@ -248,7 +256,14 @@ def spend_by_service(charges: pd.DataFrame, cost_basis: str) -> pd.DataFrame:
     return totals.sort_values("Amount (USD)", ascending=False, ignore_index=True)
 
 
-# Cached results for the Value and Evidence pages -----------------------------------------
+# Cached results for the Summary, Value and Evidence pages -------------------------------
+
+
+@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Working out the five answers")
+def five_answers() -> summary_answers.FiveAnswers:
+    """The Summary's five answers: the whole company and every provider, since AI started.
+    No sidebar filter applies to them."""
+    return summary_answers.five_answers(in_ai_period(load_company_tables()))
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner="Calculating unit economics")

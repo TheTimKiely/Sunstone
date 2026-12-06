@@ -1,6 +1,7 @@
 # Plan: a dashboard that answers five questions
 
-Status: approved (2026-12-05) with the recommended decisions. Phase 1 built (2026-12-05).
+Status: approved (2026-12-05) with the recommended decisions. Phases 1 and 2 built
+(2026-12-05).
 
 ## 1. Why
 
@@ -25,9 +26,9 @@ sentences use today's data under the rules in section 4, as phase 1 calculates t
 
 | Question | The answer, in one sentence | Chart beneath it |
 |---|---|---|
-| 1. How much are we spending on AI? | We spent $17,717 on AI (billed cost) from May to November 2026, about $2,500 a month. | AI spend by month, by team |
+| 1. How much are we spending on AI? | We spent $17,717 on AI (billed cost) from May to November 2026, about $2,531 a month. | AI spend by month, by team |
 | 2. What is it doing for us? | AI helped finish 2,231 pieces of work and saved about 685 hours of staff time. | Hours saved by team |
-| 3. Is it paying for itself? | 4 of our 10 AI use cases clearly pay for themselves and 2 clearly cost more than they save; for 4 it is too early to tell. Together they saved $33,901 more than the AI cost. | Savings minus AI cost, by use case |
+| 3. Is it paying for itself? | Of our 10 AI use cases, 4 clearly pay for themselves, 2 clearly cost more than they save, and for 4 it is too early to tell. Together they saved $33,901 more than the AI cost. | Savings minus AI cost, by use case |
 | 4. Has it saved real money yet? | Overtime and contractor spend is $3,153 lower than before AI. | Cash saved by team |
 | 5. Is it helping sales and keeping customers? | About 22 more customers renewed than we would expect without AI (95% against 83%), and that is clear. Deals worked with AI tools were won 33% of the time, against 32% with none: too early to tell. | Renewal and win rates, with and without AI |
 
@@ -61,8 +62,10 @@ medium, low and negative levels, outcome value, evidence level, operational impa
 ## 4. The rules behind the answers
 
 1. **AI spend.** Unchanged: billed cost (FOCUS `BilledCost`) of AI seats and AI usage, since AI
-   started. AI spend that cannot be tied to a use case ($85 today) is still counted in the
-   company total, and shown as "not tied to a use case".
+   started. AI usage on tasks still in progress counts toward their use case (built in phase
+   2; before, $85 of it was tied to no use case), so the use cases add up to the bill to within
+   cents. AI charges with no team tag or allocation rule are still counted in the company
+   total, and shown as "Not tied to a team".
 2. **Hours saved.** One method, defined in section 3, replaces today's two.
 3. **Pays for itself.** The same rule for all ten use cases: savings minus AI cost above zero.
    Two changes from today:
@@ -168,7 +171,11 @@ Each phase ends with the tests passing, a check in the browser, and a commit to 
 1. **The rules (built).** The new rules in `value_calculations.py`, with tests. The dashboard
    still shows the old pages. The Overview's cash figures now come from `cash_saved`, and the
    old renewal outcome from `effect_on_renewals`, so each rule is defined once.
-2. **Summary page.** The five answers, the new title, and the trimmed sidebar.
+2. **Summary page (built).** The five answers, the new title, and the trimmed sidebar.
+   - The Summary is the first page and takes no filters. Every other page shows only the
+     filters it reads, and each filter keeps its choice when you change page.
+   - Until phase 3, the old Overview, Impact, Value and Evidence pages stay under "Older
+     pages" in the top menu.
 3. **The other pages.** Use cases, Sales and renewals, and How we worked this out. The old
    Overview, Impact and Value pages are removed, with the rules only they used, and the use
    case catalog's `headline_value_rule` becomes `other_savings`.

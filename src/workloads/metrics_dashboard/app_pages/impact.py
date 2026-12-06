@@ -36,9 +36,9 @@ comparison_basis = (
 )
 
 st.caption(
-    f"Measured from the tasks in the company's work systems over the AI period, {ai_period}, "
-    "whatever months are chosen in the sidebar: each use case is compared with its whole "
-    "baseline. No cost type: these are hours, counts and rates, not money."
+    f"Measured from the tasks in the company's work systems over the AI period, {ai_period}: "
+    "each use case is compared with its whole baseline. No cost type: these are hours, counts "
+    "and rates, not money."
 )
 render_panel(
     metrics.build_operational_impact_panel(
