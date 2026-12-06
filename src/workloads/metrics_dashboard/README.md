@@ -1,9 +1,13 @@
-# AI value explorer: the example company and its dashboard
+# The AI spend dashboard and the example company
 
-The AI value explorer (`ai_value_dashboard.py` and `app_pages/`) is Sunstone's dashboard. It
-reads only PostgreSQL; see [the dashboard guide](../../../docs/DASHBOARD.md) for its pages.
-This folder also holds the value calculations it uses and the generator of the example
-company: CSV files for a mock company with 5 divisions, 10 employees (2 per division), 4 projects and ten
+The AI spend dashboard (`ai_value_dashboard.py` and `app_pages/`) is Sunstone's dashboard. It
+answers five plain questions about the company's AI: how much we spend on it, what it is doing
+for us, whether it pays for itself, whether it has saved real money yet, and whether it is
+helping sales and keeping customers. It reads only PostgreSQL; see
+[the dashboard guide](../../../docs/DASHBOARD.md) for its pages. This folder also holds the
+calculations behind the answers (`answers.py` and `value_calculations.py`) and the checks on
+the example company, which `sunstone example advance` simulates
+(`src/sunstone/company_simulation/`): CSV files for a mock company with 5 divisions, 10 employees (2 per division), 4 projects and ten
 AI use cases, two per division. Every column is described in `docs/data_dictionary.md`. The use
 cases are defined once in `use_cases.py`, and their value rules are decided in
 `docs/decisions/use_cases_and_value_rules.md` at the repository root.
@@ -13,7 +17,7 @@ cases are defined once in `use_cases.py`, and their value rules are decided in
 | Period | Months | What happens |
 | --- | --- | --- |
 | Baseline | November 2025 through April 2026 | No AI support |
-| AI period | May 2026 through October 2026 | AI support on about 80% of work; the other 20% is a holdout with no AI |
+| AI period | May 2026 onward, up to the last complete week | AI support on about 80% of work; the other 20% is a holdout with no AI |
 
 ## The ten use cases
 
@@ -29,8 +33,8 @@ definitions, value units and value rules are in `use_cases.py`, and the decision
 | `UC-ENG-01` / `-02` | Writes code / reviews code | Code change shipped / code review completed |
 | `UC-FIN-01` / `-02` | Checks invoices and expenses / matches reconciliations | Invoice or expense processed correctly / account reconciled correctly |
 
-Which level (great, medium, low or negative) each use case reaches depends on the seed, and is
-recorded in `generation_summary.json`.
+Whether each use case pays for itself, costs more than it saves, or is too early to tell (its
+verdict) depends on the seed, and is recorded in `generation_summary.json`.
 
 ## The company's files
 
@@ -57,8 +61,8 @@ tests.
 | `leads.csv` | One lead; qualified leads become deals |
 | `defects.csv` | One defect, linked to the code review that caught or missed it |
 | `payment_errors.csv` | One payment error in an invoice or expense report, caught or not |
-| `content_agency_prices.csv` | What an outside agency charges for one kind of content asset |
-| `generation_summary.json` | The seed used, the drivers drawn and each use case's level |
+| `content_agency_prices.csv` | What an outside agency charges for one kind of content asset (for reference; the dashboard values content drafting at staff cost) |
+| `generation_summary.json` | The seed used and the rule it was chosen by, the drivers drawn, and each use case's savings minus AI cost, how sure and verdict |
 
 ## Things worth knowing before charting
 
@@ -86,8 +90,9 @@ Decisions agreed before building:
    combinations too small for a Shapley split.
 2. **Shared renewal outcome.** The two Support use cases share one renewal outcome, split equally
    between them.
-3. **Value captured uses margin, not revenue.** Retained revenue became retained annual margin
-   (`annual_margin_usd`), and extra sales margin is the sum of the deal-won Shapley credits.
+3. **Effects on sales and renewals use margin, not revenue.** Retained revenue became retained
+   annual margin (`annual_margin_usd`), and the extra sales margin is shared between the deal-won
+   use cases by Shapley values. Both are reported apart from savings minus AI cost.
 4. **Money is float64** in this module, not `Decimal`. It is synthetic data for a mock dashboard,
    and pandas and Plotly work in float64.
 5. **Scope.** All work is in `src/workloads/metrics_dashboard/`. The data dictionary lives here in
@@ -95,32 +100,37 @@ Decisions agreed before building:
 
 Assumptions made while building:
 
-- **UC-MKT-01 (content drafting) is always "great".** Its cost without AI is the outside agency
-  price in `content_agency_prices.csv`, which is far above in-house cost with AI.
+- **Every use case is valued the same way.** Hours saved count at the staff cost of the people
+  who did the work. Content drafting (UC-MKT-01) is no longer valued at the outside agency price
+  in `content_agency_prices.csv`.
 - **Outcome lift** (the change in renewal or win rate) is drawn per use case between −0.04 and
   +0.10, so an outcome value can be negative.
-- **The realization rate applies only to labor savings**, not to AI cost. It turns saved hours into
-  the value view; the unit economics view counts saved hours at full cost.
+- **The realization rate is hidden from the dashboard.** The simulation uses it to decide how much
+  of the saved time the company turns into less overtime, fewer contractor hours and hires it
+  does not need. The dashboard does not read it: it counts hours saved at full staff cost, and
+  finds the cash saved by team in the company's own spending, as a real company would.
 - **Deals are labelled by which steps used AI:** `ai_supported` (all three), `holdout` (none) or
-  `mixed`. The Value captured panel's holdout comparison uses the Shapley credits, which cover all
-  eight combinations.
+  `mixed`. The Sales and renewals page shares the extra deals won by Shapley values, which cover
+  all eight combinations.
 - **An avoided hire is counted only when Customer Support's realized saved hours average more than
   60 a month**. Above that, its planned third hire is no longer needed.
 - **Seat cost split.** An employee's AI seat serves both use cases of their division. It is split
-  by AI requests by default, or equally if you choose. Where request counts are missing the equal
-  split is used automatically and labelled.
-- **Evidence level defaults to 90%.** An outcome value joins the headline only when that share of
-  its bootstrap range (2,000 resamples, seed 20261123) is above zero, or is subtracted when it is
-  below zero. A likely loss whose range includes zero raises a warning flag instead.
-- **Seed search.** Seeds are tried from 20261117 until each level (great, medium, low, negative)
-  appears at least twice in different divisions. The committed data uses seed 20261122.
+  by AI requests. Where request counts are missing the equal split is used automatically and
+  labelled. How we worked this out compares the split with an equal split.
+- **How sure.** Each figure is worked out again 2,000 times on resampled work (seed 20261123).
+  It is clear when at least 95% of the re-runs give the same answer, likely when at least 75%
+  do, and otherwise too early to tell. The range shown is the middle 9 in 10 re-runs.
+- **Seed search.** Seeds are tried from 20261117 until at least two use cases pay for themselves
+  and at least two cost more than they save, each pair in different divisions. The committed
+  data uses seed 20261143, which was chosen by the earlier rule (each value level appearing
+  twice) and also meets this one.
 
 ## Where the dashboard's figures come from
 
 The dashboard reads the company's tables from PostgreSQL with
 `sunstone.company_tables.read_company_tables`, which renames the database's columns back to
-the layout of the files above, so the calculations in `value_calculations.py` and
-`ai_value_metrics.py` work unchanged. `tests/test_postgres_company_tables.py` checks that
+the layout of the files above, so the calculations in `answers.py`, `value_calculations.py`
+and `ai_value_metrics.py` work unchanged. `tests/test_postgres_company_tables.py` checks that
 every figure is identical whether the tables come from the files or from the database.
 
 The bill in the database also holds your real AWS and Google Cloud charges. Each charge's
@@ -140,11 +150,11 @@ python validate_synthetic_data.py        # checks the latest assembled company, 
 sunstone example load                    # loads the latest assembled company again
 ```
 
-No use case is given a value level. Each use case's value drivers are drawn at random from the
-ranges in `src/sunstone/company_simulation/value_driver_settings.py`, and value follows from
-them. The first `sunstone example advance` tries seeds,
-starting at `FIRST_RANDOM_SEED`, until each of the four levels (great, medium, low, negative)
-appears at least twice in different divisions, then records the seed, the drivers and the
-levels in `generation_summary.json`. The same seed and simulation version always produce
+No use case is given a verdict. Each use case's value drivers are drawn at random from the
+ranges in `src/sunstone/company_simulation/value_driver_settings.py`, and the verdict follows
+from them. The first `sunstone example advance` tries seeds, starting at `FIRST_RANDOM_SEED`,
+until at least two use cases pay for themselves and at least two cost more than they save,
+each pair in different divisions, then records the seed, the rule, the drivers and each use
+case's verdict in `generation_summary.json`. The same seed and simulation version always produce
 the same weeks, and a week once written is never changed.
 The data is labelled "Synthetic: effects assigned at random."

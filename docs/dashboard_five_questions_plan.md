@@ -1,6 +1,6 @@
 # Plan: a dashboard that answers five questions
 
-Status: approved (2026-12-05) with the recommended decisions. Phases 1 to 3 built
+Status: approved (2026-12-05) with the recommended decisions. Phases 1 to 4 built
 (2026-12-05).
 
 ## 1. Why
@@ -185,7 +185,8 @@ Each phase ends with the tests passing, a check in the browser, and a commit to 
    - How each outcome is shared between use cases is a table on Sales and renewals; How we
      worked this out explains the method.
    - Only the Spend page has filters.
-4. **Docs.** `DASHBOARD.md`, the glossary, the decision record and the walkthrough.
+4. **Docs (built).** `DASHBOARD.md`, the glossary, the decision record and the walkthrough,
+   with the READMEs and the other docs that named the old pages.
 5. **Realistic sales and renewal effects (needs its own go-ahead).**
    - The problem: the simulation plants an 11-point renewal lift, which the dashboard
      measures clearly (12 points), and a 7.6-point win-rate lift for deals with all three AI

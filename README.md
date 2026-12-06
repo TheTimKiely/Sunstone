@@ -193,11 +193,13 @@ emails per run and refuses runs over the monthly budget in `config.toml`.
 
 The [GCP document-triage workload](docs/GCP_WORKLOAD.md) makes real Vertex AI requests and exercises the existing Cloud Storage, Pub/Sub, and BigQuery resources. It records measured usage and provider response metadata, with a separate path to Google's billing export. Running it without `--execute` only shows a local plan.
 
-## The dashboard: AI value explorer
+## The dashboard: AI spend, and what we get for it
 
-The **AI value explorer** answers one question: is AI worth it for the company, and can the
-numbers be trusted? Start it with `scriptsun_ai_value_explorer.bat`
-(http://127.0.0.1:8504). It reads only PostgreSQL, so load the data first, in this order:
+The dashboard answers five plain questions about the company's AI: how much we spend on it,
+what it is doing for us, whether it pays for itself, whether it has saved real money yet, and
+whether it is helping sales and keeping customers. Start it with
+`scripts\run_ai_value_explorer.bat` (http://127.0.0.1:8504). It reads only PostgreSQL, so
+load the data first, in this order:
 
 ```powershell
 sunstone db init
@@ -212,12 +214,11 @@ The example company gains a week of data every week: `scripts\advance_example_co
 runs `sunstone example advance`, and a Windows scheduled task can run it every Monday morning
 (see [the weekly simulation plan](docs/weekly_synthetic_data_plan.md)).
 
-It has five pages, with shared filters for months, divisions, use cases and providers:
-**Overview** (AI spend, hours saved, value captured, net value and return, with how far
-the data can be trusted), **Spend**, **Impact**, **Value** and **Evidence** (data status,
-allocation coverage, and where each table's data came from). Every chart says which cost
-type, months and providers it covers, and every page shows its SQL. See
-[the dashboard guide](docs/DASHBOARD.md).
+It has five pages: **Summary** (the five answers, one sentence and one chart each),
+**Spend**, **Use cases**, **Sales and renewals**, and **How we worked this out** (the rules in
+plain words, data status, allocation coverage, and where each table's data came from). Only
+Spend has filters; the other pages cover the whole company since AI started. Every chart says
+which cost type, months and providers it covers. See [the dashboard guide](docs/DASHBOARD.md).
 
 Charges reach a division by their own tags first, then by the rules in
 `src/sunstone/config/allocation_rules.toml`, and are otherwise shown as Untagged; see
@@ -311,7 +312,7 @@ Sunstone/
 │   │   └── gcp_audit.py     # `usage sync gcp` and `billing sync gcp`
 │   ├── config/              # GCP project, allocation rules and token meter settings
 │   └── schemas/             # bundled FOCUS column catalog
-├── src/workloads/           # the real AWS and GCP workloads, and the AI value explorer
+├── src/workloads/           # the real AWS and GCP workloads, and the AI spend dashboard
 │   └── metrics_dashboard/   # the explorer, its value calculations and the generator
 ├── scripts/                 # helper scripts (dashboard, workload, data refresh)
 ├── provision/               # Terraform for the lab cloud environments

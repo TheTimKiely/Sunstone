@@ -1,7 +1,16 @@
-# The AI value explorer
+# The AI spend dashboard: what we get for it
 
-Sunstone's dashboard answers one question for the company: **is AI worth it, and can we
-trust the numbers?** It reads only PostgreSQL; nothing on a page is read from a file.
+Sunstone's dashboard answers five plain questions about the company's AI, in this order:
+
+1. How much are we spending on AI?
+2. What is it doing for us?
+3. Is it paying for itself?
+4. Has it saved real money yet?
+5. Is it helping sales and keeping customers?
+
+Each answer is one sentence, worked out by one rule. It reads only PostgreSQL; nothing on a page
+is read from a file. The words it uses (piece of work, comparison group, hours saved, how sure
+and the rest) mean the same everywhere, and each has an entry in [the glossary](glossary.md).
 
 ## Start it
 
@@ -24,70 +33,94 @@ scripts\run_ai_value_explorer.bat
 
 and open http://127.0.0.1:8504.
 
-The code is in `src/workloads/metrics_dashboard/`: `ai_value_dashboard.py` sets up the pages
-and the sidebar, `app_pages/` holds one file per page, and `dashboard_data.py` reads the data
-and applies the filters.
+The code is in `src/workloads/metrics_dashboard/`:
 
-## The filters
-
-The sidebar's filters apply to every page:
-
-| Filter | What it does |
-| --- | --- |
-| Months | Limits spend and AI usage to the chosen billing months. Defaults to the latest six months with operations data (tasks); later months hold billing data only |
-| Divisions | Limits which divisions, and their projects, the charts show |
-| Use cases | Limits the unit economics table and trend on the Value page |
-| Providers | Limits the bill to the chosen FOCUS `ProviderName`s |
-
-**Value is measured over the whole AI period**, whatever months are chosen. Each use case is
-compared with its whole baseline (the months before AI) or with the no-AI group in the same
-months, and AI spend is taken over the same AI period, so net value and return per AI dollar
-never set one period's value against another period's spend. The months filter changes the
-spend views only.
+- `ai_value_dashboard.py` sets up the pages;
+- `app_pages/` holds one file per page, and each page only lays out its answers;
+- `value_calculations.py` holds every rule behind the answers, each defined once;
+- `answers.py` puts the rules' results together and words them;
+- `dashboard_data.py` reads the data and caches it.
 
 ## The pages
 
-| Page | The question it answers | What it shows |
+| Page | Answers | What is on it |
 | --- | --- | --- |
-| **Overview** | Is AI worth it? | AI spend, hands-on hours saved, value captured, net value and value per AI dollar; how current the data is and how much spend is allocated to a division; AI spend by month; the four main charts by division or project |
-| **Spend** | What do we spend on AI, where, and is it growing? | Spend by division or project; AI and other cloud spend by month and provider; spend by service. Cost basis: billed cost, or usage before credits |
-| **Impact** | What is AI changing in the work? | Hands-on time, rework, elapsed time and task volume, against the no-AI group or the baseline |
-| **Value** | What is that worth, and does it beat the cost? | Value captured and net value; unit economics per use case, with its monthly cost per unit; outcome values (renewals, deals won) with their ranges |
-| **Evidence** | Can we trust these numbers? | For a billing month: data status, cost by provider and charge category, usage before credits by service, Bedrock calls and tokens from CloudWatch. For the months: allocation coverage. For each table: where its data came from |
+| **Summary** | All five | The five questions, one sentence and one chart each. Its first line names the period, the providers and when the data was last loaded ("data as of"). Cash saved has a table by month beneath its chart |
+| **Spend** | 1, in detail | AI spend by team or project; AI and other cloud spend by month and provider; spend by service. Cost basis: billed cost, or usage before credits |
+| **Use cases** | 2 and 3, in detail | One row per use case: pieces of work with and without AI, hours saved, staff time saved, other savings, AI spend, savings minus AI cost, the verdict and how sure. Choosing a row shows that use case in words and its cost per piece of work by month, with AI and without |
+| **Sales and renewals** | 5, in detail | Renewals and deals won: each group's size and rate, the extra customers or deals, a year of their margin, the range of the answer, and how each outcome is shared between the use cases that fed it |
+| **How we worked this out** | None | Every rule in plain words; the AI seat split by AI requests next to an equal split; for a billing month, its data status, cost by provider and charge category, usage before credits by service, Bedrock calls and tokens, and allocation coverage; where each table's data came from; each table with the SQL that reads it |
 
-Every chart and table states its cost type, its months and its providers. Every page has
-an expander with the SQL that read its data, which you can run yourself.
+Every chart and table states its cost type, its months and its providers. Each page except
+How we worked this out has an expander with the SQL that read its data, which you can run
+yourself; Spend, Use cases and Sales and renewals also show the rows behind them. How we
+worked this out shows every table with its SQL.
+
+## What each page covers
+
+**The answers cover the whole company and every provider, since AI started:** from the first
+month of the AI period to the last month with operations data. They have no filters, so a
+figure on the Summary always matches the same figure on the Use cases or Sales and renewals
+page.
+
+**Only the Spend page has filters:** months, teams (divisions) and providers. They keep
+their choices when you leave the page and come back.
+
+## The rules, in short
+
+The full rules are on the How we worked this out page, and in the docstrings of
+`value_calculations.py`. In short:
+
+1. **AI spend** is the billed cost of AI seats and AI usage. AI charges with no team tag or
+   allocation rule still count in the total, as "Not tied to a team".
+2. **Hours saved** compares the hours a piece of work takes with AI against its comparison
+   group: the same kind of work, in the same months, done without AI. Redoing counts.
+3. **Savings minus AI cost** is staff time saved (hours saved, at the hourly cost of the
+   person who did the work) plus other savings (payment errors caught, rework avoided), minus
+   AI spend. Every use case is judged by this same rule.
+4. **How sure** comes from re-running the comparison 2,000 times on work drawn at random from
+   what we have. Clear: at least 19 in 20 re-runs agree. Likely: at least 3 in 4. Otherwise it
+   is too early to tell, and the verdict says so.
+5. **Cash saved** is overtime and contractor spend below the team's average month before AI,
+   plus planned hires that were not needed. It is what happened to spending, not proof that AI
+   caused it.
+6. **Sales and renewals** are reported by outcome, never added to the savings: the extra
+   customers renewed with AI support, and the extra deals won with AI tools, each against the
+   comparison group, with a year of their margin.
 
 ## Cost types
 
-- **Billed cost** (`BilledCost`): what is paid, after credits. The figure to reconcile with
-  a provider's console.
+- **Billed cost** (`BilledCost`): what is paid, after credits. AI spend is always billed cost,
+  and it is the figure to reconcile with a provider's console.
 - **Usage before credits**: the effective cost (`EffectiveCost`) of `Usage` charges only. On
   free credits, billed cost can be zero while the usage is real; this is what the usage will
-  cost once the credits run out.
-- **Labor at loaded hourly rates plus AI cost**: the cost per unit of work in the unit
-  economics, so work with and without AI can be compared.
+  cost once the credits run out. The Spend page offers it, and allocation coverage uses it.
+- **Staff cost**: hours at each person's hourly cost (pay, benefits and overhead). It is what
+  staff time saved and the cost per piece of work are measured in.
 
 ## Where the data comes from
 
 The company's operations (tasks, timesheets, deals, renewals, finance) and its cloud bill
 are simulated a week at a time by `sunstone example advance`, which adds each week once it
 has ended (see [the plan](weekly_synthetic_data_plan.md)); your real AWS and Google Cloud
-bills come from
-`sunstone billing download`. All are loaded into the same tables and treated as one company.
+bills come from `sunstone billing download`. All are loaded into the same tables and treated
+as one company.
 
-Each charge's division comes from its own `division` tag first, then from the allocation
-rules (see [Cost allocation](ALLOCATION.md)); a charge matching neither is **Untagged** and
-counts in company totals but in no division's.
+Each charge's team comes from its own `division` tag first, then from the allocation rules
+(see [Cost allocation](ALLOCATION.md)); a charge matching neither is **Untagged** and counts in
+company totals but in no team's.
 
-The **Evidence** page traces each table back through the provenance log: when its file was
-loaded, the step that made the file (downloaded from a provider, transformed, or generated
-with a seed), and the step before that. Run `sunstone provenance load` after loading data to
-bring it up to date.
+The **How we worked this out** page traces each table back through the provenance log: when
+its file was loaded, the step that made the file (downloaded from a provider, transformed, or
+generated with a seed), and the step before that. Run `sunstone provenance load` after loading
+data to bring it up to date.
 
 ## Checks
 
+- `tests/test_value_calculations.py`: each rule, on small examples you can check by hand.
+- `tests/test_answers.py`: the sentences, and that the figures add up (the use cases' AI spend
+  to the bill, the charts to the sentences).
 - `tests/test_postgres_company_tables.py`: every figure is identical whether the company's
   tables come from its files or from PostgreSQL.
-- `tests/test_postgres_ai_value_explorer.py`: every page runs against a disposable database
-  and names its cost type, months and providers.
+- `tests/test_postgres_ai_value_explorer.py`: every page runs against a disposable database,
+  shows only the filters it reads, and names its cost type, months and providers.

@@ -254,7 +254,7 @@ A mature BI report should eventually include:
 
 The starter SQL views provide only the first thin slice.
 
-The dashboard (the AI value explorer, see [DASHBOARD.md](DASHBOARD.md)) attributes every charge to a division through the view `v_cost_allocated`: the charge's own tags first, then the allocation rules, otherwise Untagged. Untagged spend stays visible, and its share is reported as allocation coverage. See [Cost allocation](ALLOCATION.md).
+The dashboard (the AI spend dashboard, see [DASHBOARD.md](DASHBOARD.md)) attributes every charge to a division through the view `v_cost_allocated`: the charge's own tags first, then the allocation rules, otherwise Untagged. Untagged spend stays visible, and its share is reported as allocation coverage. See [Cost allocation](ALLOCATION.md).
 
 ## 12. Incremental implementation roadmap
 

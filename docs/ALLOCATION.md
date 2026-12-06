@@ -40,9 +40,10 @@ sunstone allocation coverage --from 2026-11 --to 2026-11
 ```
 
 shows how much spend is allocated by tag, by rule, and left Untagged, per provider, on billed
-cost and on usage before credits. The dashboard's Overview and Evidence pages show the same
-figures (`metrics.allocation_coverage`). A share is shown as n/a when credits or discounts
-make it meaningless, for example when credits cancel a month's billed cost.
+cost and on usage before credits. The dashboard's How we worked this out page shows the same
+figures for one billing month, on usage before credits (`metrics.allocation_coverage`). A
+share is shown as n/a when credits or discounts make it meaningless, for example when credits
+cancel a month's billed cost.
 
 ## From rules to tags
 

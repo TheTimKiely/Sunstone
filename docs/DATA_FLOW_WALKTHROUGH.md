@@ -26,7 +26,7 @@ a `run_id`.
 | 7 | Prepare (AWS only) | `aws_focus.prepare_billing_period` → `data/prepared/aws/` |
 | 8 | Load into PostgreSQL | `sunstone billing load` → `cli._load_focus_file` → `provider_billing.ingest_focus` → `bulk.bulk_upsert` |
 | 9 | Dashboard reads the data | `src/workloads/metrics_dashboard/ai_value_dashboard.py` → `dashboard_data.load_company_tables` → `sunstone.company_tables.read_company_tables` |
-| 10 | Totals are calculated | `app_pages/*.py` → `ai_value_metrics.py`, `value_calculations.py` and `src/sunstone/metrics.py` |
+| 10 | Totals are calculated | `app_pages/*.py` → `answers.py` → `value_calculations.py`; `ai_value_metrics.py` and `src/sunstone/metrics.py` for spend |
 | 11 | Check that the data is current and complete | `sunstone billing check` → `src/sunstone/billing_status.py` |
 
 ## Step 1: the command starts
@@ -191,30 +191,33 @@ it loaded. Follow its `inputs` back through `events.jsonl` to the provider reque
 
 ## Step 9: the dashboard reads the data
 
-The dashboard is the **AI value explorer**, started with:
+The dashboard, **AI spend: what we get for it** (see [the dashboard guide](DASHBOARD.md)), is
+started with:
 
 ```powershell
 scripts\run_ai_value_explorer.bat
 ```
 
 1. `src/workloads/metrics_dashboard/ai_value_dashboard.py` sets up the five pages in
-   `app_pages/` and the sidebar filters they share (months, divisions, use cases, providers).
+   `app_pages/`: Summary, Spend, Use cases, Sales and renewals, and How we worked this out.
 2. `dashboard_data.load_company_tables` reads every table the calculations use through
    `sunstone.company_tables.read_company_tables`: one read-only `SELECT` per table, each
    shown on its page under "SQL behind this view". The bill comes from the view
    `sunstone.v_cost_allocated`, so every charge arrives with its division: by its own tags,
    then by an allocation rule, otherwise Untagged. The result is cached for five minutes.
-3. `dashboard_data.spend_tables` and `dashboard_data.value_tables` apply the filters. The
-   months limit spend and usage; value is always measured over the whole AI period.
+3. The pages that answer the five questions take the whole company since AI started
+   (`dashboard_data.whole_company_in_ai_period`). Only the Spend page has filters (months,
+   divisions, providers), which `dashboard_data.spend_tables` applies.
 
 ## Step 10: totals are calculated
 
-The pages only lay out results. Spend and value come from the calculation modules in
-`src/workloads/metrics_dashboard/` (`ai_value_metrics.py`, `value_calculations.py`), and the
-Evidence page's billing figures from the provider billing metrics in `src/sunstone/metrics.py`.
-Each one's docstring gives its formula, cost type and why it matters:
+The pages only lay out results. The five answers come from the rules in
+`src/workloads/metrics_dashboard/value_calculations.py`, which `answers.py` puts together and
+words; spend comes from `ai_value_metrics.py`; and the billing figures on the How we worked
+this out page come from the provider billing metrics in `src/sunstone/metrics.py`. Each one's
+docstring gives its formula, cost type and why it matters:
 
-| On the Evidence page | Metric in `metrics.py` |
+| On the How we worked this out page | Metric in `metrics.py` |
 | --- | --- |
 | Cost by provider | `cost_by_provider` |
 | Cost by charge category | `cost_by_charge_category` |
@@ -281,8 +284,14 @@ sunstone example advance
    `load_focus_bill` turn the bill into FOCUS 1.2 files and load them as steps 7 and 8 load a
    provider's bill. Each load gets a `file_load` event linked to the file's transformation.
 
-Inspect: on the dashboard's Evidence page, choose a table under "Where each table's data came
-from" to follow a row's file back through its assembly to the weekly files and the seed.
+Beside the tables, the assembly writes `generation_summary.json`: the seed, the rule it was
+chosen by, the value drivers drawn for each use case, and the verdict the dashboard's rules give
+each use case. `validate_synthetic_data.py` recomputes the verdicts from the files and checks
+that they match.
+
+Inspect: on the dashboard's How we worked this out page, choose a table under "Where each
+table's data came from" to follow a row's file back through its assembly to the weekly files
+and the seed.
 
 ## Known gaps
 
@@ -290,4 +299,4 @@ from" to follow a row's file back through its assembly to the weekly files and t
 2. Fixed: the dashboard reads only PostgreSQL; no page reads files on disk.
 3. Fixed: loading (step 8) records a `file_load` provenance event linked to the file's earlier
    events.
-4. Fixed: every dashboard figure is defined once, in `src/sunstone/metrics.py` or the explorer's calculation modules.
+4. Fixed: every dashboard figure is defined once, in `src/sunstone/metrics.py` or the dashboard's calculation modules.

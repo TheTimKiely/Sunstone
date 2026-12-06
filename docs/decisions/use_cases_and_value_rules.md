@@ -5,6 +5,10 @@ The two sections below are copied verbatim from `docs/prompts/claude-code-prompt
 The resolutions after them were agreed on 23 November 2026, when the plan in
 `docs/use_case_implementation_plan.md` showed where these rules met the data.
 
+Several of these decisions were changed on 5 December 2026, when the dashboard was rebuilt
+around five plain questions (`docs/dashboard_five_questions_plan.md`). The original text is kept
+as it was; the last section says what changed and why.
+
 ## Decisions
 
 1. **Grain.** Two use cases per division, ten in all.
@@ -64,3 +68,52 @@ These apply to the five use cases with an outcome value.
    pipeline.
 5. **`src/workloads/metrics_dashboard/` is the only copy worked on.** The data dictionary moves there
    as `docs/data_dictionary.md`. The duplicate copies in `src/workloads/data/` are left untouched.
+
+## Changes with the five-questions dashboard (5 December 2026)
+
+The dashboard now answers five questions: how much we spend on AI, what it does for us,
+whether it pays for itself, whether it has saved real money, and whether it helps sales and
+renewals. Each answer has one rule, the same for every use case. These changes follow.
+
+1. **Decision 2: a unit is now called a piece of work.** The rule is unchanged: it counts once
+   it meets the quality bar, redoing counts against it, and abandoned work is not one but its
+   costs stay in. The first-pass rate is no longer reported.
+2. **Decision 3: every use case is valued the same way.** Savings minus AI cost is staff time
+   saved (hours saved at the hourly cost of each person who did the work) plus other savings,
+   minus AI spend.
+   - Marketing content (`UC-MKT-01`) is valued by staff time saved, no longer at the agency
+     price. The comparison group shows the company makes this content in-house, so the agency
+     price is not what it would otherwise have paid.
+   - Code writing (`UC-ENG-01`) is valued at its engineers' hourly cost, no longer at the
+     contractor rate. Whether it saved contractor money shows in cash saved.
+   - Payment errors caught (`UC-FIN-01`) and rework avoided (`UC-ENG-02`) stay, as other
+     savings. The use case catalog's `headline_value_rule` became `other_savings`.
+   - Sales and renewal margin is reported on its own and never added to the savings.
+3. **Decision 4: hours are counted one way, at full hourly cost.** The dashboard no longer
+   multiplies by the realization rate. Cash saved looks at what happened to overtime,
+   contractor spend and planned hires instead of assuming a share of saved time became money.
+   The realization rate stays in the simulation, as the hidden driver that turns saved time
+   into those savings: the answer that cash saved should find.
+4. **Decision 5: seats are split by AI requests in every answer**, with the equal split used
+   automatically, and labelled, where request counts are missing. There is no toggle; the
+   equal split is shown beside it on the How we worked this out page, for comparison. The flag
+   for a use case that looks unprofitable only because of the equal split goes, since the
+   equal split no longer decides anything.
+5. **Decision 6: Shapley values now share the extra deals won.** In each combination of the
+   three sales tools, the extra wins (its win rate minus the win rate with no AI tool, times its
+   deals) are shared between the tools used in it by Shapley values, so the shares add up to
+   the extra deals won. The equal split for comparison goes. Renewals are still shared equally
+   between the two Support use cases (resolution 2). Both are shown on the Sales and renewals
+   page.
+6. **Decision 7: verdicts replace value levels.** Each use case pays for itself, costs more
+   than it saves, or it is too early to tell. The seed is now chosen by the verdict rule: at
+   least two use cases pay for themselves and two cost more than they save, each pair in
+   different divisions. The existing company's seed (20261143) was chosen by the level rule,
+   which `company.json` records; it meets the verdict rule too.
+7. **The outcome value rules are replaced.** There is no headline for an outcome to join or
+   leave. Every answer says how sure it is: the comparison is re-run 2,000 times from a fixed
+   seed, and it is clear when at least 19 in 20 re-runs agree, likely at 3 in 4, and otherwise
+   too early to tell. Sales and renewals give a range: the middle 9 in 10 re-runs. The
+   `evidence_level` setting and the logged inclusion decisions went with these rules.
+8. **Resolution 3:** the Value captured panel is gone. Extra renewals and extra deals won are
+   still worth their margin, not their revenue.

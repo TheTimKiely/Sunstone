@@ -9,6 +9,19 @@ When code introduces a new FinOps term, add or update its entry here.
 
 ---
 
+**AI seat split**
+How the monthly charge for a person's AI assistant seat is shared between the use cases of
+their team. Every answer splits it by the person's AI requests for each use case that month;
+where request counts are missing, it is split equally, and labelled so. The dashboard's How we
+worked this out page shows the equal split beside it for comparison. Code:
+`value_calculations.seat_costs`.
+
+**AI spend**
+The billed cost (`BilledCost`) of AI seats and AI usage, such as Amazon Bedrock, Vertex AI and
+the AI assistants' seats. AI charges with no team tag or allocation rule still count in the
+company's AI spend, as "Not tied to a team". The list of services that count as AI is in
+`src/sunstone/ai_services.py`.
+
 **Allocation**
 Deciding which part of the organization a charge belongs to (here: a division,
 project and use case), so spend can be shown and questioned per team. Sunstone
@@ -67,6 +80,13 @@ The month an invoice covers, written `YYYY-MM` in Sunstone (for example
 closes, and can be restated after that. FOCUS columns: `BillingPeriodStart`,
 `BillingPeriodEnd`.
 
+**Cash saved**
+The dashboard's question 4: a team's overtime and contractor spend below its average month
+before AI, plus planned hires that were not needed (a month of the hire's annual cost for each
+month). It is by team, because each team has one overtime and contractor budget that all its
+use cases share. It shows what happened to spending, not that AI caused it: busy seasons and
+people leaving move overtime too. Code: `value_calculations.cash_saved`.
+
 **Charge category (`ChargeCategory`)**
 What kind of charge a FOCUS row is: `Usage` (consuming resources, such as
 tokens or storage), `Purchase`, `Tax`, `Credit` or `Adjustment`. The Billing
@@ -86,9 +106,19 @@ reads hourly totals into `sunstone.provider_usage_metric`.
 
 **Company seed**
 The number the example company's randomness starts from. The first `sunstone example advance`
-chooses it by simulating the whole history seed by seed until each value level appears in two
-divisions, and keeps it in `data/raw/synthetic/company.json`. The same seed and simulation
+chooses it by simulating the whole history seed by seed until at least two use cases pay for
+themselves and two cost more than they save, each pair in different divisions (the verdict
+rule), and keeps it in `data/raw/synthetic/company.json` with the rule it was chosen by. The
+existing company's seed was chosen by an earlier rule, levels of return per dollar of AI cost,
+which the dashboard no longer uses; it meets the verdict rule too. The same seed and simulation
 version always produce the same weeks.
+
+**Comparison group (holdout)**
+The same kind of work, in the same months, done without AI. In the example company about one
+task in five of each kind is held out from AI at random (Customer Support holds out whole
+customers, and each sales tool half of the deals), so the two groups differ only in AI. Every
+use case is measured against its own comparison group. In the data: `assignment_group`
+`holdout`, against `ai_supported`.
 
 **Completeness**
 Whether everything that should be in the data is there. `sunstone billing check`
@@ -126,6 +156,12 @@ they came from.
 The JSON file written last into each AWS download folder
 (`..._download.json`). It lists every file downloaded, with its S3 key, ETag,
 size, SHA-256 and row count. A download folder without one did not finish.
+
+**Effect on sales and renewals**
+The dashboard's question 5: the extra customers renewed with AI support, and the extra deals
+won with AI tools, each beyond what the comparison group's rate predicts, with a year of their
+margin. It is reported by outcome and never added to the savings, because sales and renewals
+have many causes. Code: `value_calculations.effect_on_renewals` and `effect_on_deals`.
 
 **Effective cost (`EffectiveCost`)**
 The cost after discounts, with up-front commitments (such as a one-year Savings
@@ -168,6 +204,16 @@ The Google Cloud feature that writes billing data to a BigQuery table. Its FOCUS
 version presents the data with FOCUS column names. Settings: `[gcp]` in
 `config.toml`. Code: `billing/gcp_focus.py`.
 
+**Hours saved**
+Hours per piece of work in the comparison group, minus hours per piece with AI, times the
+pieces of work done with AI. Redoing counts against the piece of work it fixes. Below zero, the
+work took longer with AI. Code: `value_calculations.use_case_savings`.
+
+**How sure (clear, likely, too early to tell)**
+How often an answer holds when its comparison is re-run (see Re-run). Clear: at least 19 in 20
+re-runs fall on the same side of zero as the answer from our data. Likely: at least 3 in 4.
+Otherwise it is too early to tell. Code: `value_calculations.how_sure`.
+
 **Invoice ID (`InvoiceId`)**
 The provider's identifier for the invoice a charge appears on. FOCUS added it in
 version 1.2. It is empty until the provider issues the invoice, which is how
@@ -188,11 +234,21 @@ The tendency of a busy week to follow a busy week. The simulation carries a smal
 from week to week (a first-order autoregressive term on the log of the volume), so weekly counts
 drift rather than jump. Settings: `[weekly_volume]` in `company_simulation/parameters.toml`.
 
+**Not tied to a team**
+AI spend with no team tag and no allocation rule. It counts in the company's AI spend, and in
+no team's. Untagged is the same idea for all spend.
+
 **Open work item (`in_progress`)**
 A task started but not completed when the data was cut off at the end of the last simulated
 week: no completion date, hours or quality yet. Its AI requests so far are in the usage log and
-on the bill, as in a real work system's export of open tickets. It does not count as a unit of
-work in the value calculations.
+on the bill, as in a real work system's export of open tickets. It is not yet a piece of work:
+it has no month and no hours so far, but its AI usage counts in its use case's AI spend.
+
+**Other savings**
+Money a use case saves directly, apart from staff time, against its comparison group: payment
+errors caught (invoice and expense checking), and rework avoided by catching defects in code
+review, at the team's average hourly cost. The other use cases have none. In the use case
+catalog: `other_savings` (`payment_errors_caught`, `rework_avoided` or `none`).
 
 **Over-dispersion**
 Real weekly counts vary more than a Poisson count with the same average would. The simulation
@@ -202,6 +258,12 @@ mean plus the mean squared divided by a dispersion setting.
 **Parquet**
 A compressed, column-oriented file format for large tables. AWS Data Exports can
 deliver it; Sunstone reads it with the pyarrow library.
+
+**Piece of work**
+One finished task that met the quality bar: a ticket resolved, a proposal sent, an invoice
+checked. Work that was abandoned or not good enough is not a piece of work, but its hours still
+count, and redoing is part of the piece of work it fixes. The code calls it a unit
+(`unit_task_id`, `is_unit`).
 
 **Prepared file**
 A file derived from raw files, in the form the loader reads: for AWS, one CSV
@@ -223,16 +285,40 @@ All the provenance events from one command share a run ID, such as
 `20261117T180529Z-1a2b3c4d`, so a run can be traced end to end. The run ID also
 appears in the log.
 
+**Range**
+The middle 9 in 10 re-runs of an answer (the 5th to the 95th percentile): how far it could move
+if the work, customers or deals had come out a little differently. Code:
+`value_calculations.range_of_reruns`.
+
 **Raw file**
 A file saved exactly as the provider delivered it, under `data/raw/<provider>/`,
 with the provider, billing period, and download time in its name. Raw files are
 never changed; any reshaping produces a new, prepared file.
+
+**Re-run (bootstrap)**
+Working an answer out again on data drawn at random, with replacement, from the data we have:
+as many pieces of work (or customers, or deals) in each group, some drawn twice and some not at
+all. The dashboard re-runs each comparison 2,000 times, from a fixed seed, so the results are
+the same every time. How often the re-runs agree gives how sure, and their spread the range.
+Code: `value_calculations.resampled_means`.
 
 **Reconciliation**
 Checking that two records of the same money agree: here, that the `BilledCost`
 loaded for a billing month matches what the provider's billing console or
 invoice shows. `sunstone billing check` prints `BilledCost` per currency for that
 comparison.
+
+**Savings minus AI cost**
+The dashboard's question 3, for each use case since AI started: staff time saved plus other
+savings, minus AI spend. Above zero, the use case pays for itself; with how sure, it gives the
+verdict. Code: `value_calculations.use_case_savings`.
+
+**Shared outcome**
+An outcome fed by more than one use case, shared between them so the shares add up to the
+whole. Extra renewals are shared equally between the two Support use cases, which serve the
+same customers. Extra deals won are shared between the three sales tools by Shapley values: in
+each combination of tools, each tool's added win rate, averaged over every order in which the
+tools could be switched on. Code: `value_calculations.how_outcomes_are_shared`.
 
 **Shared platform**
 Cloud resources that serve the whole company rather than one division's work,
@@ -254,6 +340,11 @@ The name the loader records for where charges came from: `aws-focus:<bucket>/<ex
 or `gcp-focus:<table>:project=<project>`. It must stay the same between
 downloads, because the source system and snapshot key together decide which
 earlier rows a load replaces.
+
+**Staff time saved**
+Hours saved in dollars, at the hourly cost (pay, benefits and overhead) of each person who did
+the work, so redoing by a more expensive colleague costs more. Code:
+`value_calculations.use_case_savings`.
 
 **Sub-account (`SubAccountId`)**
 The account a charge belongs to below the billing account: an AWS member
@@ -281,10 +372,13 @@ A charge with no division tag and no matching allocation rule. Sunstone keeps it
 and shows it as Untagged, never spreading it over divisions, so the gap stays
 visible in allocation coverage.
 
-**Value level**
-How a use case's headline value compares with its AI cost, per dollar of AI cost: great (3 or
-more), medium (1 to 3), low (0 to 1) or negative (below 0). No use case is assigned a level; the
-company seed is chosen so each level appears in at least two divisions.
+**Use case**
+One way a team uses AI on a group of task types, such as ticket reply drafting. The example
+company has ten, two per team, defined once in `src/sunstone/company_simulation/use_cases.py`.
+
+**Verdict**
+For each use case: pays for itself, or costs more than it saves, when how sure is clear or
+likely; otherwise too early to tell. Code: `value_calculations.verdict`.
 
 **Warm-up (burn-in)**
 The weeks a simulation runs before its first day of data, so it starts from a realistic state:
