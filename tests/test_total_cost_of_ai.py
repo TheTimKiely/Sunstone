@@ -184,6 +184,29 @@ def test_each_teams_cost_is_the_sum_of_its_use_cases() -> None:
         company(), seats={"UC-A": 10.0, "UC-B": 30.0}, usage={"UC-A": 1, "UC-B": 1}
     )
 
-    by_team = tca.cost_by_team(costs, company()["use_cases"])
+    by_team = tca.cost_by_group(costs, company()["use_cases"], "division")
 
     assert by_team.sum(axis=1).to_dict() == pytest.approx({"DIV-X": 132.0, "DIV-Y": 383.0})
+
+
+def test_a_shared_projects_cost_is_the_sum_of_its_use_cases_in_both_divisions() -> None:
+    # Two divisions share one project, as Sales and Marketing share New Customer Acquisition.
+    use_cases = pd.DataFrame(
+        {
+            "use_case_id": ["UC-A", "UC-B", "UC-C"],
+            "division": ["DIV-X", "DIV-Y", "DIV-Y"],
+            "project": ["PRJ-SHARED", "PRJ-SHARED", "PRJ-Y"],
+        }
+    )
+    costs = pd.DataFrame(
+        {tca.AI_SEATS: [10.0, 20.0, 40.0, 0.0], tca.STAFF_TIME_USE_CASES: [1.0, 2.0, 4.0, 8.0]},
+        index=pd.Index(["UC-A", "UC-B", "UC-C", tca.NOT_TIED_TO_A_USE_CASE]),
+    )
+
+    by_project = tca.cost_by_group(costs, use_cases, "project")
+
+    assert by_project.to_dict("index") == {
+        "PRJ-SHARED": {tca.AI_SEATS: 30.0, tca.STAFF_TIME_USE_CASES: 3.0},
+        "PRJ-Y": {tca.AI_SEATS: 40.0, tca.STAFF_TIME_USE_CASES: 4.0},
+        tca.NOT_TIED_TO_A_USE_CASE: {tca.AI_SEATS: 0.0, tca.STAFF_TIME_USE_CASES: 8.0},
+    }

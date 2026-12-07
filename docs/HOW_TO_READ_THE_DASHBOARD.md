@@ -52,6 +52,8 @@ Start the dashboard with `scripts\run_ai_value_explorer.bat` and open http://127
 - **Where to look deeper:** the **Spend** page, the only page with filters (months, teams and
   providers). It shows the total cost of AI by team and by use case, split into cost
   categories, and answers "who pays for it, and is it growing?". It calls teams "divisions".
+  Click a team's bar in its AI spend chart to see that team's total cost of AI by cost
+  category.
 
 ### 2. What is it doing for us?
 
@@ -170,6 +172,10 @@ Then say what each verdict points to:
 - **Summary:** the five answers. It has no filters: it covers the whole company and every
   provider since AI started in May 2026.
 - **Spend:** question 1 in detail, with filters in the sidebar for months, teams and providers.
+  - AI spend by team or project. Click a bar to drill down: a chart opens beneath it with that
+    team's or project's total cost of AI, one column per cost category. AI seats and AI model
+    usage are the bar you clicked; the other columns (cloud services that support AI, staff
+    time) are the rest of what AI costs it. Click the bar again to close the chart.
   - The total cost of AI by team and by use case, split into cost categories: a chart and two
     tables.
   - "Group by" team (division) or project.

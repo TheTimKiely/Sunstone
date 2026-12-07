@@ -63,11 +63,12 @@ class GroupBy:
     id_column: str
     name_column: str
     reference_table: str
+    use_case_column: str  # the use_cases column that says which division or project it is in
 
 
 GROUP_BY_OPTIONS = {
-    "Division": GroupBy("Division", "division_id", "division_name", "divisions"),
-    "Project": GroupBy("Project", "project_id", "project_name", "projects"),
+    "Division": GroupBy("Division", "division_id", "division_name", "divisions", "division"),
+    "Project": GroupBy("Project", "project_id", "project_name", "projects", "project"),
 }
 
 SPEND_SCOPE_AI_ONLY = "AI only (seats and usage)"

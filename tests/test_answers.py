@@ -49,6 +49,19 @@ def test_spend_sentence_gives_the_total_cost_of_ai_a_month_and_its_three_parts()
     )
 
 
+def test_spend_sentence_can_name_the_division_or_project_it_is_for() -> None:
+    total_by_cost_category = pd.Series({category: 100.0 for category in tca.COST_CATEGORIES})
+
+    sentence = answers.spend_sentence(
+        total_by_cost_category, 6, "June to November 2026", for_whom="Sales"
+    )
+
+    assert sentence.startswith(
+        "The total cost of AI for Sales from June to November 2026 was **$600**, about "
+        "**$100** a month: **$200** of AI seats and model usage"
+    )
+
+
 def test_work_sentence_says_when_the_work_took_longer() -> None:
     assert answers.work_sentence(2_231, 685.4) == (
         "AI helped finish **2,231** pieces of work and saved about **685 hours** of staff time."

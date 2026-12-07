@@ -1,17 +1,25 @@
 """Spend: what we spend on AI, where, and whether it is growing, and the total cost of AI by
 cost category, team and use case.
 
+Clicking a bar of the AI spend chart drills down: a chart opens under it with that division's
+or project's total cost of AI, one column per cost category (show_drill_down).
+
 The only page with filters: months, divisions and providers, in the sidebar. Every other page
 covers the whole company and every provider since AI started.
 """
 
 import ai_value_metrics as metrics
+import answers
 import dashboard_data
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 import value_calculations
-from ai_value_charts import WHOLE_DOLLAR, build_total_cost_of_ai_by_team_chart
+from ai_value_charts import (
+    WHOLE_DOLLAR,
+    build_total_cost_of_ai_by_cost_category_chart,
+    build_total_cost_of_ai_by_team_chart,
+)
 from page_sections import (
     PLOTLY_CHART_CONFIG,
     SINGLE_PANEL_CHART_HEIGHT,
@@ -70,6 +78,56 @@ def choose_filters_in_sidebar(tables: dict[str, pd.DataFrame]) -> dashboard_data
     )
 
 
+def show_drill_down(
+    group_name: str,
+    group_by: metrics.GroupBy,
+    cost_of_ai_by_use_case: pd.DataFrame,
+    spend_tables: dict[str, pd.DataFrame],
+    filters: dashboard_data.Filters,
+) -> None:
+    """The drill-down that opens when a bar of the AI spend chart is clicked: that division's
+    or project's total cost of AI, one column per cost category."""
+    with st.container(border=True):
+        st.markdown(
+            f"#### Total cost of AI for {group_name} by cost category, {filters.range_label}"
+        )
+        if group_name == metrics.UNTAGGED_GROUP:
+            st.info(
+                "Untagged charges have no division tag or allocation rule, so they belong to no "
+                "use case and have no total cost of AI to break down."
+            )
+            return
+        amounts = dashboard_data.total_cost_of_ai_of_group(
+            cost_of_ai_by_use_case, spend_tables, group_by, group_name
+        )
+        if amounts.abs().sum() < WHOLE_DOLLAR:
+            st.info(
+                f"There is no total cost of AI for {group_name} in {filters.range_label}: no "
+                "use case of its own had any cost."
+            )
+            return
+        st.markdown(
+            answers.spend_sentence(
+                amounts, filters.month_count, filters.range_label, for_whom=group_name
+            )
+        )
+        st.caption(
+            f"AI seats and AI model usage are what the {group_name} bar you clicked counts as AI "
+            f"spend; the other columns are the rest of what AI costs {group_name}. AI seats, AI "
+            f"model usage and cloud services that support AI are billed cost from "
+            f"{filters.providers_label}; staff time is staff cost (hours from timesheets and Jira "
+            f"at each person's hourly cost). The figures for {group_name} are the sum of its use "
+            "cases; costs that all use cases share are spread by each use case's share of AI "
+            "spend."
+        )
+        st.plotly_chart(
+            build_total_cost_of_ai_by_cost_category_chart(amounts, SINGLE_PANEL_CHART_HEIGHT),
+            theme=None,
+            config=PLOTLY_CHART_CONFIG,
+            key="spend-drill-down",
+        )
+
+
 filters = choose_filters_in_sidebar(dashboard_data.load_company_tables())
 spend_tables = dashboard_data.spend_tables(filters)
 charges = spend_tables["billing_charges"]
@@ -103,12 +161,14 @@ cost_basis = (
 group_by = metrics.GROUP_BY_OPTIONS[group_by_label]
 
 # The spend panel counts the months of the AI period that fall in the chosen range.
-render_panel(
+clicked_group = render_panel(
     metrics.build_ai_spend_panel(spend_tables, group_by, spend_scope),
     location="spend",
     chart_height=SINGLE_PANEL_CHART_HEIGHT,
     scope=f"Billed cost, the AI-period months within {filters.range_label}, "
     f"{filters.providers_label}. Charges with no division tag or allocation rule are Untagged",
+    click_hint=f"Click a {group_by.label.lower()}'s bar to see its total cost of AI by cost "
+    "category, below. Click the bar again to close it.",
 )
 ai_credits_usd = dashboard_data.ai_credits_usd(charges)
 if ai_credits_usd:
@@ -119,6 +179,10 @@ if ai_credits_usd:
         "credits, the monthly and service views below show AI usage without them."
     )
 
+cost_of_ai_by_use_case = value_calculations.total_cost_of_ai_by_use_case(spend_tables)
+if clicked_group is not None:
+    show_drill_down(clicked_group, group_by, cost_of_ai_by_use_case, spend_tables, filters)
+
 st.subheader(f"Total cost of AI by team and cost category, {filters.range_label}")
 st.caption(
     "Billed cost of AI seats, AI model usage and cloud services that support AI, from "
@@ -128,7 +192,6 @@ st.caption(
     "and cloud services for no one use case) are spread by each use case's share of AI spend. "
     "The cost basis choice above does not apply here."
 )
-cost_of_ai_by_use_case = value_calculations.total_cost_of_ai_by_use_case(spend_tables)
 cost_of_ai_by_team = dashboard_data.total_cost_of_ai_by_team(cost_of_ai_by_use_case, spend_tables)
 if cost_of_ai_by_team.to_numpy().sum() < WHOLE_DOLLAR:
     st.info(f"There is no cost of AI in {filters.range_label}.")

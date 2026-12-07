@@ -212,14 +212,18 @@ def dollars(amount: float) -> str:
     return metrics.format_amount(round(amount), is_dollars=True)
 
 
-def spend_sentence(total_by_cost_category: pd.Series, months: int, period_label: str) -> str:
-    """total_by_cost_category: each cost category's total (FiveAnswers)."""
+def spend_sentence(
+    total_by_cost_category: pd.Series, months: int, period_label: str, for_whom: str = ""
+) -> str:
+    """total_by_cost_category: each cost category's total (FiveAnswers), or one division's or
+    project's. for_whom names that division or project; leave it empty for the whole company."""
     total = total_by_cost_category.sum()
     ai_spend = total_by_cost_category[[tca.AI_SEATS, tca.AI_MODEL_USAGE]].sum()
     cloud = total_by_cost_category[tca.CLOUD_SUPPORTING_AI]
     staff_time = total - ai_spend - cloud
+    for_whom_words = f" for {for_whom}" if for_whom else ""
     return (
-        f"The total cost of AI from {period_label} was **{dollars(total)}**, about "
+        f"The total cost of AI{for_whom_words} from {period_label} was **{dollars(total)}**, about "
         f"**{dollars(total / months)}** a month: **{dollars(ai_spend)}** of AI seats and model "
         f"usage (billed cost), **{dollars(cloud)}** of cloud services that support AI (billed "
         f"cost), and **{dollars(staff_time)}** of staff time on AI (staff cost)."

@@ -73,6 +73,16 @@ class Filters:
         return f"{self.first_month:%B %Y} to {self.last_month:%B %Y}"
 
     @property
+    def month_count(self) -> int:
+        """How many months the range covers, both ends included."""
+        return (
+            (self.last_month.year - self.first_month.year) * 12
+            + self.last_month.month
+            - self.first_month.month
+            + 1
+        )
+
+    @property
     def providers_label(self) -> str:
         """The providers in words, such as "AWS, Google Cloud and Example AI Vendor"."""
         names = list(self.providers)
@@ -294,8 +304,8 @@ def total_cost_of_ai_by_team(
 ) -> pd.DataFrame:
     """Each chosen team's total cost of AI by cost category: one row per team (by name), one
     column per cost category. A team's figures are the sum of its use cases
-    (total_cost_of_ai.cost_by_team). by_use_case: value_calculations.total_cost_of_ai_by_use_case."""
-    by_team = tca.cost_by_team(by_use_case, tables["use_cases"])
+    (total_cost_of_ai.cost_by_group). by_use_case: value_calculations.total_cost_of_ai_by_use_case."""
+    by_team = tca.cost_by_group(by_use_case, tables["use_cases"], "division")
     team_names = tables["divisions"].set_index("division_id")["division_name"]
     shown = [
         team for team in [*team_names.index, tca.NOT_TIED_TO_A_USE_CASE] if team in by_team.index
@@ -303,6 +313,35 @@ def total_cost_of_ai_by_team(
     by_team = by_team.loc[shown].rename(index=team_names.to_dict())
     by_team.index.name = "Team"
     return by_team
+
+
+def total_cost_of_ai_of_group(
+    by_use_case: pd.DataFrame,
+    tables: dict[str, pd.DataFrame],
+    group_by: metrics.GroupBy,
+    group_name: str,
+) -> pd.Series:
+    """One division's or project's total cost of AI: one amount per cost category, in
+    total_cost_of_ai.COST_CATEGORIES order. This is the detail behind one bar of the Spend
+    page's AI spend chart.
+
+    A division's or project's figures are the sum of its use cases
+    (total_cost_of_ai.cost_by_group), so a project shared by two divisions holds the use cases
+    of both. Every amount is zero when no use case belongs to it. Raises ValueError when
+    group_name is not exactly one division or project in the reference table.
+    by_use_case: value_calculations.total_cost_of_ai_by_use_case.
+    """
+    names = tables[group_by.reference_table].set_index(group_by.id_column)[group_by.name_column]
+    group_ids = names.index[names == group_name]
+    if len(group_ids) != 1:
+        raise ValueError(
+            f"Expected one {group_by.label.lower()} named {group_name!r} in the "
+            f"{group_by.reference_table} table, found {len(group_ids)}."
+        )
+    by_group = tca.cost_by_group(by_use_case, tables["use_cases"], group_by.use_case_column)
+    if group_ids[0] not in by_group.index:
+        return pd.Series(0.0, index=list(tca.COST_CATEGORIES), name=group_name)
+    return by_group.loc[group_ids[0], list(tca.COST_CATEGORIES)].rename(group_name)
 
 
 def cost_category_by_team(by_team: pd.DataFrame) -> pd.DataFrame:

@@ -442,8 +442,8 @@ def build_total_cost_of_ai_by_month_chart(costs: pd.DataFrame, chart_height: int
 
 
 def build_total_cost_of_ai_by_team_chart(by_team: pd.DataFrame, chart_height: int) -> go.Figure:
-    """Each team's total cost of AI, one bar per team, stacked by cost category. by_team has one
-    row per team (its name as the index) and one column per cost category."""
+    """Each team's total cost of AI, one column per team, stacked by cost category. by_team has
+    one row per team (its name as the index) and one column per cost category."""
     figure = go.Figure()
     for category in COLOUR_BY_COST_CATEGORY:
         if abs(by_team[category].sum()) < WHOLE_DOLLAR:
@@ -452,25 +452,61 @@ def build_total_cost_of_ai_by_team_chart(by_team: pd.DataFrame, chart_height: in
         figure.add_trace(
             _cost_category_bar(
                 category,
-                y=by_team.index,
-                x=by_team[category],
-                orientation="h",
-                hovertemplate=f"<b>%{{y}}</b><br>{category} ({cost_type}): "
-                "$%{x:,.0f}<extra></extra>",
+                x=by_team.index.map(wrap_group_name),
+                y=by_team[category],
+                customdata=by_team.index,
+                hovertemplate=f"<b>%{{customdata}}</b><br>{category} ({cost_type}): "
+                "$%{y:,.0f}<extra></extra>",
             )
         )
     apply_shared_layout(figure, chart_height, show_legend=True)
-    # The legend goes above the bars, clear of the axis title beneath them.
+    # The legend goes above the columns, clear of the team names beneath them.
     figure.update_layout(
         barmode="relative",
-        bargap=0.35,
+        bargap=0.45,
         legend={"y": 1.0, "yanchor": "bottom", "x": 0.5, "xanchor": "center"},
         margin={"t": 60},
     )
-    figure.update_xaxes(
-        tickformat="$,.0f", title="Total cost of AI (USD)", showgrid=True, gridcolor=GRID_COLOUR
+    figure.update_yaxes(tickformat="$,.0f", title="Total cost of AI (USD)")
+    return figure
+
+
+def build_total_cost_of_ai_by_cost_category_chart(
+    amounts: pd.Series, chart_height: int
+) -> go.Figure:
+    """One division's or project's total cost of AI, one column per cost category, each in its
+    category's colour with its amount above it. This is the Spend page's drill-down: the detail
+    behind one bar of the AI spend chart. amounts: one amount per cost category (its name as
+    the index); categories that round to $0 are left out."""
+    shown = amounts[amounts.abs() >= WHOLE_DOLLAR]
+    cost_types = [tca.COST_TYPE_BY_CATEGORY[category].lower() for category in shown.index]
+    figure = go.Figure(
+        go.Bar(
+            x=shown.index.map(wrap_group_name),
+            y=shown,
+            marker={
+                "color": [COLOUR_BY_COST_CATEGORY[category] for category in shown.index],
+                "cornerradius": BAR_CORNER_RADIUS,
+            },
+            text=[format_amount(amount, is_dollars=True) for amount in shown],
+            textposition="outside",
+            textfont={"color": TEXT_PRIMARY_COLOUR, "size": label_font_size(chart_height)},
+            constraintext="none",  # keep labels at full size instead of shrinking them to the bar
+            cliponaxis=False,
+            customdata=list(zip(shown.index, cost_types, strict=True)),
+            hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>%{text}<extra></extra>",
+        )
     )
-    figure.update_yaxes(autorange="reversed", showgrid=False)  # first team at the top
+    apply_shared_layout(figure, chart_height, show_legend=False)
+    # Leave headroom so the labels above (or, for credits, below) the columns are not cut off.
+    lowest, highest = min(0.0, *shown), max(0.0, *shown)
+    headroom = (highest - lowest) * 0.2
+    figure.update_layout(bargap=0.45)
+    figure.update_yaxes(
+        tickformat="$,.0f",
+        title="Total cost of AI (USD)",
+        range=[lowest - (headroom if lowest < 0 else 0), highest + headroom],
+    )
     return figure
 
 

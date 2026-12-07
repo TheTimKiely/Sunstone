@@ -21,24 +21,31 @@ SINGLE_PANEL_CHART_HEIGHT = 460
 PLOTLY_CHART_CONFIG = {"displayModeBar": False}
 
 
-def render_panel(panel: PanelData, location: str, chart_height: int, scope: str) -> None:
+def render_panel(
+    panel: PanelData, location: str, chart_height: int, scope: str, click_hint: str
+) -> str | None:
     """One panel: the bar chart, a switchable share chart beside it, and the numbers underneath.
+    Returns the group whose bar the user clicked, or None when no bar is selected.
 
     scope names what the panel covers, such as "Billed cost, May to October 2026, AWS and
-    Google Cloud", and is shown under the title. location keeps the controls of the same
-    panel drawn on two pages independent of each other.
+    Google Cloud", and is shown under the title. click_hint, shown under the bar chart, says
+    what clicking a bar opens. location keeps the controls of the same panel drawn on two
+    pages independent of each other.
     """
     widget_key = f"{location}-{panel.panel_id}"
     with st.container(border=True):
         st.markdown(f"#### {panel.title}")
         st.caption(f"{scope}. {panel.description}")
         bar_chart_column, share_chart_column = st.columns(BAR_TO_SHARE_CHART_WIDTHS)
-        bar_chart_column.plotly_chart(
+        click = bar_chart_column.plotly_chart(
             build_group_bar_chart(panel, chart_height),
             theme=None,
             config=PLOTLY_CHART_CONFIG,
             key=f"{widget_key}-bar-chart",
+            on_select="rerun",
+            selection_mode="points",
         )
+        bar_chart_column.caption(click_hint)
         with share_chart_column:
             share_chart_area = st.container()  # reserved so the chart sits above its control
             share_chart_type = (
@@ -63,3 +70,15 @@ def render_panel(panel: PanelData, location: str, chart_height: int, scope: str)
                 st.caption(left_out)
         with st.expander("Show the numbers"):
             st.dataframe(panel.amounts_by_group.drop(columns=["bar_label"]), hide_index=True)
+    return clicked_group(click.selection.points, panel)
+
+
+def clicked_group(points: list[dict], panel: PanelData) -> str | None:
+    """The group of the clicked bar. Each bar carries its group's name as the first item of its
+    customdata (build_group_bar_chart). A click left over from before the groups changed (from
+    division to project, or another filter) names a group no longer shown, so it counts as no
+    click."""
+    if not points:
+        return None
+    group = points[0]["customdata"][0]
+    return group if group in set(panel.amounts_by_group["group"]) else None

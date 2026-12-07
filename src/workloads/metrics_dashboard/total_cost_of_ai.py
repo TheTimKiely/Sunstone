@@ -30,7 +30,8 @@ it. The bill's AI seats and AI model usage are split between use cases: seats by
 AI requests, usage by the AI usage on each use case's tasks. Everything else is a shared cost
 (training, looking after the AI tools, and cloud services not tied to one use case), spread by
 each use case's share of AI spend (decision 3 in the plan). So the use cases add up to the
-whole total, and each team's figures are the sum of its use cases.
+whole total, and each division's or project's figures are the sum of its use cases
+(cost_by_group).
 """
 
 from __future__ import annotations
@@ -320,13 +321,21 @@ def cost_by_use_case(
     return by_use_case
 
 
-def cost_by_team(by_use_case: pd.DataFrame, use_cases: pd.DataFrame) -> pd.DataFrame:
-    """Each team's total cost of AI: the sum of its use cases (cost_by_use_case), one row per
-    team (division_id), one column per cost category. NOT_TIED_TO_A_USE_CASE stays a row of
-    its own."""
-    team_by_use_case = use_cases.set_index("use_case_id")["division"]
-    teams = by_use_case.index.map(lambda use_case_id: team_by_use_case.get(use_case_id))
-    teams = teams.fillna(NOT_TIED_TO_A_USE_CASE)
-    by_team = by_use_case.groupby(teams).sum()
-    by_team.index.name = "division_id"
-    return by_team
+def cost_by_group(
+    by_use_case: pd.DataFrame, use_cases: pd.DataFrame, group_column: str
+) -> pd.DataFrame:
+    """Each division's or project's total cost of AI: the sum of its use cases
+    (cost_by_use_case), one row per division or project, one column per cost category.
+
+    group_column is the use_cases column that names each use case's group: "division" (a
+    division_id) or "project" (a project_id). Every use case belongs to one division and one
+    project, so the groups add up to the whole total either way, and shared costs reach a
+    project the same way they reach a division: through its use cases.
+    NOT_TIED_TO_A_USE_CASE stays a row of its own.
+    """
+    group_by_use_case = use_cases.set_index("use_case_id")[group_column]
+    groups = by_use_case.index.map(lambda use_case_id: group_by_use_case.get(use_case_id))
+    groups = groups.fillna(NOT_TIED_TO_A_USE_CASE)
+    by_group = by_use_case.groupby(groups).sum()
+    by_group.index.name = group_column
+    return by_group

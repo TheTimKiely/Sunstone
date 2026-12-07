@@ -1,5 +1,6 @@
 """The AI value explorer's spend on a cost basis: what credits hide, how months add up, and
-which cloud services support AI."""
+which cloud services support AI; and the drill-down that a click on a bar of the AI spend chart
+opens: that division's or project's total cost of AI by cost category."""
 
 from __future__ import annotations
 
@@ -13,7 +14,11 @@ from sunstone.config import REPO_ROOT
 
 # The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
 sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
+import ai_value_charts  # noqa: E402
+import ai_value_metrics  # noqa: E402
 import dashboard_data  # noqa: E402
+import page_sections  # noqa: E402
+import total_cost_of_ai as tca  # noqa: E402
 
 # Shaped like the real November 2026 bills: Bedrock filed under "Other" with a credit
 # cancelling it, and a Google Cloud free-tier discount as a negative Usage row.
@@ -112,3 +117,132 @@ def test_cloud_services_supporting_ai_add_up_per_use_case_and_service() -> None:
 def test_ai_credits_are_the_credits_on_ai_charges_as_a_positive_amount() -> None:
     # The Bedrock credit counts; the Google Cloud discount is not a credit and not AI.
     assert dashboard_data.ai_credits_usd(CHARGES) == pytest.approx(0.036501)
+
+
+# --- The drill-down under the AI spend chart --------------------------------------------------
+# Two divisions sharing one project, as Sales and Marketing share New Customer Acquisition; the
+# AI training project has no use case of its own.
+ORGANIZATION = {
+    "divisions": pd.DataFrame(
+        {"division_id": ["DIV-SALES", "DIV-MKT"], "division_name": ["Sales", "Marketing"]}
+    ),
+    "projects": pd.DataFrame(
+        {
+            "project_id": ["PRJ-NCA", "PRJ-AI-01"],
+            "project_name": ["New Customer Acquisition", "AI training"],
+        }
+    ),
+    "use_cases": pd.DataFrame(
+        {
+            "use_case_id": ["UC-SALES-01", "UC-MKT-01"],
+            "division": ["DIV-SALES", "DIV-MKT"],
+            "project": ["PRJ-NCA", "PRJ-NCA"],
+        }
+    ),
+}
+# Each use case's total cost of AI by cost category, as value_calculations returns it.
+COST_OF_AI_BY_USE_CASE = pd.DataFrame(
+    {
+        tca.AI_SEATS: [100.0, 50.0],
+        tca.AI_MODEL_USAGE: [400.0, 150.0],
+        tca.CLOUD_SUPPORTING_AI: [10.0, 0.0],
+        tca.STAFF_TIME_TRAINING: [0.0, 0.0],
+        tca.STAFF_TIME_LOOKING_AFTER_TOOLS: [40.0, 20.0],
+        tca.STAFF_TIME_USE_CASES: [200.0, 300.0],
+    },
+    index=pd.Index(["UC-SALES-01", "UC-MKT-01"], name="use_case_id"),
+)
+BY_DIVISION = ai_value_metrics.GROUP_BY_OPTIONS["Division"]
+BY_PROJECT = ai_value_metrics.GROUP_BY_OPTIONS["Project"]
+
+
+def drill_down(group_by: ai_value_metrics.GroupBy, group_name: str) -> pd.Series:
+    return dashboard_data.total_cost_of_ai_of_group(
+        COST_OF_AI_BY_USE_CASE, ORGANIZATION, group_by, group_name
+    )
+
+
+def test_a_divisions_drill_down_is_its_use_cases_total_cost_of_ai_by_cost_category() -> None:
+    marketing = drill_down(BY_DIVISION, "Marketing")
+
+    assert list(marketing.index) == list(tca.COST_CATEGORIES)
+    assert marketing.to_dict() == {
+        tca.AI_SEATS: 50.0,
+        tca.AI_MODEL_USAGE: 150.0,
+        tca.CLOUD_SUPPORTING_AI: 0.0,
+        tca.STAFF_TIME_TRAINING: 0.0,
+        tca.STAFF_TIME_LOOKING_AFTER_TOOLS: 20.0,
+        tca.STAFF_TIME_USE_CASES: 300.0,
+    }
+
+
+def test_a_shared_projects_drill_down_holds_the_use_cases_of_both_divisions() -> None:
+    new_customer_acquisition = drill_down(BY_PROJECT, "New Customer Acquisition")
+
+    ai_spend = new_customer_acquisition[[tca.AI_SEATS, tca.AI_MODEL_USAGE]].sum()
+    assert ai_spend == 700.0  # Sales $500 and Marketing $200
+    assert new_customer_acquisition.sum() == 1_270.0
+
+
+def test_a_project_with_no_use_case_has_nothing_to_drill_into() -> None:
+    ai_training = drill_down(BY_PROJECT, "AI training")
+
+    assert list(ai_training.index) == list(tca.COST_CATEGORIES)
+    assert (ai_training == 0.0).all()
+
+
+def test_an_unknown_division_cannot_be_drilled_into() -> None:
+    with pytest.raises(ValueError, match="Expected one division named 'Finance'"):
+        drill_down(BY_DIVISION, "Finance")
+
+
+def test_a_click_names_the_clicked_bar_unless_that_bar_is_no_longer_shown() -> None:
+    panel = ai_value_metrics.PanelData(
+        panel_id="ai_spend",
+        title="AI spend by division",
+        amount_label="AI spend (USD)",
+        amount_is_dollars=True,
+        description="",
+        amounts_by_group=pd.DataFrame(
+            {"group": ["Sales", "Marketing"], "amount": [500.0, 200.0], "bar_label": ["", ""]}
+        ),
+    )
+
+    assert page_sections.clicked_group([], panel) is None
+    assert page_sections.clicked_group([{"customdata": ["Marketing", "$200"]}], panel) == (
+        "Marketing"
+    )
+    # Still selected from before "Group by" changed: that bar is gone, so nothing opens.
+    assert page_sections.clicked_group([{"customdata": ["Engineering", "$900"]}], panel) is None
+
+
+def test_the_spend_charts_by_cost_category_draw_upright_columns() -> None:
+    marketing = drill_down(BY_DIVISION, "Marketing")
+    by_team = pd.DataFrame([marketing], index=pd.Index(["Marketing"], name="Team"))
+
+    drill_down_chart = ai_value_charts.build_total_cost_of_ai_by_cost_category_chart(
+        marketing, 460
+    )
+    by_team_chart = ai_value_charts.build_total_cost_of_ai_by_team_chart(by_team, 460)
+
+    for trace in [*drill_down_chart.data, *by_team_chart.data]:
+        assert trace.orientation in (None, "v")
+    # Categories that round to $0 are left out of the drill-down.
+    assert list(drill_down_chart.data[0].y) == [50.0, 150.0, 20.0, 300.0]
+    assert list(drill_down_chart.data[0].text) == ["$50", "$150", "$20", "$300"]
+
+
+@pytest.mark.parametrize(
+    ("first_month", "last_month", "months"),
+    [
+        ("2026-06-01", "2026-11-01", 6),
+        ("2026-11-01", "2027-02-01", 4),
+        ("2026-11-01", "2026-11-01", 1),
+    ],
+)
+def test_month_count_counts_both_ends_of_the_range(
+    first_month: str, last_month: str, months: int
+) -> None:
+    filters = dashboard_data.Filters(pd.Timestamp(first_month), pd.Timestamp(last_month), (), ())
+
+    assert filters.month_count == months
