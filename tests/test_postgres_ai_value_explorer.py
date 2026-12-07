@@ -137,30 +137,6 @@ def test_the_spend_page_names_cost_type_range_and_providers(explorer) -> None:
         ), cost_type
 
 
-def test_the_spend_page_looks_at_one_division_or_project(explorer) -> None:
-    app = explorer("app_pages/spend.py")
-
-    def sentences() -> list[str]:
-        return [markdown.value for markdown in app.markdown]
-
-    # The first division is chosen to begin with.
-    assert any(
-        sentence.startswith(f"The total cost of AI for Sales from {DEFAULT_MONTHS} was")
-        for sentence in sentences()
-    )
-
-    app.segmented_control(key="spend-group-by").set_value("Project").run()
-
-    assert not app.exception
-    # Sales and Marketing share this project, owned by Sales.
-    assert any(
-        sentence.startswith(
-            f"The total cost of AI for New Customer Acquisition from {DEFAULT_MONTHS} was"
-        )
-        for sentence in sentences()
-    )
-
-
 def test_the_spend_page_switches_to_usage_before_credits(explorer) -> None:
     app = explorer("app_pages/spend.py")
 

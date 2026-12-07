@@ -73,16 +73,6 @@ class Filters:
         return f"{self.first_month:%B %Y} to {self.last_month:%B %Y}"
 
     @property
-    def month_count(self) -> int:
-        """How many months the range covers, both ends included."""
-        return (
-            (self.last_month.year - self.first_month.year) * 12
-            + self.last_month.month
-            - self.first_month.month
-            + 1
-        )
-
-    @property
     def providers_label(self) -> str:
         """The providers in words, such as "AWS, Google Cloud and Example AI Vendor"."""
         names = list(self.providers)
@@ -299,71 +289,26 @@ def ai_credits_usd(charges: pd.DataFrame) -> float:
 TOTAL_COST_OF_AI = "Total cost of AI"
 
 
-def total_cost_of_ai_by_group(
-    by_use_case: pd.DataFrame, tables: dict[str, pd.DataFrame], group_by: metrics.GroupBy
+def total_cost_of_ai_by_team(
+    by_use_case: pd.DataFrame, tables: dict[str, pd.DataFrame]
 ) -> pd.DataFrame:
-    """Each chosen division's or project's total cost of AI by cost category: one row per
-    division or project (by name, in the reference table's order), one column per cost
-    category.
-
-    A division's or project's figures are the sum of its use cases
-    (total_cost_of_ai.cost_by_group), so a project shared by two divisions holds the use cases
-    of both. The divisions filter decides which rows are shown: the chosen divisions, or the
-    projects they own. Divisions and projects with no use case have no row.
-    by_use_case: value_calculations.total_cost_of_ai_by_use_case.
-    """
-    by_group = tca.cost_by_group(by_use_case, tables["use_cases"], group_by.use_case_column)
-    group_names = _group_names(tables, group_by)
+    """Each chosen team's total cost of AI by cost category: one row per team (by name), one
+    column per cost category. A team's figures are the sum of its use cases
+    (total_cost_of_ai.cost_by_team). by_use_case: value_calculations.total_cost_of_ai_by_use_case."""
+    by_team = tca.cost_by_team(by_use_case, tables["use_cases"])
+    team_names = tables["divisions"].set_index("division_id")["division_name"]
     shown = [
-        group
-        for group in [*group_names.index, tca.NOT_TIED_TO_A_USE_CASE]
-        if group in by_group.index
+        team for team in [*team_names.index, tca.NOT_TIED_TO_A_USE_CASE] if team in by_team.index
     ]
-    by_group = by_group.loc[shown].rename(index=group_names.to_dict())
-    by_group.index.name = group_by.label
-    return by_group
+    by_team = by_team.loc[shown].rename(index=team_names.to_dict())
+    by_team.index.name = "Team"
+    return by_team
 
 
-def use_cases_of_group(
-    by_use_case: pd.DataFrame,
-    tables: dict[str, pd.DataFrame],
-    group_by: metrics.GroupBy,
-    group_name: str,
-) -> pd.DataFrame:
-    """One division's or project's use cases, each with its total cost of AI in all (the first
-    column, so a narrow window still shows it) and by cost category: one row per use case (by
-    name, as the index), in the catalog's order. The rows add up to that division's or
-    project's row of total_cost_of_ai_by_group.
-    by_use_case: value_calculations.total_cost_of_ai_by_use_case."""
-    group_names = _group_names(tables, group_by)
-    group_ids = group_names.index[group_names == group_name]
-    if len(group_ids) != 1:
-        raise ValueError(
-            f"Expected one {group_by.label.lower()} named {group_name!r} in the "
-            f"{group_by.reference_table} table, found {len(group_ids)}."
-        )
-    use_cases = tables["use_cases"]
-    in_group = use_cases.loc[use_cases[group_by.use_case_column] == group_ids[0], "use_case_id"]
-    table = by_use_case[by_use_case.index.isin(in_group)].copy()
-    table.insert(0, TOTAL_COST_OF_AI, table.sum(axis=1))
-    use_case_names = use_cases.set_index("use_case_id")["name"]
-    table.index = pd.Index(
-        [use_case_names[use_case_id] for use_case_id in table.index], name="Use case"
-    )
-    return table
-
-
-def _group_names(tables: dict[str, pd.DataFrame], group_by: metrics.GroupBy) -> pd.Series:
-    """Each chosen division's or project's name, by its ID, in the reference table's order."""
-    reference = tables[group_by.reference_table]
-    return reference.set_index(group_by.id_column)[group_by.name_column]
-
-
-def cost_category_by_group(by_group: pd.DataFrame) -> pd.DataFrame:
-    """total_cost_of_ai_by_group turned round to read down: one row per cost category, with its
-    cost type, one column per division or project, and the total, ending with a row for the
-    total cost of AI."""
-    table = by_group.T
+def cost_category_by_team(by_team: pd.DataFrame) -> pd.DataFrame:
+    """total_cost_of_ai_by_team turned round to read down: one row per cost category, with its
+    cost type, one column per team, and the total, ending with a row for the total cost of AI."""
+    table = by_team.T
     table[TOTAL_COST_OF_AI] = table.sum(axis=1)
     table.loc[TOTAL_COST_OF_AI] = table.sum()
     cost_type = [

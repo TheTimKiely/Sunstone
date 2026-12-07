@@ -63,12 +63,11 @@ class GroupBy:
     id_column: str
     name_column: str
     reference_table: str
-    use_case_column: str  # the use_cases column naming each use case's group
 
 
 GROUP_BY_OPTIONS = {
-    "Division": GroupBy("Division", "division_id", "division_name", "divisions", "division"),
-    "Project": GroupBy("Project", "project_id", "project_name", "projects", "project"),
+    "Division": GroupBy("Division", "division_id", "division_name", "divisions"),
+    "Project": GroupBy("Project", "project_id", "project_name", "projects"),
 }
 
 SPEND_SCOPE_AI_ONLY = "AI only (seats and usage)"
@@ -91,16 +90,9 @@ class PanelData:
     axis_tick_format: str = ""
 
 
-# Dollar amounts smaller than this round to $0 when shown in whole dollars (half a dollar).
-WHOLE_DOLLAR = 0.5
-
-
 def format_amount(amount: float, is_dollars: bool) -> str:
-    """An amount in whole dollars (or a whole number). An amount that rounds to zero has no
-    minus sign, so a few cents of credits never read as "-$0"."""
-    is_negative = amount < 0 and f"{abs(amount):,.0f}" != "0"
-    sign = "-" if is_negative else ""
-    return f"{sign}${abs(amount):,.0f}" if is_dollars else f"{sign}{abs(amount):,.0f}"
+    sign = "-" if amount < 0 else ""
+    return f"{sign}${abs(amount):,.0f}" if is_dollars else f"{amount:,.0f}"
 
 
 # --------------------------------------------------------------------------
@@ -233,66 +225,13 @@ def build_ai_spend_panel(
         2, "bar_label", spend["amount"].map(lambda amount: format_amount(amount, is_dollars=True))
     )
     spend_name = "AI spend" if spend_scope == SPEND_SCOPE_AI_ONLY else "Cloud and AI spend"
-    # The months are in the caption the page puts before this description.
-    description = "AI seats are monthly licences; AI usage is billed per token."
-    spend = _without_empty_ai_time_codes(spend, tables)
-    spend, untagged_left_out = _without_untagged_that_rounds_to_zero(spend, spend_name)
-    if untagged_left_out is not None:
-        description += (
-            f" Untagged spend ({_in_cents(untagged_left_out)}) rounds to $0, so it is not shown."
-        )
     return PanelData(
         panel_id="ai_spend",
         title=f"{spend_name} by {group_by.label.lower()}",
         amount_label=f"{spend_name} (USD)",
         amount_is_dollars=True,
-        description=description,
+        description="Billed cost from the cloud and AI bills, "
+        f"{value_calculations.ai_period_label(tables)}. "
+        "AI seats are monthly licences; AI usage is billed per token.",
         amounts_by_group=spend,
     )
-
-
-def _without_empty_ai_time_codes(
-    spend: pd.DataFrame, tables: dict[str, pd.DataFrame]
-) -> pd.DataFrame:
-    """The spend panel's groups without the AI time codes (AI training, Looking after the AI
-    tools) when no spend is allocated to them. They are projects only on timesheets, so by
-    project they would otherwise always show as empty bars. Should a charge ever be allocated to
-    one, it stays."""
-    time_code_names = tables["projects"].loc[
-        tables["projects"]["project_id"].isin(AI_ENABLEMENT_PROJECT_IDS), "project_name"
-    ]
-    is_empty_time_code = spend["group"].isin(time_code_names) & (spend["amount"] == 0)
-    return spend[~is_empty_time_code].reset_index(drop=True)
-
-
-def _in_cents(amount: float) -> str:
-    """A small dollar amount to the cent, such as "-$0.04", or "less than a cent"."""
-    if f"{abs(amount):.2f}" == "0.00":
-        return "less than a cent"
-    sign = "-" if amount < 0 else ""
-    return f"{sign}${abs(amount):,.2f}"
-
-
-def _without_untagged_that_rounds_to_zero(
-    spend: pd.DataFrame, spend_name: str
-) -> tuple[pd.DataFrame, float | None]:
-    """The spend panel's groups without the Untagged group when its amount rounds to $0, and
-    that amount (None when nothing was left out).
-
-    A few cents of credits with no resource ID are often all Untagged holds: they match no
-    allocation rule. Drawn, they make an empty "$0" bar and a pie note. The amount is logged and
-    named in the panel's description, so nothing disappears silently. Other groups stay even at
-    $0, so each keeps its place and colour.
-    """
-    is_rounding = (spend["group"] == UNTAGGED_GROUP) & (spend["amount"].abs() < WHOLE_DOLLAR)
-    if not is_rounding.any():
-        return spend, None
-    amount = float(spend.loc[is_rounding, "amount"].sum())
-    logger.info(
-        "Left the Untagged group out of the %s panel: its billed cost, $%.2f, rounds to $0. "
-        "Groups shown: %d.",
-        spend_name,
-        amount,
-        int((~is_rounding).sum()),
-    )
-    return spend[~is_rounding].reset_index(drop=True), amount

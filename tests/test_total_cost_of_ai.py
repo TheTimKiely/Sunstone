@@ -32,13 +32,8 @@ MAY, JUNE = pd.Timestamp("2026-05-01"), pd.Timestamp("2026-06-01")
 
 def company() -> dict[str, pd.DataFrame]:
     return {
-        # Two divisions working on one shared project, as Sales and Marketing do.
         "use_cases": pd.DataFrame(
-            {
-                "use_case_id": ["UC-A", "UC-B"],
-                "division": ["DIV-X", "DIV-Y"],
-                "project": ["PRJ-SHARED", "PRJ-SHARED"],
-            }
+            {"use_case_id": ["UC-A", "UC-B"], "division": ["DIV-X", "DIV-Y"]}
         ),
         "employees": pd.DataFrame(
             {
@@ -184,24 +179,11 @@ def test_with_no_ai_spend_to_spread_by_shared_costs_stay_not_tied_to_a_use_case(
     assert costs.to_numpy().sum() == pytest.approx(515.0 - 99.0)
 
 
-def test_each_divisions_cost_is_the_sum_of_its_use_cases() -> None:
+def test_each_teams_cost_is_the_sum_of_its_use_cases() -> None:
     costs = by_use_case(
         company(), seats={"UC-A": 10.0, "UC-B": 30.0}, usage={"UC-A": 1, "UC-B": 1}
     )
 
-    by_division = tca.cost_by_group(costs, company()["use_cases"], "division")
+    by_team = tca.cost_by_team(costs, company()["use_cases"])
 
-    assert by_division.sum(axis=1).to_dict() == pytest.approx({"DIV-X": 132.0, "DIV-Y": 383.0})
-
-
-def test_a_project_shared_by_two_divisions_holds_the_use_cases_of_both() -> None:
-    costs = by_use_case(
-        company(), seats={"UC-A": 10.0, "UC-B": 30.0}, usage={"UC-A": 1, "UC-B": 1}
-    )
-
-    by_project = tca.cost_by_group(costs, company()["use_cases"], "project")
-
-    # $132 + $383: the whole total, by cost category as for the use cases.
-    assert by_project.sum(axis=1).to_dict() == pytest.approx({"PRJ-SHARED": 515.0})
-    assert by_project.loc["PRJ-SHARED", tca.STAFF_TIME_TRAINING] == pytest.approx(100.0)
-    assert by_project.loc["PRJ-SHARED", tca.STAFF_TIME_USE_CASES] == pytest.approx(200.0)
+    assert by_team.sum(axis=1).to_dict() == pytest.approx({"DIV-X": 132.0, "DIV-Y": 383.0})

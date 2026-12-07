@@ -49,28 +49,6 @@ def test_spend_sentence_gives_the_total_cost_of_ai_a_month_and_its_three_parts()
     )
 
 
-def test_spend_sentence_names_the_division_or_project_it_is_for() -> None:
-    one_division = pd.Series(
-        {
-            tca.AI_SEATS: 300.0,
-            tca.AI_MODEL_USAGE: 600.0,
-            tca.CLOUD_SUPPORTING_AI: 0.0,
-            tca.STAFF_TIME_TRAINING: 150.0,
-            tca.STAFF_TIME_LOOKING_AFTER_TOOLS: 50.0,
-            tca.STAFF_TIME_USE_CASES: 100.0,
-        }
-    )
-
-    assert answers.spend_sentence(
-        one_division, 6, "June to November 2026", for_whom="Customer Support"
-    ) == (
-        "The total cost of AI for Customer Support from June to November 2026 was **$1,200**, "
-        "about **$200** a month: **$900** of AI seats and model usage (billed cost), **$0** of "
-        "cloud services that support AI (billed cost), and **$300** of staff time on AI (staff "
-        "cost)."
-    )
-
-
 def test_work_sentence_says_when_the_work_took_longer() -> None:
     assert answers.work_sentence(2_231, 685.4) == (
         "AI helped finish **2,231** pieces of work and saved about **685 hours** of staff time."
