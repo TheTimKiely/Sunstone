@@ -139,3 +139,55 @@ more than any published study supports.
    moved, not only sales and renewals. The verdict rule still holds on the data through the
    week ending 29 November 2026: three use cases pay for themselves and three cost more than
    they save, each pair in different divisions.
+
+## The total cost of AI (6 December 2026)
+
+Question 3 compared each use case's savings with its AI spend only: the AI vendor's bill. Having
+AI costs more than that: the cloud services around each use case, and people's time to learn the
+tools, look after them, and build and look after each use case. The FinOps Foundation calls the
+whole amount the total cost of AI. The plan, with its sources and estimates, is
+[`docs/total_cost_of_ai_plan.md`](../total_cost_of_ai_plan.md). These decisions were approved as
+recommended.
+
+1. **The name is "total cost of AI",** the FinOps Foundation's term. "AI spend" keeps its
+   meaning, the AI vendor's bill, and is now the first two of six cost categories: AI seats, AI
+   model usage, cloud services that support AI (all billed cost), and staff time on training,
+   on looking after the AI tools, and on building and looking after use cases (staff cost).
+2. **Question 3 subtracts the total cost of AI.** Decision 3 above now reads: savings minus the
+   total cost of AI is staff time saved plus other savings, minus the use case's total cost of
+   AI. The column keeps its name, `savings_minus_ai_cost_usd`.
+3. **Shared costs are spread by share of AI spend.** Costs whose source names a use case go
+   straight to it: tagged cloud services and Jira issues. AI seats are split by AI requests
+   (decision 5), and AI model usage by the requests on the use case's work. Training, looking
+   after the tools and cloud services with no use case are shared, and each use case takes its
+   share of AI spend.
+4. **The example company has supporting cloud services:** a search index of past answers for
+   ticket reply drafting and logs of the AI requests for every use case, about $150 a month in
+   all, each charge tagged with its use case (an assumption).
+5. **The middle amount of staff time:** 5 hours of training per person in the first 4 weeks of
+   AI use (BCG, *AI at Work 2025*), 1 hour a week of looking after the tools by Finance
+   Operations, and 10 hours a week across the two engineers for the first 8 weeks on the use
+   cases, then 3 (assumptions). The values are in `company_simulation/parameters.toml`.
+6. **One-time outside purchases are left out,** and the dashboard says so. There are none in
+   the data. Time spent working with AI is left out too, because the hours saved already
+   subtract it.
+7. **Staff time comes from where a real company keeps it:** Jira issues, each naming its use
+   case, for building and looking after use cases; two timesheet time codes, AI training
+   (PRJ-AI-01) and Looking after the AI tools (PRJ-AI-02), for the rest. Each hour is read from
+   one place only.
+
+Seats nobody uses are not part of this work: every cost of AI is reported, and finding waste
+belongs to the later work on usage and optimization.
+
+The history was simulated again with the same seed (20261143). Only the Jira issues, the
+timesheets, the cloud bill and the ledger's cloud and AI expense changed; a check confirmed
+every other table is identical. The earlier weekly files are kept, unchanged, in
+`data/raw/synthetic/replaced_2026-12-06/`.
+
+On the data through the week ending 29 November 2026, the total cost of AI from May to November
+2026 is $38,418: $18,588 of AI spend, $1,070 of cloud services that support AI and $18,761 of
+staff time on AI. The use cases together cost $3,368 more than they saved, where before they
+saved $16,463 more than their AI spend. Three use cases pay for themselves and four cost more
+than they save, each group in different divisions, so the verdict rule still holds. Ticket
+reply drafting (`UC-SUPPORT-01`) moved from too early to tell to likely costs more than it
+saves.

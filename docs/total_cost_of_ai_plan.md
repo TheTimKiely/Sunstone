@@ -2,7 +2,9 @@
 
 Status: approved (2026-12-06) with the recommended decisions. Seats nobody uses are left for
 the later optimization work; the plan adds cost categories and says where each cost comes from.
-Phases 1 to 3 built (2026-12-06).
+Phases 1 to 4 built (2026-12-06). On the data through the week ending 29 November 2026 the
+total cost of AI is $38,418 (estimated in section 6 at about $38,200), and the use cases
+together cost $3,368 more than they saved (estimated at about $3,200).
 
 ## 1. Why
 
@@ -143,7 +145,7 @@ to the ledger's cloud and AI expense, by about $1,000.
 - **Data we already have (no simulation change):**
   - `company_tables.py` passes each charge's use case through to the dashboard
     (`v_cost_allocated` already has it; today it is dropped).
-  - A new rule in `ai_value_metrics.py`: **cloud services that support AI** are charges that
+  - A new rule, now in `total_cost_of_ai.py`: **cloud services that support AI** are charges that
     are not AI services but are allocated to an AI use case. Billed cost.
   - Where credits reduce AI usage, the Spend page notes how much (billed cost stays the
     measure).
@@ -198,7 +200,7 @@ Each phase ends with the tests passing, a check in the browser, and a commit to 
    nothing else moved.
 3. **The answers (built).** The total cost of AI by cost category, questions 1 and 3, the
    Spend and Use cases pages, and How we worked this out.
-4. **The docs.**
+4. **The docs (built).**
 
 ## 10. Decisions
 

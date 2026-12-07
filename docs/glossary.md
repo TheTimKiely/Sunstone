@@ -17,10 +17,10 @@ worked this out page shows the equal split beside it for comparison. Code:
 `value_calculations.seat_costs`.
 
 **AI spend**
-The billed cost (`BilledCost`) of AI seats and AI usage, such as Amazon Bedrock, Vertex AI and
-the AI assistants' seats. AI charges with no team tag or allocation rule still count in the
-company's AI spend, as "Not tied to a team". The list of services that count as AI is in
-`src/sunstone/ai_services.py`.
+The billed cost (`BilledCost`) of AI seats and AI model usage, such as Amazon Bedrock, Vertex AI
+and the AI assistants' seats: the AI vendors' bills. It is the first two cost categories of the
+total cost of AI, not the whole of it, and it is the key for spreading shared costs between use
+cases. The list of services that count as AI is in `src/sunstone/ai_services.py`.
 
 **Allocation**
 Deciding which part of the organization a charge belongs to (here: a division,
@@ -97,6 +97,13 @@ before credits" shows only `Usage` rows.
 The time span a single charge applies to, such as one hour of usage. Start is
 included, end is not. FOCUS columns: `ChargePeriodStart`, `ChargePeriodEnd`.
 
+**Cloud services that support AI**
+Cloud charges for an AI use case that are not AI services themselves: the function that calls
+the model, and the storage, search index, queues and logs around it. A charge counts when its
+own `use_case` tag, or an allocation rule, names a use case. A cost category of the total cost
+of AI, in billed cost. The FinOps Foundation calls these shared or use-case infrastructure.
+Code: `total_cost_of_ai.charges_supporting_ai`.
+
 **CloudWatch metric**
 A number AWS's monitoring service, Amazon CloudWatch, records over time, such as
 Amazon Bedrock's `Invocations`, `InputTokenCount` and `OutputTokenCount` per model.
@@ -130,6 +137,12 @@ data quality characteristic in ISO/IEC 25012.
 **Contracted cost (`ContractedCost`)**
 The cost at prices negotiated with the provider, after negotiated discounts.
 Answers "what does our contract say this costs?".
+
+**Cost category**
+What a part of the total cost of AI paid for. There are six: AI seats, AI model usage and cloud
+services that support AI (billed cost), and three kinds of staff time on AI (staff cost).
+Each amount belongs to exactly one category, and each category has one cost type. Not the same
+as a cost type, nor as FOCUS's `ChargeCategory`. Code: `total_cost_of_ai.COST_CATEGORIES`.
 
 **Credit**
 Money a provider gives back, such as free-tier or promotional credits. In FOCUS
@@ -234,9 +247,11 @@ The tendency of a busy week to follow a busy week. The simulation carries a smal
 from week to week (a first-order autoregressive term on the log of the volume), so weekly counts
 drift rather than jump. Settings: `[weekly_volume]` in `company_simulation/parameters.toml`.
 
-**Not tied to a team**
-AI spend with no team tag and no allocation rule. It counts in the company's AI spend, and in
-no team's. Untagged is the same idea for all spend.
+**Not tied to a use case**
+Shared costs of AI that could not be spread between use cases, because the months shown have no
+AI spend to spread them by. They stay in a row of their own, so the use cases and teams still
+add up to the total cost of AI. The example company has none: its training starts with its AI
+use.
 
 **Open work item (`in_progress`)**
 A task started but not completed when the data was cut off at the end of the last simulated
@@ -308,10 +323,20 @@ loaded for a billing month matches what the provider's billing console or
 invoice shows. `sunstone billing check` prints `BilledCost` per currency for that
 comparison.
 
-**Savings minus AI cost**
+**Savings minus the total cost of AI**
 The dashboard's question 3, for each use case since AI started: staff time saved plus other
-savings, minus AI spend. Above zero, the use case pays for itself; with how sure, it gives the
-verdict. Code: `value_calculations.use_case_savings`.
+savings, minus the use case's total cost of AI. Above zero, the use case pays for itself; with
+how sure, it gives the verdict. Until 6 December 2026 it subtracted AI spend only, and was
+called savings minus AI cost. Code: `value_calculations.use_case_savings`, in the column
+`savings_minus_ai_cost_usd`.
+
+**Shared costs**
+The parts of the total cost of AI that serve every use case rather than one: staff time on
+training and on looking after the AI tools, and supporting cloud services with no use case.
+Each use case takes a share by its share of AI spend, so a use case with a tenth of the AI
+vendor's bill takes a tenth of the shared costs. This is close to the FinOps Foundation's
+method, which builds shared costs into a rate per unit of AI use. Code:
+`total_cost_of_ai.cost_by_use_case`.
 
 **Shared outcome**
 An outcome fed by more than one use case, shared between them so the shares add up to the
@@ -341,6 +366,18 @@ or `gcp-focus:<table>:project=<project>`. It must stay the same between
 downloads, because the source system and snapshot key together decide which
 earlier rows a load replaces.
 
+**Staff cost**
+Hours times the hourly cost (pay, benefits and overhead) of the person who worked them. A cost
+type, like billed cost, but from timesheets, Jira and payroll rather than a bill. Staff time on
+AI and staff time saved are both staff cost, valued the same way.
+
+**Staff time on AI**
+Hours people spend to have AI, apart from working with it: training (the AI training time code
+on timesheets), looking after the AI tools (the Looking after the AI tools time code), and
+building and looking after each use case (Jira issues that name the use case). Three cost
+categories of the total cost of AI, in staff cost. Time spent working with AI is left out,
+because the hours saved already subtract it. Code: `total_cost_of_ai.staff_cost_of_ai`.
+
 **Staff time saved**
 Hours saved in dollars, at the hourly cost (pay, benefits and overhead) of each person who did
 the work, so redoing by a more expensive colleague costs more. Code:
@@ -366,6 +403,15 @@ The unit an AI language model reads and writes in: a word or part of a word.
 Bedrock bills input tokens (what is sent to the model) and output tokens (what it
 writes) at different prices. The AWS FOCUS export meters them in `ConsumedQuantity`
 with `ConsumedUnit` `1000 Tokens`; CloudWatch counts single tokens.
+
+**Total cost of AI**
+Everything the company pays to have AI: AI seats and AI model usage (AI spend), cloud services
+that support AI, and staff time on AI. The FinOps Foundation's term
+([Total Cost of AI](https://www.finops.org/wg/total-cost-of-ai-tca/)); it says people's time is
+the largest and least visible part. It mixes two cost types, billed cost and staff cost, and
+the dashboard always says which part is which. One-time outside purchases would count too;
+there are none. Code: `total_cost_of_ai.total_cost_of_ai`; plan:
+`docs/total_cost_of_ai_plan.md`.
 
 **Untagged**
 A charge with no division tag and no matching allocation rule. Sunstone keeps it

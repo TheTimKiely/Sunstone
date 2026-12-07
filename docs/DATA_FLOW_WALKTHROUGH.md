@@ -284,6 +284,23 @@ sunstone example advance
    `load_focus_bill` turn the bill into FOCUS 1.2 files and load them as steps 7 and 8 load a
    provider's bill. Each load gets a `file_load` event linked to the file's transformation.
 
+Three of the weekly files carry the parts of the total cost of AI that are not on the AI
+vendor's bill, each from the source a real company would use:
+
+- `timesheet_entries.csv` → `sunstone.fact_timesheet`: a person's week can have more than one
+  line. Training is on the AI training time code (`PRJ-AI-01`) and looking after the AI tools on
+  Looking after the AI tools (`PRJ-AI-02`); the usual line is reduced by those hours, so the
+  week's hours stay the same.
+- `ai_work_items.csv` → `sunstone.fact_ai_work_item` (`sql/014_ai_work_items.sql`): the
+  engineers' Jira issues for building and looking after each use case, each naming its use case,
+  with the hours logged. They are kept out of the pieces of work and the hours saved.
+- `billing_charges.csv`: the cloud bill now has a search index and logs for the use cases
+  (cloud services that support AI), each charge tagged with its use case. They reach
+  `sunstone.fact_cost` with the rest of the bill.
+
+The dashboard's `total_cost_of_ai.py` reads all three, with each person's hourly cost from
+`sunstone.dim_person`.
+
 Beside the tables, the assembly writes `generation_summary.json`: the seed, the rule it was
 chosen by, the value drivers drawn for each use case, and the verdict the dashboard's rules give
 each use case. `validate_synthetic_data.py` recomputes the verdicts from the files and checks

@@ -27,15 +27,31 @@ Start the dashboard with `scripts\run_ai_value_explorer.bat` and open http://127
 
 ### 1. How much are we spending on AI?
 
-> We spent **$18,588** on AI (billed cost) from May to November 2026, about **$2,655** a month.
+> The total cost of AI from May to November 2026 was **$38,418**, about **$5,488** a month:
+> **$18,588** of AI seats and model usage (billed cost), **$1,070** of cloud services that
+> support AI (billed cost), and **$18,761** of staff time on AI (staff cost).
 
-- **What it means:** the AI lines on the bill. That is AI seats (a monthly subscription for each
-  person) and AI usage (paid by the request). Billed cost is what appears on the invoice.
-- **What it leaves out:** the staff time spent working with AI, and the rest of the cloud bill
-  (servers, storage).
+- **What it means:** everything the company pays to have AI, which the FinOps Foundation calls
+  the **total cost of AI**. It has three parts:
+  - **AI seats and model usage:** the AI vendor's bill, also called **AI spend**. A seat is a
+    monthly subscription for each person; model usage is paid by the request.
+  - **Cloud services that support AI:** the other cloud services a use case runs on, such as a
+    search index and logs. They are not AI services, but they would not be there without AI.
+  - **Staff time on AI:** hours spent learning the tools (training), looking after them (seats,
+    the vendor, rules for use), and building and looking after each use case.
+- **Two cost types, one total.** The first two parts are **billed cost**, what appears on the
+  invoice. Staff time is **staff cost**: the hours times what each person costs per hour (pay,
+  benefits and overhead). Both are money the company spends, so they add up; the sentence says
+  which part is which.
+- **Cost categories.** The chart splits each month into six **cost categories**: what the money
+  paid for. Staff time is three of them: training, looking after the AI tools, and building and
+  looking after use cases. A cost category is not a cost type.
+- **What it leaves out:** the time spent working with AI (question 2's hours saved already
+  subtract it, so counting it here would count it twice), one-time outside purchases (there are
+  none), and the rest of the cloud bill.
 - **Where to look deeper:** the **Spend** page, the only page with filters (months, teams and
-  providers). It answers "who pays for it, and is it growing?", and can show AI next to the
-  rest of the cloud bill. It calls teams "divisions".
+  providers). It shows the total cost of AI by team and by use case, split into cost
+  categories, and answers "who pays for it, and is it growing?". It calls teams "divisions".
 
 ### 2. What is it doing for us?
 
@@ -56,16 +72,24 @@ Start the dashboard with `scripts\run_ai_value_explorer.bat` and open http://127
 
 ### 3. Is it paying for itself?
 
-> Of our 10 AI use cases, **2** clearly pay for themselves, **1** likely pays for itself, **3**
-> clearly cost more than they save, and for **4** it is too early to tell. Together they saved
-> **$16,463** more than the AI cost.
+> Of our 10 AI use cases, **1** clearly pays for itself, **2** likely pay for themselves, **3**
+> clearly cost more than they save, **1** likely costs more than it saves, and for **3** it is
+> too early to tell. Together they cost **$3,368** more than they saved, once the total cost of
+> AI is counted.
 
 - **A use case** is one way a team uses AI, such as ticket reply drafting. Each team has two.
-- For each use case the dashboard works out **savings minus AI cost**:
+- For each use case the dashboard works out **savings minus the total cost of AI**:
   - the hours saved, valued at what those people cost per hour (pay, benefits and overhead);
   - plus any **other savings**: payment errors caught in invoice checking, and rework avoided by
     catching defects in code review;
-  - minus the use case's AI spend.
+  - minus the use case's total cost of AI (question 1's three parts).
+- **Each use case's total cost of AI:**
+  - What a source ties to the use case goes straight to it: the AI model usage on its work, the
+    cloud services tagged with it, and the Jira issues for building and looking after it.
+  - The AI seats are split by each use case's share of AI requests.
+  - The rest is **shared**: training, looking after the AI tools, and cloud services not tied to
+    one use case. Each use case takes a share by its share of AI spend, so a use case with a
+    tenth of the AI vendor's bill takes a tenth of the shared costs.
 - **How sure:** the comparison groups are small, so chance matters. The dashboard runs the
   comparison again 2,000 times, each time drawing the work at random from what we have, and
   counts how often the answer comes out the same way.
@@ -74,10 +98,15 @@ Start the dashboard with `scripts\run_ai_value_explorer.bat` and open http://127
   - Fewer: **too early to tell**.
 - **The verdict** puts the two together: pays for itself, or costs more than it saves, when that
   is clear or likely; otherwise too early to tell.
-- **What it does not mean:** $16,463 of cash in the bank. It is the value of the time saved;
-  question 4 checks how much of it reached the budget.
+- **What it does not mean:** that the company lost $3,368 of cash. Savings are the value of the
+  time saved, and question 4 checks how much of that reached the budget. About half the total
+  cost of AI is paid out on the bills; the other half is staff time, valued the same way as the
+  time saved.
+- **Before staff time and supporting cloud were counted,** the same use cases showed $16,463
+  more saved than the AI vendor's bill. The bill is about half the total cost of AI.
 - **Where to look deeper:** the **Use cases** page, one row per use case. Choose a row to see that
-  use case's cost per piece of work, month by month, with AI and without.
+  use case's cost per piece of work, month by month, with AI and without, and its total cost of
+  AI by cost category.
 
 ### 4. Has it saved real money yet?
 
@@ -120,18 +149,20 @@ Start the dashboard with `scripts\run_ai_value_explorer.bat` and open http://127
 
 Read the five answers in order, then say what you would do. With the current data:
 
-> "We spend about $2,700 a month on AI. It helped finish about 2,200 pieces of work and saved
-> about 450 hours of staff time. Valued at what our people cost, that is $16,000 more than the AI
-> cost, but it is uneven: three use cases pay for themselves, three cost more than they save, and
-> four are too early to call. Some of it has reached the budget: overtime and contractor spend
+> "AI costs us about $5,500 a month, all costs counted: about half is the AI vendor's bill, and
+> half is our own people's time learning the tools, looking after them and building the use
+> cases. It helped finish about 2,200 pieces of work and saved about 450 hours of staff time.
+> Valued at what our people cost, the savings fall about $3,400 short of the total cost of AI,
+> and it is uneven: three use cases pay for themselves, four cost more than they save, and
+> three are too early to call. Some of it has reached the budget: overtime and contractor spend
 > is $3,400 lower than before AI. On sales and renewals it is too early to tell, because the
 > groups without AI are still small."
 
 Then say what each verdict points to:
 
 - **Pays for itself:** keep it, and consider giving it to more people.
-- **Costs more than it saves:** find out why on the Use cases page (slower work, or expensive
-  usage?), then fix it or stop it.
+- **Costs more than it saves:** find out why on the Use cases page (slower work, expensive
+  usage, or a lot of engineering time?), then fix it or stop it.
 - **Too early to tell:** keep measuring, and don't decide yet.
 
 ## The pages
@@ -139,12 +170,15 @@ Then say what each verdict points to:
 - **Summary:** the five answers. It has no filters: it covers the whole company and every
   provider since AI started in May 2026.
 - **Spend:** question 1 in detail, with filters in the sidebar for months, teams and providers.
+  - The total cost of AI by team and by use case, split into cost categories: a chart and two
+    tables.
   - "Group by" team (division) or project.
   - "Spend includes" AI only, or cloud and AI.
   - "Cost basis" is billed cost or usage before credits.
-  - Its charts show spend by month (AI and the rest of the cloud bill) and spend by service.
+  - Its other charts show spend by month (AI and the rest of the cloud bill), spend by service,
+    and the cloud services that support AI.
 - **Use cases:** questions 2 and 3 for each use case. Choose a row to see that use case by
-  month.
+  month, and its total cost of AI by cost category.
 - **Sales and renewals:** question 5 in full. It shows each group's size and rate, the range,
   the dollars, and how each outcome is shared between the use cases behind it.
 - **How we worked this out:** every rule in plain words, and two ways to split the AI seats.
@@ -223,14 +257,49 @@ Now do the dashboard's arithmetic by hand:
 
 - **Hours saved:** (1.03 − 0.80) hours × 546 pieces ≈ 126 hours.
 - **Staff time saved:** ($46.75 − $36.33) × 546 ≈ $5,685.
-- **Savings minus AI cost:** $5,685, minus the use case's AI spend of $4,686, ≈ $1,000.
+- **Savings minus the total cost of AI:** $5,685, minus the use case's total cost of AI of
+  $8,379, ≈ −$2,693.
 
 Then find ticket reply drafting on the **Use cases** page. It shows the same 0.80 and 1.03
-hours, the same 546 and 104 pieces of work, and $1,000. It says "too early to tell": only 70 out
-of 100 re-runs agree that it pays for itself, short of the 75 needed for "likely".
+hours, the same 546 and 104 pieces of work, and −$2,693. It says "likely costs more than it
+saves": 93 out of 100 re-runs agree, short of the 95 needed for "clear".
 
-The AI spend of $4,686 is the use case's AI usage (`sunstone.fact_ai_usage`, linked to each
-task) plus its share of the AI seats. How we worked this out shows how the seats are split.
+Choose its row to see where the $8,379 comes from:
+
+| Cost category | Amount | How it reaches this use case |
+| --- | --- | --- |
+| AI seats | $430 | The seats' cost, split by each use case's share of AI requests |
+| AI model usage | $4,256 | The vendor's usage charges, split by the AI requests on this use case's tasks |
+| Cloud services that support AI | $586 | Its own search index ($532.50) and logs ($53.33), tagged with the use case |
+| Staff time: training | $833 | Shared: a quarter of all training, its share of AI spend |
+| Staff time: looking after the AI tools | $449 | Shared, the same way |
+| Staff time: building and looking after use cases | $1,825 | The Jira issues for this use case |
+
+The first two rows, $4,686, are its AI spend. Its share of AI spend is $4,686 out of $18,588,
+about a quarter, so it takes about a quarter of the shared costs. To see the Jira hours behind
+the last row:
+
+```sql
+-- Ticket reply drafting (UC-SUPPORT-01): the engineers' Jira time on it, at staff cost.
+SELECT
+    work.work_type,
+    count(*) AS jira_issues,
+    sum(work.hours_worked) AS hours,
+    sum(work.hours_worked * person.loaded_hourly_rate) AS staff_cost_usd
+FROM sunstone.fact_ai_work_item AS work
+JOIN sunstone.dim_person AS person
+    ON person.person_id = work.person_id
+WHERE work.use_case_id = 'UC-SUPPORT-01'
+GROUP BY work.work_type
+ORDER BY work.work_type;
+```
+
+It returns 3 issues of building the use case (14.5 hours, $1,276) and 5 of looking after it
+(6 hours, $549).
+
+Before staff time and supporting cloud were counted, this use case showed about $1,000 more
+saved than its AI spend, and it was too early to tell. Counting every cost of AI turned it to
+"likely costs more than it saves".
 
 ### 3. Follow one real dollar (30 minutes)
 
@@ -276,8 +345,9 @@ the data comes from":
 - [`docs/glossary.md`](glossary.md): every word the dashboard uses, in plain English. Keep it
   open while you read.
 - [`docs/decisions/use_cases_and_value_rules.md`](decisions/use_cases_and_value_rules.md): the
-  decisions behind each use case. The last two sections, dated 5 December 2026, say what
-  changed and why.
+  decisions behind each use case. The dated sections at the end say what changed and why.
+- [`docs/total_cost_of_ai_plan.md`](total_cost_of_ai_plan.md): why the dashboard counts the
+  total cost of AI, where each cost comes from, and how the amounts were chosen.
 - [`docs/dashboard_five_questions_plan.md`](dashboard_five_questions_plan.md), section 1: why
   the dashboard was rebuilt around five questions.
 - `AI Value Explorer Interpretation Guide.docx` in `src/workloads/metrics_dashboard/docs/`: your
@@ -299,8 +369,8 @@ the data comes from":
 
 - **CFO or FinOps lead:** Summary and Use cases. The verdicts say which use cases to scale,
   fix or stop, and question 4 shows whether the savings are reaching the budget.
-- **Team heads:** Spend, filtered to their team, and their two rows on Use cases. Is our AI
-  spend growing faster than the work it helps with?
+- **Team heads:** Spend, filtered to their team, and their two rows on Use cases. Is our total
+  cost of AI growing faster than the work it helps with, and how much of it is our own time?
 - **Sales and Support leaders:** Sales and renewals, reading the group sizes and "how sure"
   before trusting a rate.
 - **Engineering or platform owners:** allocation coverage on How we worked this out. Spend that

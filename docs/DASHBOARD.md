@@ -38,6 +38,8 @@ The code is in `src/workloads/metrics_dashboard/`:
 - `ai_value_dashboard.py` sets up the pages;
 - `app_pages/` holds one file per page, and each page only lays out its answers;
 - `value_calculations.py` holds every rule behind the answers, each defined once;
+- `total_cost_of_ai.py` holds the rule for what AI costs: its cost categories, where each
+  comes from, and each use case's share;
 - `answers.py` puts the rules' results together and words them;
 - `dashboard_data.py` reads the data and caches it.
 
@@ -45,11 +47,11 @@ The code is in `src/workloads/metrics_dashboard/`:
 
 | Page | Answers | What is on it |
 | --- | --- | --- |
-| **Summary** | All five | The five questions, one sentence and one chart each. Its first line names the period, the providers and when the data was last loaded ("data as of"). Cash saved has a table by month beneath its chart |
-| **Spend** | 1, in detail | AI spend by team or project; AI and other cloud spend by month and provider; spend by service. Cost basis: billed cost, or usage before credits |
-| **Use cases** | 2 and 3, in detail | One row per use case: pieces of work with and without AI, hours saved, staff time saved, other savings, AI spend, savings minus AI cost, the verdict and how sure. Choosing a row shows that use case in words and its cost per piece of work by month, with AI and without |
+| **Summary** | All five | The five questions, one sentence and one chart each. Its first line names the period, the providers and when the data was last loaded ("data as of"). Question 1's chart is the total cost of AI by month, coloured by cost category. Cash saved has a table by month beneath its chart |
+| **Spend** | 1, in detail | AI spend by team or project; the total cost of AI by team and by use case, each split by cost category, with a chart by team; AI and other cloud spend by month and provider; spend by service; cloud services that support AI. Cost basis for the bill views: billed cost, or usage before credits |
+| **Use cases** | 2 and 3, in detail | One row per use case: pieces of work with and without AI, hours saved, staff time saved, other savings, AI spend, the total cost of AI, savings minus the total cost of AI, the verdict and how sure. Choosing a row shows that use case in words, its cost per piece of work by month, with AI and without, and its total cost of AI by cost category |
 | **Sales and renewals** | 5, in detail | Renewals and deals won: each group's size and rate, the extra customers or deals, a year of their margin, the range of the answer, and how each outcome is shared between the use cases that fed it |
-| **How we worked this out** | None | Every rule in plain words; the AI seat split by AI requests next to an equal split; for a billing month, its data status, cost by provider and charge category, usage before credits by service, Bedrock calls and tokens, and allocation coverage; where each table's data came from; each table with the SQL that reads it |
+| **How we worked this out** | None | Every rule in plain words; the total cost of AI by cost category, with where each comes from and how a use case gets it; the AI seat split by AI requests next to an equal split; for a billing month, its data status, cost by provider and charge category, usage before credits by service, Bedrock calls and tokens, and allocation coverage; where each table's data came from; each table with the SQL that reads it |
 
 Every chart and table states its cost type, its months and its providers. Each page except
 How we worked this out has an expander with the SQL that read its data, which you can run
@@ -69,15 +71,23 @@ their choices when you leave the page and come back.
 ## The rules, in short
 
 The full rules are on the How we worked this out page, and in the docstrings of
-`value_calculations.py`. In short:
+`value_calculations.py` and `total_cost_of_ai.py`. In short:
 
-1. **AI spend** is the billed cost of AI seats and AI usage. AI charges with no team tag or
-   allocation rule still count in the total, as "Not tied to a team".
+1. **The total cost of AI** is everything AI costs, in six cost categories: AI seats, AI
+   model usage and the cloud services that support AI (billed cost), and staff time on
+   training, on looking after the AI tools, and on building and looking after the use cases
+   (staff cost). **AI spend** is the first two: the billed cost of AI seats and AI model usage.
+   Not counted: time spent working with AI (the hours saved already subtract it), one-time
+   outside purchases (there are none), and seats nobody used, which belong to later work on
+   usage and optimization. The plan behind this is
+   [the total cost of AI plan](total_cost_of_ai_plan.md).
 2. **Hours saved** compares the hours a piece of work takes with AI against its comparison
    group: the same kind of work, in the same months, done without AI. Redoing counts.
-3. **Savings minus AI cost** is staff time saved (hours saved, at the hourly cost of the
-   person who did the work) plus other savings (payment errors caught, rework avoided), minus
-   AI spend. Every use case is judged by this same rule.
+3. **Savings minus the total cost of AI** is staff time saved (hours saved, at the hourly
+   cost of the person who did the work) plus other savings (payment errors caught, rework
+   avoided), minus the use case's total cost of AI. Costs that no one use case causes
+   (training, looking after the AI tools, cloud services for no one use case) are spread by
+   each use case's share of AI spend. Every use case is judged by this same rule.
 4. **How sure** comes from re-running the comparison 2,000 times on work drawn at random from
    what we have. Clear: at least 19 in 20 re-runs agree. Likely: at least 3 in 4. Otherwise it
    is too early to tell, and the verdict says so.
@@ -91,20 +101,25 @@ The full rules are on the How we worked this out page, and in the docstrings of
 ## Cost types
 
 - **Billed cost** (`BilledCost`): what is paid, after credits. AI spend is always billed cost,
-  and it is the figure to reconcile with a provider's console.
+  and it is the figure to reconcile with a provider's console. So are the cloud services that
+  support AI.
 - **Usage before credits**: the effective cost (`EffectiveCost`) of `Usage` charges only. On
   free credits, billed cost can be zero while the usage is real; this is what the usage will
   cost once the credits run out. The Spend page offers it, and allocation coverage uses it.
 - **Staff cost**: hours at each person's hourly cost (pay, benefits and overhead). It is what
-  staff time saved and the cost per piece of work are measured in.
+  staff time saved, staff time on AI and the cost per piece of work are measured in.
+
+The total cost of AI adds billed cost and staff cost, and every table of it names each cost
+category's cost type. A cost category (what the money paid for) is not a cost type, nor FOCUS's
+`ChargeCategory`.
 
 ## Where the data comes from
 
-The company's operations (tasks, timesheets, deals, renewals, finance) and its cloud bill
-are simulated a week at a time by `sunstone example advance`, which adds each week once it
-has ended (see [the plan](weekly_synthetic_data_plan.md)); your real AWS and Google Cloud
-bills come from `sunstone billing download`. All are loaded into the same tables and treated
-as one company.
+The company's operations (tasks, timesheets, the engineers' Jira issues for AI work, deals,
+renewals, finance) and its cloud bill are simulated a week at a time by
+`sunstone example advance`, which adds each week once it has ended (see
+[the plan](weekly_synthetic_data_plan.md)); your real AWS and Google Cloud bills come from
+`sunstone billing download`. All are loaded into the same tables and treated as one company.
 
 Each charge's team comes from its own `division` tag first, then from the allocation rules
 (see [Cost allocation](ALLOCATION.md)); a charge matching neither is **Untagged** and counts in
@@ -118,8 +133,10 @@ data to bring it up to date.
 ## Checks
 
 - `tests/test_value_calculations.py`: each rule, on small examples you can check by hand.
+- `tests/test_total_cost_of_ai.py`: the cost categories, staff time by month, and each use
+  case's share, on one small company you can check by hand.
 - `tests/test_answers.py`: the sentences, and that the figures add up (the use cases' AI spend
-  to the bill, the charts to the sentences).
+  to the bill, their total cost of AI to the whole total, the charts to the sentences).
 - `tests/test_postgres_company_tables.py`: every figure is identical whether the company's
   tables come from its files or from PostgreSQL.
 - `tests/test_postgres_ai_value_explorer.py`: every page runs against a disposable database,
