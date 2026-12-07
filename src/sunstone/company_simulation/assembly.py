@@ -1,4 +1,4 @@
-"""From weeks to the company's tables: the 17 files the loader and the value calculations read.
+"""From weeks to the company's tables: the 18 files the loader and the value calculations read.
 
 1. Each table's weekly files are put together, keeping the latest version of each record (a deal
    written when it opened and again when it closed keeps its closed version).
@@ -24,7 +24,12 @@ import pandas as pd
 from sunstone.company_simulation import value_driver_settings as settings
 from sunstone.company_simulation.ai_effects import UseCaseDrivers
 from sunstone.company_simulation.checks import TABLE_KEYS
-from sunstone.company_simulation.company import DIVISIONS, EMPLOYEES, PROJECTS
+from sunstone.company_simulation.company import (
+    AI_ENABLEMENT_PROJECTS,
+    DIVISIONS,
+    EMPLOYEES,
+    PROJECTS,
+)
 from sunstone.company_simulation.files import as_text_table
 from sunstone.company_simulation.use_cases import use_cases_table
 
@@ -49,6 +54,7 @@ COMPANY_TABLE_NAMES = (
     "projects",
     "employees",
     "timesheet_entries",
+    "ai_work_items",
     "tasks",
     "ai_usage_events",
     "billing_charges",
@@ -161,6 +167,13 @@ def _without_warm_up(tables: dict[str, pd.DataFrame], first_day: str) -> dict[st
         "timesheet_entries": tables["timesheet_entries"][
             tables["timesheet_entries"]["week_start_date"] >= first_day
         ],
+        # The engineers' AI work starts with the AI period, after the warm-up; an empty
+        # table (a history that ends before AI) has no columns to filter on.
+        "ai_work_items": tables["ai_work_items"][
+            tables["ai_work_items"]["week_start_date"] >= first_day
+        ]
+        if len(tables["ai_work_items"])
+        else tables["ai_work_items"],
         "billing_charges": charges[charges["ChargePeriodStart"].str[:10] >= first_day].reset_index(
             drop=True
         ),
@@ -222,6 +235,6 @@ def _reference_tables(
         "use_cases": as_text_table(use_cases),
         "content_agency_prices": as_text_table(agency_prices),
         "divisions": as_text_table(pd.DataFrame(DIVISIONS)),
-        "projects": as_text_table(pd.DataFrame(PROJECTS)),
+        "projects": as_text_table(pd.DataFrame([*PROJECTS, *AI_ENABLEMENT_PROJECTS])),
         "employees": as_text_table(employees),
     }

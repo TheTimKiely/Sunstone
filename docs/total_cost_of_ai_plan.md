@@ -2,7 +2,7 @@
 
 Status: approved (2026-12-06) with the recommended decisions. Seats nobody uses are left for
 the later optimization work; the plan adds cost categories and says where each cost comes from.
-Phase 1 built (2026-12-06).
+Phases 1 and 2 built (2026-12-06).
 
 ## 1. Why
 
@@ -96,8 +96,8 @@ would use for almost every category, including Jira:
 | AI seats, AI model usage | The AI vendor's bill | Have it | Nothing |
 | Cloud services that support AI | The cloud bill (AWS and Google Cloud FOCUS exports), with tags and allocation rules | Real workloads have it. The example company's cloud bill has no AI-supporting services | Charges in the example company's existing cloud bill, each tagged with its use case |
 | Staff time: building and looking after use cases | Work tracking, such as Jira: an issue for each piece of AI work, under the use case it is for, with hours logged | Engineering and Finance Operations already log their work in Jira | Jira issues for AI work, each naming its use case |
-| Staff time: training | A learning management system, or timesheets with a training code | Everyone fills in a weekly timesheet | A timesheet line on a new project, AI enablement |
-| Staff time: looking after the AI tools | Timesheets, or a share of someone's role | Everyone fills in a weekly timesheet | A timesheet line on the AI enablement project |
+| Staff time: training | A learning management system, or timesheets with a training code | Everyone fills in a weekly timesheet | A timesheet line on a new time code, AI training (PRJ-AI-01) |
+| Staff time: looking after the AI tools | Timesheets, or a share of someone's role | Everyone fills in a weekly timesheet | A timesheet line on a new time code, Looking after the AI tools (PRJ-AI-02) |
 | Each person's hourly cost | HR and payroll | Have it | Nothing |
 
 Training and looking after the tools go on timesheets, not Jira, for two reasons. Sales,
@@ -149,12 +149,15 @@ to the ledger's cloud and AI expense, by about $1,000.
     measure).
 - **The simulation:**
   - Jira issues for AI work: new issue types for building a use case and looking after one,
-    each naming its use case, logged by the engineers. They are kept out of the pieces of work
-    and the hours saved, and a check confirms the hours saved do not change.
-  - A new project, AI enablement, for training and looking after the tools. A person's week
-    can now have two timesheet lines: the usual project and AI enablement. The check "one entry
-    per person per week" becomes "one entry per person and project per week". No database
-    change is needed for this.
+    each naming its use case and carrying that use case's project, logged by the engineers in
+    their own Jira project (AI-1, AI-2, ...). They are kept out of the pieces of work and the
+    hours saved, and a check confirms the hours saved do not change. They load into a new
+    table, `fact_ai_work_item` (`sql/014_ai_work_items.sql`).
+  - Two new time codes (projects), one per kind of work, the way a real timesheet keeps them
+    apart: AI training (PRJ-AI-01) and Looking after the AI tools (PRJ-AI-02). A person's week
+    can now have more than one timesheet line: the usual project and the AI time codes. The
+    check "one entry per person per week" becomes "one entry per person and project per week".
+    No timesheet database change is needed for this.
   - The supporting cloud services are added to the example company's cloud bill, tagged with
     their use case.
   - The values in section 7 go in `parameters.toml`, each with its source or marked as an
@@ -190,8 +193,8 @@ Each phase ends with the tests passing, a check in the browser, and a commit to 
 
 1. **From the data we have (built).** Cloud services that support AI and the credits note, on
    the Spend page only. The answers do not change yet.
-2. **Staff time and supporting cloud services in the simulation.** The Jira AI work, the
-   timesheet split, the new parameters, and the history simulated again with a check that
+2. **Staff time and supporting cloud services in the simulation (built).** The Jira AI work,
+   the timesheet split, the new parameters, and the history simulated again with a check that
    nothing else moved.
 3. **The answers.** The total cost of AI by cost category, questions 1 and 3, the Spend and Use
    cases pages, and How we worked this out.

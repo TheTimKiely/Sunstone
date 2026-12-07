@@ -157,3 +157,61 @@ source = """Weekend shutdown of non-production machines is common practice; the 
 assumption. Your own Google Cloud bill shows a VM running every day, which a production machine
 would."""
 evidence = "assumption"
+
+# --- Staff time on AI ------------------------------------------------------------------------
+# Part of the total cost of AI (docs/total_cost_of_ai_plan.md): the hours people spend learning
+# the AI tools, looking after them, and building and looking after the use cases. The hours come
+# out of the normal working week, so each person's weekly hours and the ledger's labor expense
+# do not change.
+
+[staff_time_on_ai.training]
+description = """Everyone is trained on the AI tools once, when AI starts: each person spends
+these hours in one of the first weeks of the AI period, logged on the AI training time code
+(PRJ-AI-01) in their timesheet."""
+hours_per_person = 5.0
+weeks_to_train_in = 4
+source = """BCG, AI at Work 2025 (bcg.com/publications/2025/ai-at-work-momentum-builds-but-gaps-remain):
+regular use of AI is much higher among people with at least 5 hours of training. The company
+gives each person that much; when they take it is an assumption."""
+evidence = "benchmark"
+
+[staff_time_on_ai.looking_after_tools]
+description = """One person in Finance Operations looks after the AI tools every week: seats,
+the vendor, the rules for using AI, and checking the AI bill. Logged on the Looking after the
+AI tools time code (PRJ-AI-02) in their timesheet, drawn around the weekly hours to the half
+hour."""
+weekly_hours = 1.0
+weekly_hours_spread = 0.5
+division_id = "DIV-FINOPS"
+source = "Assumption."
+evidence = "assumption"
+
+[staff_time_on_ai.building_use_cases]
+description = """The two engineers build the use cases' connections to the AI vendor in the
+first weeks of the AI period, then look after them: fixing, updating prompts, handling vendor
+changes. Each engineer logs one Jira issue a week for this work, for one use case, with half
+the team's weekly hours drawn around the value to the half hour."""
+division_id = "DIV-ENG"
+building_weeks = 8
+weekly_hours_while_building = 10.0
+weekly_hours_after = 3.0
+# Standard deviation of one engineer's weekly hours, as a share of their mean.
+weekly_hours_spread_share = 0.3
+source = """Assumption. Vendor guides quote a fifth to half of one engineer for API-based AI;
+this is less, because the company has ten people and buys its AI from one vendor."""
+evidence = "assumption"
+
+# --- Cloud services that support AI ----------------------------------------------------------
+
+[cloud_supporting_ai]
+description = """Cloud services the AI use cases need around the model, on the company's AWS
+bill from the start of the AI period, each charge tagged with its use case: a search index of
+past answers for ticket reply drafting, and logs of the AI requests for every use case. About
+$150 a month in all."""
+search_index_use_case_ids = ["UC-SUPPORT-01"]
+# One small search instance at about $0.104 an hour (AWS's public price, rounded), all day.
+search_index_daily_cost_usd = 2.5
+# The typical day; each day's log volume is drawn around it.
+logs_daily_cost_usd_per_use_case = 0.25
+source = "Assumption."
+evidence = "assumption"

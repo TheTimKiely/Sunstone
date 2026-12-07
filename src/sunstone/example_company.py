@@ -1,10 +1,10 @@
 """The example company in PostgreSQL: loading its assembled tables.
 
-Sunstone models one company with five divisions. Its operations (tasks, timesheets, sales
-deals, renewals, defects, finance) and its cloud bill are simulated a week at a time
-(src/sunstone/company_simulation/, `sunstone example advance`), because a learning project has
-no real business systems. The weeks are assembled into the company's tables under
-data/prepared/synthetic/<time>/. Once loaded, the data is treated like any other source: every
+Sunstone models one company with five divisions. Its operations (tasks, timesheets, Jira
+issues for AI work, sales deals, renewals, defects, finance) and its cloud bill are simulated a
+week at a time (src/sunstone/company_simulation/, `sunstone example advance`), because a
+learning project has no real business systems. The weeks are assembled into the company's
+tables under data/prepared/synthetic/<time>/. Once loaded, the data is treated like any other source: every
 row records its source system and the load (ingestion batch) that brought it in, and the
 provenance log records how each file was made (the week, the company seed and the simulation's
 version) and when it was loaded.
@@ -116,6 +116,7 @@ FACT_TABLES_REPLACED_ON_LOAD = (
     "fact_ai_usage",
     "fact_task",
     "fact_timesheet",
+    "fact_ai_work_item",
     "fact_sales_deal",
     "fact_lead",
     "fact_customer_subscription",
@@ -516,6 +517,40 @@ def load_timesheets(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, 
     )
 
 
+def load_ai_work_items(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
+    """The engineers' Jira issues for building and looking after the AI use cases."""
+    records = [
+        {
+            "work_item_id": row["work_item_id"],
+            "source_system": row["source_system"],
+            "source_record_id": row["source_record_id"],
+            "division_id": row["division_id"],
+            "project_id": row["project_id"],
+            "person_id": row["employee_id"],
+            "use_case_id": row["use_case_id"],
+            "work_type": row["work_type"],
+            "week_start_date": date.fromisoformat(row["week_start_date"]),
+            "hours_worked": Decimal(row["hours_worked"]),
+            "ingestion_batch_id": batch_id,
+        }
+        for row in rows
+    ]
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.fact_ai_work_item (
+            work_item_id, source_system, source_record_id, division_id, project_id, person_id,
+            use_case_id, work_type, week_start_date, hours_worked, ingestion_batch_id
+        ) VALUES (
+            %(work_item_id)s, %(source_system)s, %(source_record_id)s, %(division_id)s,
+            %(project_id)s, %(person_id)s, %(use_case_id)s, %(work_type)s, %(week_start_date)s,
+            %(hours_worked)s, %(ingestion_batch_id)s
+        )
+        """,
+        records,
+    )
+
+
 def load_tasks(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
     records = [
         {
@@ -902,6 +937,7 @@ FILE_LOADERS = (
     ("use_cases.csv", "dim_use_case", load_use_cases),
     ("content_agency_prices.csv", "ref_agency_price", load_agency_prices),
     ("timesheet_entries.csv", "fact_timesheet", load_timesheets),
+    ("ai_work_items.csv", "fact_ai_work_item", load_ai_work_items),
     ("tasks.csv", "fact_task", load_tasks),
     ("ai_usage_events.csv", "fact_ai_usage", load_ai_usage),
     ("sales_deals.csv", "fact_sales_deal", load_sales_deals),

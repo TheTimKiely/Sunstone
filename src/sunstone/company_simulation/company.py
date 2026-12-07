@@ -77,6 +77,24 @@ PROJECTS = [
     },
 ]
 
+# The AI enablement projects: time codes in the timesheets for staff time on AI that is not for
+# one use case (staff_time_on_ai.py), one per kind of work, so the timesheet says which it was.
+# They are kept apart from PROJECTS because they have no cloud bill of their own and are no
+# division's usual project: people from every division log time to them. Engineering runs AI
+# for the company, so it owns them.
+AI_TRAINING_PROJECT = {
+    "project_id": "PRJ-AI-01",
+    "project_name": "AI training",
+    "division_id": "DIV-ENG",
+}
+AI_TOOL_CARE_PROJECT = {
+    "project_id": "PRJ-AI-02",
+    "project_name": "Looking after the AI tools",
+    "division_id": "DIV-ENG",
+}
+AI_ENABLEMENT_PROJECTS = (AI_TRAINING_PROJECT, AI_TOOL_CARE_PROJECT)
+AI_ENABLEMENT_PROJECT_IDS = tuple(project["project_id"] for project in AI_ENABLEMENT_PROJECTS)
+
 PROJECT_BY_DIVISION = {
     "DIV-SALES": "PRJ-SALES-01",
     "DIV-MKT": "PRJ-SALES-01",

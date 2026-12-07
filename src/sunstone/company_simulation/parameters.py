@@ -86,6 +86,51 @@ class CloudBill:
 
 
 @dataclass(frozen=True)
+class Training:
+    """Training on the AI tools: hours per person, taken in one of the first weeks of AI."""
+
+    hours_per_person: float
+    weeks_to_train_in: int
+    source: str
+    evidence: str
+
+
+@dataclass(frozen=True)
+class LookingAfterTools:
+    """Weekly hours one person spends looking after the AI tools (staff_time_on_ai.py)."""
+
+    weekly_hours: float
+    weekly_hours_spread: float
+    division_id: str
+    source: str
+    evidence: str
+
+
+@dataclass(frozen=True)
+class BuildingUseCases:
+    """Weekly engineering hours spent building, then looking after, the use cases."""
+
+    division_id: str
+    building_weeks: int
+    weekly_hours_while_building: float
+    weekly_hours_after: float
+    weekly_hours_spread_share: float
+    source: str
+    evidence: str
+
+
+@dataclass(frozen=True)
+class CloudSupportingAi:
+    """Daily cost of the cloud services the AI use cases need around the model (bill.py)."""
+
+    search_index_use_case_ids: tuple[str, ...]
+    search_index_daily_cost_usd: float
+    logs_daily_cost_usd_per_use_case: float
+    source: str
+    evidence: str
+
+
+@dataclass(frozen=True)
 class Parameters:
     work_patterns: dict[str, WorkPattern]
     weekly_volume: WeeklyVolume
@@ -93,6 +138,10 @@ class Parameters:
     ai_usage: AiUsageTail
     sales: QuarterEndSales
     cloud_bill: CloudBill
+    training: Training
+    looking_after_tools: LookingAfterTools
+    building_use_cases: BuildingUseCases
+    cloud_supporting_ai: CloudSupportingAi
 
 
 @cache
@@ -139,6 +188,14 @@ def load_parameters(path: Path = PARAMETERS_PATH) -> Parameters:
     _check_evidence(path, "sales", sales)
     cloud_bill = content["cloud_bill"]
     _check_evidence(path, "cloud_bill", cloud_bill)
+    staff_time = content["staff_time_on_ai"]
+    for name in ("training", "looking_after_tools", "building_use_cases"):
+        _check_evidence(path, f"staff_time_on_ai.{name}", staff_time[name])
+    training = staff_time["training"]
+    tools = staff_time["looking_after_tools"]
+    building = staff_time["building_use_cases"]
+    cloud_supporting_ai = content["cloud_supporting_ai"]
+    _check_evidence(path, "cloud_supporting_ai", cloud_supporting_ai)
     return Parameters(
         work_patterns=work_patterns,
         weekly_volume=WeeklyVolume(
@@ -176,6 +233,37 @@ def load_parameters(path: Path = PARAMETERS_PATH) -> Parameters:
             },
             source=cloud_bill["source"],
             evidence=cloud_bill["evidence"],
+        ),
+        training=Training(
+            hours_per_person=float(training["hours_per_person"]),
+            weeks_to_train_in=int(training["weeks_to_train_in"]),
+            source=training["source"],
+            evidence=training["evidence"],
+        ),
+        looking_after_tools=LookingAfterTools(
+            weekly_hours=float(tools["weekly_hours"]),
+            weekly_hours_spread=float(tools["weekly_hours_spread"]),
+            division_id=tools["division_id"],
+            source=tools["source"],
+            evidence=tools["evidence"],
+        ),
+        building_use_cases=BuildingUseCases(
+            division_id=building["division_id"],
+            building_weeks=int(building["building_weeks"]),
+            weekly_hours_while_building=float(building["weekly_hours_while_building"]),
+            weekly_hours_after=float(building["weekly_hours_after"]),
+            weekly_hours_spread_share=float(building["weekly_hours_spread_share"]),
+            source=building["source"],
+            evidence=building["evidence"],
+        ),
+        cloud_supporting_ai=CloudSupportingAi(
+            search_index_use_case_ids=tuple(cloud_supporting_ai["search_index_use_case_ids"]),
+            search_index_daily_cost_usd=float(cloud_supporting_ai["search_index_daily_cost_usd"]),
+            logs_daily_cost_usd_per_use_case=float(
+                cloud_supporting_ai["logs_daily_cost_usd_per_use_case"]
+            ),
+            source=cloud_supporting_ai["source"],
+            evidence=cloud_supporting_ai["evidence"],
         ),
     )
 

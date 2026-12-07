@@ -1,7 +1,7 @@
 """The company's data from PostgreSQL, shaped as the AI value calculations expect.
 
 The value calculations (src/workloads/metrics_dashboard/value_calculations.py and
-ai_value_metrics.py) work on a dictionary of 17 tables, named and laid out like the CSV files
+ai_value_metrics.py) work on a dictionary of 18 tables, named and laid out like the CSV files
 the generator writes. This module reads those tables from the database instead: one query per
 table, each renaming the database's columns back to the names the calculations use (for
 example person_id AS employee_id, deal_amount AS deal_amount_usd).
@@ -138,6 +138,21 @@ SELECT
     hours_worked
 FROM sunstone.fact_timesheet
 ORDER BY timesheet_entry_id
+""",
+    "ai_work_items": """
+SELECT
+    work_item_id,
+    source_system,
+    source_record_id,
+    division_id,
+    project_id,
+    person_id AS employee_id,
+    use_case_id,
+    work_type,
+    week_start_date,
+    hours_worked
+FROM sunstone.fact_ai_work_item
+ORDER BY work_item_id
 """,
     "tasks": f"""
 SELECT

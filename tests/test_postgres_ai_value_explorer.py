@@ -36,7 +36,7 @@ AI_PERIOD = "May to November 2026"
 DEFAULT_MONTHS = "June to November 2026"
 PROVIDERS = "AWS, Example AI Vendor and Google Cloud"
 # AI seats and AI usage over the AI period, from billing_charges.csv.
-AI_SPEND_TILE = "$17,717"
+AI_SPEND_TILE = "$18,071"
 # The pages that answer for the whole company, with no filters, besides the Summary.
 ANSWERS_PAGES = [
     "app_pages/use_cases.py",

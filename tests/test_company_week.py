@@ -18,8 +18,15 @@ from sunstone.company_simulation import value_driver_settings as settings
 from sunstone.company_simulation.ai_effects import UseCaseDrivers, hands_on_hours_with_ai
 from sunstone.company_simulation.calendar import Week, is_close_day, is_working_day
 from sunstone.company_simulation.checks import check_week
-from sunstone.company_simulation.company import EXISTING_CUSTOMER_COUNT, MONTHLY_TASKS_PER_EMPLOYEE
+from sunstone.company_simulation.company import (
+    AI_ENABLEMENT_PROJECT_IDS,
+    AI_TOOL_CARE_PROJECT,
+    AI_TRAINING_PROJECT,
+    EXISTING_CUSTOMER_COUNT,
+    MONTHLY_TASKS_PER_EMPLOYEE,
+)
 from sunstone.company_simulation.state import load_state, save_state
+from sunstone.company_simulation.use_cases import USE_CASE_BY_ID
 from sunstone.company_simulation.week import VALUE_DRIVERS, simulate_week, start_simulation
 
 COMPANY_SEED = 20261122
@@ -355,3 +362,76 @@ def test_the_planned_hire_is_decided_once(simulated) -> None:
 
     assert (support["planned_headcount"] == 3).all()
     assert support["actual_headcount"].nunique() == 1
+
+
+# --- Staff time on AI and the cloud services that support it -----------------------------------
+
+
+@pytest.fixture(scope="module")
+def timesheets(simulated) -> pd.DataFrame:
+    _, results, _ = simulated
+    return _latest(results, "timesheet_entries", "timesheet_entry_id")
+
+
+def _entries_for(timesheets: pd.DataFrame, project: dict[str, str]) -> pd.DataFrame:
+    return timesheets[timesheets["project_id"] == project["project_id"]]
+
+
+def test_staff_time_on_ai_comes_out_of_the_normal_week(timesheets) -> None:
+    ai_enablement = timesheets["project_id"].isin(AI_ENABLEMENT_PROJECT_IDS)
+    usual = timesheets[~ai_enablement]
+    weekly_hours = timesheets.groupby(["employee_id", "week_start_date"])["hours_worked"].sum()
+
+    # Everyone still has one usual entry a week, and no week adds up to more than 40 hours.
+    assert not usual.duplicated(["employee_id", "week_start_date"]).any()
+    assert len(usual) == len(weekly_hours)
+    assert weekly_hours.max() <= 40
+    # AI enablement lines start with the first full week of the AI period (4 May 2026).
+    assert timesheets.loc[ai_enablement, "week_start_date"].min() == "2026-05-04"
+
+
+def test_everyone_is_trained_once_in_the_first_four_weeks_of_ai(timesheets) -> None:
+    training = _entries_for(timesheets, AI_TRAINING_PROJECT)
+
+    assert training.groupby("employee_id")["hours_worked"].sum().eq(5.0).all()
+    assert training["employee_id"].nunique() == 10
+    assert training["week_start_date"].between("2026-05-04", "2026-05-25").all()
+
+
+def test_one_person_in_finance_operations_looks_after_the_ai_tools(timesheets) -> None:
+    tool_care = _entries_for(timesheets, AI_TOOL_CARE_PROJECT)
+
+    assert set(tool_care["employee_id"]) == {"EMP-009"}  # the first person in Finance Operations
+    assert (tool_care["hours_worked"] > 0).all()
+    assert tool_care["week_start_date"].min() == "2026-05-04"
+
+
+def test_engineers_log_their_ai_work_in_jira_for_one_use_case_at_a_time(simulated) -> None:
+    _, results, _ = simulated
+    work = _latest(results, "ai_work_items", "work_item_id")
+
+    assert set(work["employee_id"]) == {"EMP-007", "EMP-008"}
+    assert (work["source_system"] == "Jira").all()
+    assert work["source_record_id"].str.match(r"^AI-\d+$").all()
+    assert (work["hours_worked"] > 0).all()
+    # Each issue belongs to its use case's project.
+    assert (
+        work["project_id"]
+        == work["use_case_id"].map(lambda use_case: USE_CASE_BY_ID[use_case].project)
+    ).all()
+    # Eight weeks of building from 4 May 2026, then looking after.
+    building = work["week_start_date"] < "2026-06-29"
+    assert (work.loc[building, "work_type"] == "Build use case").all()
+    assert (work.loc[~building, "work_type"] == "Look after use case").all()
+
+
+def test_cloud_services_supporting_ai_are_tagged_with_their_use_case(bill) -> None:
+    tags = bill["Tags"].map(json.loads)
+    supporting = bill[tags.map(lambda tag: "use_case" in tag)]
+    search_index = supporting[supporting["ServiceName"] == "Amazon OpenSearch Service"]
+
+    assert supporting["ChargePeriodStart"].min() == "2026-05-01 00:00:00"
+    assert set(supporting["ServiceName"]) == {"Amazon OpenSearch Service", "Amazon CloudWatch"}
+    # One search instance, running all day, every day.
+    assert (search_index["ConsumedQuantity"] == 24).all()
+    assert (search_index["BilledCost"] == 2.5).all()

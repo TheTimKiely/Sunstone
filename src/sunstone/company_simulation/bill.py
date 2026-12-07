@@ -10,6 +10,10 @@ Three kinds of charge:
   reconcile.
 - AI seats: a monthly purchase per employee, billed on the first of each month from the start of
   the AI period.
+- Cloud services that support AI (AWS): from the start of the AI period, a search index and logs
+  the use cases need around the model, each charge tagged with its use case (parameters.toml,
+  [cloud_supporting_ai]). They draw from their own random stream, so the other charges are the
+  same as without them.
 
 Charges are written in the week of their day; a seat charge in the week of the first of the month.
 """
@@ -35,6 +39,7 @@ from sunstone.company_simulation.company import (
     UNTAGGED_CLOUD_CHARGE_SHARE,
 )
 from sunstone.company_simulation.context import WeekContext, time_text
+from sunstone.company_simulation.use_cases import USE_CASE_BY_ID, USE_CASES
 
 DAILY_COST_SPREAD = 0.15  # lognormal sigma of a day's cost around its expected cost
 AI_SERVICE_CATEGORY = "AI and Machine Learning"
@@ -57,6 +62,24 @@ COLUMNS = (
     "BillingCurrency",
     "Tags",
 )
+# The cloud services that support AI, as (provider, FOCUS ServiceCategory, ServiceName,
+# ChargeDescription, ConsumedUnit).
+SEARCH_INDEX_LINE = (
+    "AWS",
+    "Analytics",
+    "Amazon OpenSearch Service",
+    "Search index of past answers, one instance",
+    "Hours",
+)
+LOGS_LINE = (
+    "AWS",
+    "Management and Governance",
+    "Amazon CloudWatch",
+    "Logs of AI requests, data ingested",
+    "GB",
+)
+HOURS_PER_DAY = 24  # the search index is one instance, running all day, every day
+LOG_INGESTION_USD_PER_GB = 0.50  # AWS's public price for ingesting CloudWatch logs
 
 
 def focus_tags(**labels: str) -> str:
@@ -67,6 +90,7 @@ def simulate_bill(context: WeekContext) -> None:
     _cloud_usage_charges(context)
     _ai_usage_charges(context)
     _ai_seat_charges(context)
+    _cloud_charges_supporting_ai(context)
 
 
 def _charge(
@@ -229,3 +253,68 @@ def _ai_seat_charges(context: WeekContext) -> None:
                     ),
                 )
             )
+
+
+def _cloud_charges_supporting_ai(context: WeekContext) -> None:
+    """Each day's charges for the cloud services that support AI, from the AI period's start.
+
+    The search index is one instance running all day, so it costs the same every day; the logs
+    grow and shrink with the day's AI requests, drawn around their typical daily cost. Each
+    charge is tagged with the use case it serves (the use_case tag), and its division and
+    project, so the allocation counts it as a cloud service that supports AI, not other cloud."""
+    settings = context.parameters.cloud_supporting_ai
+    rng = context.rng("cloud services supporting AI")
+    charges = context.rows.setdefault("billing_charges", [])
+    for day in context.week.days:
+        if day < context.ai_period_start:
+            continue
+        for use_case_id in settings.search_index_use_case_ids:
+            charges.append(
+                _supporting_ai_charge(
+                    day,
+                    use_case_id,
+                    SEARCH_INDEX_LINE,
+                    HOURS_PER_DAY,
+                    settings.search_index_daily_cost_usd,
+                )
+            )
+        for use_case in USE_CASES:
+            cost = round(
+                settings.logs_daily_cost_usd_per_use_case
+                * float(rng.lognormal(0.0, DAILY_COST_SPREAD)),
+                4,
+            )
+            charges.append(
+                _supporting_ai_charge(
+                    day,
+                    use_case.use_case_id,
+                    LOGS_LINE,
+                    round(cost / LOG_INGESTION_USD_PER_GB, 2),
+                    cost,
+                )
+            )
+
+
+def _supporting_ai_charge(
+    day: pd.Timestamp,
+    use_case_id: str,
+    line: tuple[str, str, str, str, str],
+    quantity: float,
+    cost: float,
+) -> dict[str, Any]:
+    provider, category, service, description, unit = line
+    use_case = USE_CASE_BY_ID[use_case_id]
+    return _charge(
+        f"{day.date()}|{use_case_id}|{service}",
+        day,
+        day + pd.Timedelta(days=1),
+        provider,
+        category,
+        service,
+        "Usage",
+        description,
+        quantity,
+        unit,
+        cost,
+        focus_tags(division=use_case.division, project=use_case.project, use_case=use_case_id),
+    )

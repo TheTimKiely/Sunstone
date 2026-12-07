@@ -6,7 +6,8 @@
 
 A week is simulated in a fixed order: release what was held for this week; place customers in
 their AI groups when the AI period starts; renewals; sales and marketing; the divisions' own work;
-timesheets; the bill; and, in a week a month ends, the month close. Then the week's checks run
+timesheets; the engineers' Jira issues for AI work; the bill; and, in a week a month ends, the
+month close. Then the week's checks run
 (checks.py); a week with any problem is refused with every problem named.
 
 The simulation starts warm_up_weeks before the first day of data (parameters.toml), so the first
@@ -42,6 +43,7 @@ from sunstone.company_simulation.office_work import simulate_office_work
 from sunstone.company_simulation.parameters import Parameters, load_parameters
 from sunstone.company_simulation.randomness import company_stream
 from sunstone.company_simulation.sales import DEAL_COLUMNS, LEAD_COLUMNS, simulate_sales
+from sunstone.company_simulation.staff_time_on_ai import AI_WORK_ITEMS, simulate_ai_work_items
 from sunstone.company_simulation.state import SimulationState
 from sunstone.company_simulation.timesheets import simulate_timesheets
 
@@ -119,6 +121,18 @@ TABLE_COLUMNS = {
         "timesheet_entry_id",
         "employee_id",
         "project_id",
+        "week_start_date",
+        "hours_worked",
+    ),
+    AI_WORK_ITEMS: (
+        "work_item_id",
+        "source_system",
+        "source_record_id",
+        "division_id",
+        "project_id",
+        "employee_id",
+        "use_case_id",
+        "work_type",
         "week_start_date",
         "hours_worked",
     ),
@@ -202,6 +216,7 @@ def simulate_week(
     simulate_sales(context)
     simulate_office_work(context)
     simulate_timesheets(context)
+    simulate_ai_work_items(context)
     simulate_bill(context)
     record_monthly_totals(context, _latest(context.rows))
     close_months(context)

@@ -13,10 +13,16 @@ from typing import Any
 import pandas as pd
 
 from sunstone.company_simulation.calendar import Week, is_working_day
-from sunstone.company_simulation.company import EMPLOYEES, MICRO_USD_PER_USD
+from sunstone.company_simulation.company import (
+    AI_ENABLEMENT_PROJECT_IDS,
+    EMPLOYEES,
+    MICRO_USD_PER_USD,
+)
 from sunstone.company_simulation.state import SimulationState
 from sunstone.company_simulation.use_cases import USE_CASE_BY_ID
 
+# The most hours a person logs in a week (timesheets.py draws weeks of 24 to 40 hours).
+MAXIMUM_WEEKLY_HOURS = 40.0
 # Divisions whose work happens only on working days (Customer Support also works weekends).
 OFFICE_DIVISIONS = ("DIV-SALES", "DIV-MKT", "DIV-ENG", "DIV-FINOPS")
 # The column each table's records are identified by.
@@ -29,6 +35,7 @@ TABLE_KEYS = {
     "defects": "defect_id",
     "payment_errors": "payment_error_id",
     "timesheet_entries": "timesheet_entry_id",
+    "ai_work_items": "work_item_id",
     # Tables without an ID column carry a record_key, not written: day and line for a charge,
     # month and division (and account) for the monthly tables.
     "billing_charges": "record_key",
@@ -113,14 +120,50 @@ def check_week(
                 if row[column] < 0:
                     problems.append(f"{table} {row['record_key']}: negative {column}")
 
-    entries = rows.get("timesheet_entries", [])
-    if sorted(entry["employee_id"] for entry in entries) != sorted(employee_ids):
-        problems.append(f"timesheet_entries: not one entry per person in week {week.label}")
+    problems += _check_timesheets(week, rows.get("timesheet_entries", []), employee_ids)
+
+    for item in rows.get("ai_work_items", []):
+        name = f"ai_work_items {item['work_item_id']}"
+        if not 0 < item["hours_worked"] <= MAXIMUM_WEEKLY_HOURS:
+            problems.append(f"{name}: {item['hours_worked']} hours")
+        if item["employee_id"] not in employee_ids:
+            problems.append(f"{name}: unknown employee {item['employee_id']}")
+        if item["use_case_id"] not in USE_CASE_BY_ID:
+            problems.append(f"{name}: unknown use case {item['use_case_id']}")
+    return problems
+
+
+def _check_timesheets(
+    week: Week, entries: list[dict[str, Any]], employee_ids: set[str]
+) -> list[str]:
+    """One entry per person and project; everyone has their usual project's entry (an AI
+    enablement entry is an extra one); and nobody's week adds up to more than 40 hours."""
+    problems = []
+    people_and_projects = [(entry["employee_id"], entry["project_id"]) for entry in entries]
+    if len(people_and_projects) != len(set(people_and_projects)):
+        problems.append(
+            f"timesheet_entries: more than one entry per person and project in week {week.label}"
+        )
+    usual_entries = [
+        entry["employee_id"]
+        for entry in entries
+        if entry["project_id"] not in AI_ENABLEMENT_PROJECT_IDS
+    ]
+    if sorted(usual_entries) != sorted(employee_ids):
+        problems.append(
+            f"timesheet_entries: not one usual-project entry per person in week {week.label}"
+        )
+    hours_by_person: dict[str, float] = {}
     for entry in entries:
-        if not 0 <= entry["hours_worked"] <= 40:
+        if entry["hours_worked"] < 0:
             problems.append(
                 f"timesheet_entries {entry['timesheet_entry_id']}: {entry['hours_worked']} hours"
             )
+        person = entry["employee_id"]
+        hours_by_person[person] = hours_by_person.get(person, 0.0) + entry["hours_worked"]
+    for person, hours in hours_by_person.items():
+        if hours > MAXIMUM_WEEKLY_HOURS:
+            problems.append(f"timesheet_entries: {person} logged {hours} hours in {week.label}")
     return problems
 
 

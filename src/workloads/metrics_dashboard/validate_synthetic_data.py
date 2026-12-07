@@ -26,6 +26,7 @@ TABLE_NAMES = [
     "projects",
     "employees",
     "timesheet_entries",
+    "ai_work_items",
     "tasks",
     "ai_usage_events",
     "billing_charges",
@@ -81,11 +82,18 @@ def check_keys_join(tables: dict[str, pd.DataFrame]) -> None:
     assert employees.groupby("division_id").size().eq(2).all(), (
         "every division should have 2 employees"
     )
-    assert len(divisions) == 5 and len(projects) == 4 and len(employees) == 10
+    # Four division projects, and two AI enablement projects for time spent on AI itself.
+    assert len(divisions) == 5 and len(projects) == 6 and len(employees) == 10
     assert len(tables["use_cases"]) == 10
-    for table_name in ["timesheet_entries", "tasks", "ai_usage_events", "sales_deals"]:
+    for table_name in [
+        "timesheet_entries",
+        "ai_work_items",
+        "tasks",
+        "ai_usage_events",
+        "sales_deals",
+    ]:
         assert tables[table_name]["employee_id"].isin(employees["employee_id"]).all(), table_name
-    for table_name in ["timesheet_entries", "tasks", "sales_deals"]:
+    for table_name in ["timesheet_entries", "ai_work_items", "tasks", "sales_deals"]:
         assert tables[table_name]["project_id"].isin(projects["project_id"]).all(), table_name
     assert tasks["division_id"].isin(divisions["division_id"]).all()
     assert tasks["use_case_id"].isin(tables["use_cases"]["use_case_id"]).all()

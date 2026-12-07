@@ -22,6 +22,7 @@ import pandas as pd
 import value_calculations
 
 from sunstone.ai_services import is_ai_service
+from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
 
 logger = logging.getLogger("ai_value_metrics")
 
@@ -35,6 +36,7 @@ TABLE_NAMES = [
     "projects",
     "employees",
     "timesheet_entries",
+    "ai_work_items",
     "tasks",
     "ai_usage_events",
     "billing_charges",
@@ -146,10 +148,12 @@ def prepare_input_tables(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFr
 
 def project_id_by_division(tables: dict[str, pd.DataFrame]) -> pd.Series:
     """The project each division works on. Division-level money can only be shown by project
-    because, in this data, every division works on exactly one project."""
-    staffing = tables["timesheet_entries"].merge(
-        tables["employees"], on="employee_id", validate="m:1"
-    )
+    because, in this data, every division works on exactly one project. The AI enablement
+    projects, where people from every division log training and looking after the AI tools,
+    are no division's own project, so they are left out."""
+    timesheets = tables["timesheet_entries"]
+    usual_entries = timesheets[~timesheets["project_id"].isin(AI_ENABLEMENT_PROJECT_IDS)]
+    staffing = usual_entries.merge(tables["employees"], on="employee_id", validate="m:1")
     division_projects = staffing[["division_id", "project_id"]].drop_duplicates()
     assert division_projects["division_id"].is_unique, (
         "A division works on more than one project, so division-level savings can no longer be "
