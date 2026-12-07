@@ -21,7 +21,9 @@ from pathlib import Path
 import pandas as pd
 import value_calculations
 
-from sunstone.ai_services import is_ai_service
+# Which charges are AI is defined once, with the total cost of AI.
+from total_cost_of_ai import AI_SEAT_SERVICE_NAME, ai_charges
+
 from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
 
 logger = logging.getLogger("ai_value_metrics")
@@ -48,7 +50,6 @@ TABLE_NAMES = [
 ]
 
 UNTAGGED_GROUP = "Untagged"
-AI_SEAT_SERVICE_NAME = "AI Assistant Seats"
 
 
 # --------------------------------------------------------------------------
@@ -195,39 +196,6 @@ def total_by_group(
 # --------------------------------------------------------------------------
 # Panel 1: AI spend
 # --------------------------------------------------------------------------
-def ai_charges(charges: pd.DataFrame) -> pd.Series:
-    """Whether each charge is for an AI service, as True or False per row.
-
-    What counts as AI is defined once, in sunstone.ai_services: by ServiceCategory, or by
-    name for services such as Amazon Bedrock that AWS files under "Other".
-    """
-    return pd.Series(
-        [
-            is_ai_service(category, name)
-            for category, name in zip(
-                charges["ServiceCategory"].where(charges["ServiceCategory"].notna(), None),
-                charges["ServiceName"],
-                strict=True,
-            )
-        ],
-        index=charges.index,
-        dtype=bool,
-    )
-
-
-def charges_supporting_ai(charges: pd.DataFrame) -> pd.Series:
-    """Whether each charge is for a cloud service that supports AI, as True or False per row.
-
-    A cloud service supports AI when its charge is allocated to an AI use case but the service
-    is not an AI service itself: the function that calls the model, the storage, queues and
-    logs around it. The FinOps Foundation's total cost of AI counts these as shared or
-    use-case infrastructure (docs/total_cost_of_ai_plan.md). Every use case in Sunstone is an
-    AI use case, so a charge with a use case (its own use_case tag, or an allocation rule's)
-    belongs to one.
-    """
-    return charges["use_case_id"].notna() & ~ai_charges(charges)
-
-
 def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """AI-period charges, split into AI seats, AI usage and cloud."""
     charges = tables["billing_charges"]

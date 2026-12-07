@@ -12,6 +12,9 @@ Terms:
 - **With AI** means the AI-supported group; **without AI** means the comparison group (the
   holdout) of the same task types and months, in the AI period.
 - **AI spend** is billed cost (FOCUS BilledCost) of AI usage and AI seats.
+- **AI cost**, in "savings minus AI cost", is the **total cost of AI**: AI spend, cloud services
+  that support AI (billed cost) and staff time on AI (staff cost), as total_cost_of_ai.py
+  defines it.
 
 Money is float64 here, rounded to whole dollars only for display.
 """
@@ -26,6 +29,7 @@ from itertools import permutations, product
 
 import numpy as np
 import pandas as pd
+import total_cost_of_ai as tca
 
 from sunstone.company_simulation.use_cases import (
     CUSTOMER_RENEWAL_GROUP,
@@ -40,7 +44,6 @@ AI_PERIOD = "ai_period"
 WITH_AI = "ai_supported"
 WITHOUT_AI = "holdout"
 UNIT_STATUSES = ("first_time", "after_rework")
-AI_SEAT_SERVICE_NAME = "AI Assistant Seats"
 
 SEAT_SPLIT_BY_REQUESTS = "by AI requests"
 SEAT_SPLIT_EQUAL = "equal split"
@@ -91,7 +94,7 @@ def seat_costs(tables: dict[str, pd.DataFrame], method: str) -> pd.DataFrame:
     zero, and the method_used column says which method produced each figure.
     """
     charges = tables["billing_charges"]
-    seats = charges[charges["ServiceName"] == AI_SEAT_SERVICE_NAME].copy()
+    seats = charges[charges["ServiceName"] == tca.AI_SEAT_SERVICE_NAME].copy()
     seats["employee_id"] = seats["Tags"].map(lambda tags: json.loads(tags)["employee"])
     seats["month"] = pd.to_datetime(seats["BillingPeriodStart"]).dt.tz_localize(None)
     seats = seats.groupby(["employee_id", "month"], as_index=False)["BilledCost"].sum()
@@ -479,9 +482,12 @@ def _per_piece_in_reruns(rows: pd.DataFrame, rng: np.random.Generator) -> dict[s
 def _savings_of_use_case(
     use_case_id: str,
     work: pd.DataFrame,
-    ai_spend_usd: float,
+    cost_of_ai: pd.Series,
     rng: np.random.Generator,
 ) -> dict:
+    """cost_of_ai: the use case's row of total_cost_of_ai_by_use_case."""
+    ai_spend_usd = float(cost_of_ai[tca.AI_SEATS] + cost_of_ai[tca.AI_MODEL_USAGE])
+    total_cost_of_ai_usd = float(cost_of_ai.sum())
     with_ai = _work_of_group(work, use_case_id, WITH_AI)
     without_ai = _work_of_group(work, use_case_id, WITHOUT_AI)
     pieces_with_ai = int(with_ai["is_piece"].sum())
@@ -496,9 +502,10 @@ def _savings_of_use_case(
     other_savings = extra_amount_caught(
         with_ai_per_piece["caught_usd"], without_ai_per_piece["caught_usd"], pieces_with_ai
     )
-    savings_minus_ai_cost = staff_time_saved + other_savings - ai_spend_usd
+    savings_minus_ai_cost = staff_time_saved + other_savings - total_cost_of_ai_usd
 
-    # AI spend comes from the bill, so it stays fixed; only the comparison is re-run.
+    # The total cost of AI comes from the bill, timesheets and Jira, so it stays fixed; only the
+    # comparison is re-run.
     with_ai_reruns = _per_piece_in_reruns(with_ai, rng)
     without_ai_reruns = _per_piece_in_reruns(without_ai, rng)
     savings_minus_ai_cost_reruns = (
@@ -508,7 +515,7 @@ def _savings_of_use_case(
         + extra_amount_caught(
             with_ai_reruns["caught_usd"], without_ai_reruns["caught_usd"], pieces_with_ai
         )
-        - ai_spend_usd
+        - total_cost_of_ai_usd
     )
     share = share_of_reruns_agreeing(savings_minus_ai_cost, savings_minus_ai_cost_reruns)
     how_sure_label = how_sure(share)
@@ -521,7 +528,8 @@ def _savings_of_use_case(
         "hours_saved": float(hours_saved),
         "staff_time_saved_usd": float(staff_time_saved),
         "other_savings_usd": float(other_savings),
-        "ai_spend_usd": float(ai_spend_usd),
+        "ai_spend_usd": ai_spend_usd,
+        "total_cost_of_ai_usd": total_cost_of_ai_usd,
         "savings_minus_ai_cost_usd": float(savings_minus_ai_cost),
         "share_of_reruns_agreeing": share,
         "how_sure": how_sure_label,
@@ -529,23 +537,42 @@ def _savings_of_use_case(
     }
 
 
+def total_cost_of_ai_by_use_case(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Each use case's total cost of AI, one column per cost category
+    (total_cost_of_ai.cost_by_use_case): AI seats split by each person's AI requests, AI model
+    usage by the AI usage on each use case's tasks, and shared costs by share of AI spend."""
+    return _total_cost_of_ai_by_use_case(tables, pieces_of_work(tables))
+
+
+def _total_cost_of_ai_by_use_case(
+    tables: dict[str, pd.DataFrame], work: pd.DataFrame
+) -> pd.DataFrame:
+    # Usage on every task counts, including tasks still in progress at the data's cut-off.
+    seat_split = (
+        seat_costs(tables, SEAT_SPLIT_BY_REQUESTS).groupby("use_case_id")["seat_cost_usd"].sum()
+    )
+    return tca.cost_by_use_case(
+        tca.total_cost_of_ai(tables),
+        tables["use_cases"]["use_case_id"].tolist(),
+        seat_cost_by_use_case=seat_split,
+        usage_cost_by_use_case=work.groupby("use_case_id")["ai_usage_cost_usd"].sum(),
+    )
+
+
 def use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Questions 2 and 3, one row per use case over the AI period: hours saved, staff time saved,
-    other savings, AI spend, savings minus AI cost, how sure we are, and the verdict.
+    other savings, AI spend, the total cost of AI, savings minus AI cost, how sure we are, and
+    the verdict.
 
-    AI spend is the billed cost of the AI usage on the use case's tasks, including tasks still in
-    progress, and its share of AI seats, split between use cases by AI requests. Every use case
-    is measured the same way, against its comparison group.
+    AI spend is the use case's share of the bill's AI seats (split by AI requests) and AI model
+    usage (split by the AI usage on its tasks, including tasks still in progress). The total
+    cost of AI adds cloud services that support it, staff time on it, and its share of shared
+    costs (total_cost_of_ai.py). Savings minus AI cost subtracts the total cost of AI. Every use
+    case is measured the same way, against its comparison group.
     """
     started = time.perf_counter()
     work = pieces_of_work(tables)
-    # Usage on every task counts, including tasks still in progress at the data's cut-off.
-    seat_share = (
-        seat_costs(tables, SEAT_SPLIT_BY_REQUESTS).groupby("use_case_id")["seat_cost_usd"].sum()
-    )
-    ai_spend = (
-        work.groupby("use_case_id")["ai_usage_cost_usd"].sum().add(seat_share, fill_value=0.0)
-    )
+    cost_of_ai = _total_cost_of_ai_by_use_case(tables, work)
     use_cases = tables["use_cases"]
     other_savings_kind = other_savings_kind_by_use_case(tables)
     rng = np.random.default_rng(BOOTSTRAP_SEED)
@@ -553,7 +580,7 @@ def use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     for use_case_id, division_id in zip(
         use_cases["use_case_id"], use_cases["division"], strict=True
     ):
-        row = _savings_of_use_case(use_case_id, work, float(ai_spend.get(use_case_id, 0.0)), rng)
+        row = _savings_of_use_case(use_case_id, work, cost_of_ai.loc[use_case_id], rng)
         rows.append(
             {
                 "use_case_id": use_case_id,
@@ -564,8 +591,9 @@ def use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         )
         logger.info(
             "%s: %d pieces of work with AI and %d without; %.0f hours saved; staff time saved "
-            "$%.0f, other savings $%.0f, AI spend $%.0f (billed cost): savings minus AI cost "
-            "$%.0f. %s (%s: %.0f%% of %d re-runs agree).",
+            "$%.0f, other savings $%.0f, AI spend $%.0f (billed cost), total cost of AI $%.0f "
+            "(billed and staff cost): savings minus AI cost $%.0f. %s (%s: %.0f%% of %d "
+            "re-runs agree).",
             use_case_id,
             row["pieces_with_ai"],
             row["pieces_without_ai"],
@@ -573,6 +601,7 @@ def use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
             row["staff_time_saved_usd"],
             row["other_savings_usd"],
             row["ai_spend_usd"],
+            row["total_cost_of_ai_usd"],
             row["savings_minus_ai_cost_usd"],
             row["verdict"],
             row["how_sure"].lower(),

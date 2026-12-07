@@ -52,7 +52,10 @@ def task(task_id: str, **values) -> dict:
 
 
 def example_tables(tasks: list[dict], usage: dict[str, float] | None = None) -> dict:
-    """One employee at $50 an hour, with a $40 AI seat in May 2026."""
+    """One employee at $50 an hour, with a $40 AI seat in May 2026. The AI vendor bills the
+    usage in one charge, and there is no other cost of AI: no supporting cloud services and no
+    staff time on AI."""
+    usage = usage or {}
     return {
         "use_cases": use_cases(),
         "employees": pd.DataFrame(
@@ -60,15 +63,24 @@ def example_tables(tasks: list[dict], usage: dict[str, float] | None = None) -> 
         ),
         "tasks": pd.DataFrame(tasks),
         "ai_usage_events": pd.DataFrame(
-            {"task_id": list((usage or {}).keys()), "usage_cost_usd": list((usage or {}).values())}
+            {"task_id": list(usage.keys()), "usage_cost_usd": list(usage.values())}
         ),
         "billing_charges": pd.DataFrame(
             {
-                "ServiceName": ["AI Assistant Seats"],
-                "Tags": ['{"division":"DIV-X","employee":"EMP-1"}'],
-                "BillingPeriodStart": ["2026-05-01T00:00:00Z"],
-                "BilledCost": [40.0],
+                "ServiceCategory": ["AI and Machine Learning", "AI and Machine Learning"],
+                "ServiceName": ["AI Assistant Seats", "Model API"],
+                "Tags": ['{"division":"DIV-X","employee":"EMP-1"}', '{"division":"DIV-X"}'],
+                "BillingPeriodStart": ["2026-05-01T00:00:00Z", "2026-05-01T00:00:00Z"],
+                "charge_period_start": [MAY, MAY],
+                "use_case_id": [None, None],
+                "BilledCost": [40.0, sum(usage.values())],
             }
+        ),
+        "timesheet_entries": pd.DataFrame(
+            columns=["employee_id", "project_id", "week_start_date", "hours_worked"]
+        ),
+        "ai_work_items": pd.DataFrame(
+            columns=["employee_id", "use_case_id", "week_start_date", "hours_worked"]
         ),
     }
 

@@ -1,4 +1,5 @@
-"""Spend: what we spend on AI, where, and whether it is growing.
+"""Spend: what we spend on AI, where, and whether it is growing, and the total cost of AI by
+cost category, team and use case.
 
 The only page with filters: months, divisions and providers, in the sidebar. Every other page
 covers the whole company and every provider since AI started.
@@ -9,6 +10,8 @@ import dashboard_data
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import value_calculations
+from ai_value_charts import WHOLE_DOLLAR, build_total_cost_of_ai_by_team_chart
 from page_sections import (
     PLOTLY_CHART_CONFIG,
     SINGLE_PANEL_CHART_HEIGHT,
@@ -116,6 +119,55 @@ if ai_credits_usd:
         "credits, the monthly and service views below show AI usage without them."
     )
 
+st.subheader(f"Total cost of AI by team and cost category, {filters.range_label}")
+st.caption(
+    "Billed cost of AI seats, AI model usage and cloud services that support AI, from "
+    f"{filters.providers_label}, and staff cost of staff time on AI (hours from timesheets and "
+    f"Jira at each person's hourly cost), {filters.range_label}. A team's figures are the sum "
+    "of its use cases. Costs that all use cases share (training, looking after the AI tools, "
+    "and cloud services for no one use case) are spread by each use case's share of AI spend. "
+    "The cost basis choice above does not apply here."
+)
+cost_of_ai_by_use_case = value_calculations.total_cost_of_ai_by_use_case(spend_tables)
+cost_of_ai_by_team = dashboard_data.total_cost_of_ai_by_team(cost_of_ai_by_use_case, spend_tables)
+if cost_of_ai_by_team.to_numpy().sum() < WHOLE_DOLLAR:
+    st.info(f"There is no cost of AI in {filters.range_label}.")
+else:
+    st.plotly_chart(
+        build_total_cost_of_ai_by_team_chart(cost_of_ai_by_team, SINGLE_PANEL_CHART_HEIGHT),
+        theme=None,
+        config=PLOTLY_CHART_CONFIG,
+        key="spend-total-cost-of-ai-by-team",
+    )
+    dollars = {
+        column: st.column_config.NumberColumn(f"{column} (USD)", format="%,.0f")
+        for column in cost_of_ai_by_team.index
+    }
+    st.dataframe(
+        dashboard_data.cost_category_by_team(cost_of_ai_by_team),
+        hide_index=True,
+        column_config={
+            **dollars,
+            dashboard_data.TOTAL_COST_OF_AI: st.column_config.NumberColumn(
+                f"{dashboard_data.TOTAL_COST_OF_AI} (USD)", format="%,.0f"
+            ),
+        },
+    )
+
+    st.subheader(f"Total cost of AI by use case and cost category, {filters.range_label}")
+    st.caption(
+        f"The same costs as above, {filters.range_label}, one row per use case of the chosen "
+        "teams. Billed cost and staff cost, as above."
+    )
+    st.dataframe(
+        dashboard_data.total_cost_of_ai_by_use_case(cost_of_ai_by_use_case, spend_tables),
+        hide_index=True,
+        column_config={
+            column: st.column_config.NumberColumn(f"{column} (USD)", format="%,.0f")
+            for column in [*cost_of_ai_by_use_case.columns, dashboard_data.TOTAL_COST_OF_AI]
+        },
+    )
+
 st.subheader(f"Spend by month: AI and other cloud, {filters.range_label}")
 st.caption(f"{cost_basis}, {filters.range_label}, {filters.providers_label}.")
 monthly = dashboard_data.monthly_spend(charges, cost_basis)
@@ -165,4 +217,4 @@ else:
 
 with st.expander(f"The charges behind this page ({len(charges):,} rows)"):
     st.dataframe(charges, hide_index=True)
-dashboard_data.show_sql("billing_charges")
+dashboard_data.show_sql("billing_charges", "timesheet_entries", "ai_work_items")

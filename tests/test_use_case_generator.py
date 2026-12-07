@@ -75,14 +75,16 @@ def test_every_use_case_gets_savings_a_verdict_and_how_sure() -> None:
         vc.COSTS_MORE_THAN_IT_SAVES,
         vc.TOO_EARLY_TO_TELL,
     }
-    # Savings minus AI cost is staff time saved plus other savings, less AI spend.
+    # Savings minus AI cost is staff time saved plus other savings, less the total cost of AI,
+    # which is more than AI spend: it adds supporting cloud services and staff time on AI.
     assert savings["savings_minus_ai_cost_usd"].to_numpy() == pytest.approx(
         (
             savings["staff_time_saved_usd"]
             + savings["other_savings_usd"]
-            - savings["ai_spend_usd"]
+            - savings["total_cost_of_ai_usd"]
         ).to_numpy()
     )
+    assert (savings["total_cost_of_ai_usd"] > savings["ai_spend_usd"]).all()
     # Only invoice checking and code review have an other saving.
     with_other_savings = savings.loc[
         savings["other_savings_kind"] != NO_OTHER_SAVINGS, "use_case_id"

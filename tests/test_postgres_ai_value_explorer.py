@@ -37,6 +37,9 @@ DEFAULT_MONTHS = "June to November 2026"
 PROVIDERS = "AWS, Example AI Vendor and Google Cloud"
 # AI seats and AI usage over the AI period, from billing_charges.csv.
 AI_SPEND_TILE = "$18,071"
+# AI spend, cloud services that support AI and staff time on AI over the AI period, from
+# billing_charges.csv, timesheet_entries.csv and ai_work_items.csv.
+TOTAL_COST_OF_AI = "$37,574"
 # The pages that answer for the whole company, with no filters, besides the Summary.
 ANSWERS_PAGES = [
     "app_pages/use_cases.py",
@@ -97,7 +100,8 @@ def test_the_summary_answers_the_five_questions_for_the_whole_company(explorer) 
         for sentence in sentences
     )
     assert any(
-        sentence.startswith(f"We spent **{AI_SPEND_TILE}** on AI (billed cost) from {AI_PERIOD}")
+        sentence.startswith(f"The total cost of AI from {AI_PERIOD} was **{TOTAL_COST_OF_AI}**")
+        and f"**{AI_SPEND_TILE}** of AI seats and model usage (billed cost)" in sentence
         for sentence in sentences
     )
     # Every chart says which cost type, period and providers it covers.

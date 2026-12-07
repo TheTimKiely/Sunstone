@@ -17,6 +17,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import total_cost_of_ai as tca
 import value_calculations as vc
 from ai_value_metrics import UNTAGGED_GROUP, PanelData, format_amount
 
@@ -348,11 +349,16 @@ SAVED_COLOUR = GAIN_COLOUR
 COST_MORE_COLOUR = LOSS_COLOUR
 TOO_EARLY_COLOUR = UNTAGGED_COLOUR
 WHOLE_DOLLAR = 0.5  # amounts smaller than this round to $0
-
-
-def colour_by_team(team_names: list[str]) -> dict[str, str]:
-    """One colour per team, in the company's reporting order, as in GROUP_COLOURS."""
-    return dict(zip(team_names, GROUP_COLOURS, strict=False))
+# One colour per cost category, in the order the legend shows them: cool colours for what the
+# bills charge (billed cost), warm colours for staff time (staff cost).
+COLOUR_BY_COST_CATEGORY = {
+    tca.AI_SEATS: "#2a78d6",
+    tca.AI_MODEL_USAGE: "#0f8fa8",
+    tca.CLOUD_SUPPORTING_AI: "#6250d6",
+    tca.STAFF_TIME_TRAINING: "#eda100",
+    tca.STAFF_TIME_LOOKING_AFTER_TOOLS: "#eb6834",
+    tca.STAFF_TIME_USE_CASES: "#8a5a2b",
+}
 
 
 def _colour_by_sign(amounts: pd.Series) -> list[str]:
@@ -398,36 +404,73 @@ def _signed_bar_chart(
     return figure
 
 
-def build_ai_spend_by_month_chart(
-    spend: pd.DataFrame, team_names: list[str], chart_height: int
-) -> go.Figure:
-    """Question 1: AI spend (billed cost) by month, stacked by team. spend has the columns
-    Month, Team and AI spend (USD); a team not in team_names (AI charges not tied to a team)
-    is grey."""
-    colours = colour_by_team(team_names)
-    teams_in_order = [team for team in team_names if team in set(spend["Team"])]
-    teams_in_order += sorted(set(spend["Team"]) - set(teams_in_order))
+def _cost_category_bar(category: str, **bar: object) -> go.Bar:
+    """One cost category's bars, in its colour, its cost type in the hover text."""
+    return go.Bar(
+        name=category,
+        marker={
+            "color": COLOUR_BY_COST_CATEGORY[category],
+            "line": {"color": SURFACE_COLOUR, "width": GAP_BETWEEN_SEGMENTS},
+        },
+        **bar,
+    )
+
+
+def build_total_cost_of_ai_by_month_chart(costs: pd.DataFrame, chart_height: int) -> go.Figure:
+    """Question 1: the total cost of AI by month, stacked by cost category. costs has the
+    columns Month, Cost category and Amount (USD)."""
     figure = go.Figure()
-    for team in teams_in_order:
-        rows = spend[spend["Team"] == team]
-        if abs(rows["AI spend (USD)"].sum()) < WHOLE_DOLLAR:
-            continue  # nothing to draw, so no legend entry; the page's caption gives the amount
+    for category in COLOUR_BY_COST_CATEGORY:
+        rows = costs[costs["Cost category"] == category]
+        if abs(rows["Amount (USD)"].sum()) < WHOLE_DOLLAR:
+            continue  # nothing to draw, so no legend entry
+        cost_type = tca.COST_TYPE_BY_CATEGORY[category].lower()
         figure.add_trace(
-            go.Bar(
+            _cost_category_bar(
+                category,
                 x=rows["Month"],
-                y=rows["AI spend (USD)"],
-                name=team,
-                marker={
-                    "color": colours.get(team, UNTAGGED_COLOUR),
-                    "line": {"color": SURFACE_COLOUR, "width": GAP_BETWEEN_SEGMENTS},
-                },
-                hovertemplate=f"<b>{team}</b><br>%{{x|%B %Y}}: $%{{y:,.0f}}<extra></extra>",
+                y=rows["Amount (USD)"],
+                hovertemplate=f"<b>{category}</b> ({cost_type})<br>%{{x|%B %Y}}: "
+                "$%{y:,.0f}<extra></extra>",
             )
         )
     apply_shared_layout(figure, chart_height, show_legend=True)
     figure.update_layout(barmode="relative", bargap=0.35)
     figure.update_xaxes(dtick="M1", tickformat="%b %Y")
-    figure.update_yaxes(tickformat="$,.0f", title="AI spend, billed cost (USD)")
+    figure.update_yaxes(tickformat="$,.0f", title="Total cost of AI (USD)")
+    return figure
+
+
+def build_total_cost_of_ai_by_team_chart(by_team: pd.DataFrame, chart_height: int) -> go.Figure:
+    """Each team's total cost of AI, one bar per team, stacked by cost category. by_team has one
+    row per team (its name as the index) and one column per cost category."""
+    figure = go.Figure()
+    for category in COLOUR_BY_COST_CATEGORY:
+        if abs(by_team[category].sum()) < WHOLE_DOLLAR:
+            continue
+        cost_type = tca.COST_TYPE_BY_CATEGORY[category].lower()
+        figure.add_trace(
+            _cost_category_bar(
+                category,
+                y=by_team.index,
+                x=by_team[category],
+                orientation="h",
+                hovertemplate=f"<b>%{{y}}</b><br>{category} ({cost_type}): "
+                "$%{x:,.0f}<extra></extra>",
+            )
+        )
+    apply_shared_layout(figure, chart_height, show_legend=True)
+    # The legend goes above the bars, clear of the axis title beneath them.
+    figure.update_layout(
+        barmode="relative",
+        bargap=0.35,
+        legend={"y": 1.0, "yanchor": "bottom", "x": 0.5, "xanchor": "center"},
+        margin={"t": 60},
+    )
+    figure.update_xaxes(
+        tickformat="$,.0f", title="Total cost of AI (USD)", showgrid=True, gridcolor=GRID_COLOUR
+    )
+    figure.update_yaxes(autorange="reversed", showgrid=False)  # first team at the top
     return figure
 
 
@@ -448,7 +491,8 @@ def build_hours_saved_by_team_chart(hours: pd.DataFrame, chart_height: int) -> g
 def build_savings_minus_ai_cost_chart(
     savings: pd.DataFrame, colour_by_verdict: dict[str, str], chart_height: int
 ) -> go.Figure:
-    """Question 3: savings minus AI cost per use case, largest first, coloured by verdict.
+    """Question 3: savings minus the total cost of AI per use case, largest first, coloured by
+    verdict.
 
     savings has the columns Use case, savings_minus_ai_cost_usd and verdict;
     colour_by_verdict gives each verdict its colour, and the legend shows them in that order.
@@ -472,7 +516,7 @@ def build_savings_minus_ai_cost_chart(
         legend={"y": 1.0, "yanchor": "bottom", "x": 0.5, "xanchor": "center"},
         margin={"t": 40},
     )
-    figure.update_xaxes(tickformat="$,.0f", title="Savings minus AI cost (USD)")
+    figure.update_xaxes(tickformat="$,.0f", title="Savings minus the total cost of AI (USD)")
     return figure
 
 

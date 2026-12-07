@@ -22,16 +22,30 @@ sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
 import ai_value_metrics as metrics  # noqa: E402
 import answers  # noqa: E402
 import dashboard_data  # noqa: E402
+import total_cost_of_ai as tca  # noqa: E402
 import value_calculations as vc  # noqa: E402
 
 EXAMPLE_COMPANY = REPO_ROOT / "tests" / "data" / "example_company"
 
 
 # --- The sentences --------------------------------------------------------------------------
-def test_spend_sentence_gives_the_total_and_a_month() -> None:
-    assert answers.spend_sentence(7_000.0, 7, "May to November 2026") == (
-        "We spent **$7,000** on AI (billed cost) from May to November 2026, about **$1,000** "
-        "a month."
+def test_spend_sentence_gives_the_total_cost_of_ai_a_month_and_its_three_parts() -> None:
+    total_by_cost_category = pd.Series(
+        {
+            tca.AI_SEATS: 1_000.0,
+            tca.AI_MODEL_USAGE: 2_000.0,
+            tca.CLOUD_SUPPORTING_AI: 500.0,
+            tca.STAFF_TIME_TRAINING: 1_000.0,
+            tca.STAFF_TIME_LOOKING_AFTER_TOOLS: 500.0,
+            tca.STAFF_TIME_USE_CASES: 2_000.0,
+        }
+    )
+
+    assert answers.spend_sentence(total_by_cost_category, 7, "May to November 2026") == (
+        "The total cost of AI from May to November 2026 was **$7,000**, about **$1,000** a "
+        "month: **$3,000** of AI seats and model usage (billed cost), **$500** of cloud "
+        "services that support AI (billed cost), and **$3,500** of staff time on AI (staff "
+        "cost)."
     )
 
 
@@ -60,7 +74,7 @@ def test_savings_sentence_counts_verdicts_by_how_sure() -> None:
     assert answers.savings_sentence(verdicts, 1_234.0) == (
         "Of our 5 AI use cases, **2** clearly pay for themselves, **1** likely pays for itself, "
         "**1** clearly costs more than it saves, and for **1** it is too early to tell. "
-        "Together they saved **$1,234** more than the AI cost."
+        "Together they saved **$1,234** more than the total cost of AI."
     )
 
 
@@ -69,7 +83,8 @@ def test_savings_sentence_when_ai_costs_more_than_it_saves() -> None:
 
     assert answers.savings_sentence(verdicts, -500.0) == (
         "Of our 2 AI use cases, **2** clearly cost more than they save. "
-        "Together they cost **$500** more than they saved."
+        "Together they cost **$500** more than they saved, once the total cost of AI is "
+        "counted."
     )
 
 
@@ -157,8 +172,8 @@ def test_use_case_sentence_gives_time_per_piece_and_whether_it_pays() -> None:
 
     assert answers.use_case_sentence(use_case) == (
         "A piece of work took **1.25 hours** with AI and **2.00 hours** without (1,200 and 300 "
-        "pieces of work). Savings minus AI cost: **$4,321**. It pays for itself, and that is "
-        "clear: 97% of re-runs agree."
+        "pieces of work). Savings minus the total cost of AI: **$4,321**. It pays for itself, "
+        "and that is clear: 97% of re-runs agree."
     )
     too_early = use_case.copy()
     too_early[["share_of_reruns_agreeing", "how_sure", "verdict"]] = [
@@ -223,10 +238,6 @@ def test_ai_spend_is_the_billed_cost_of_ai_charges_in_the_ai_period(five_answers
         charges.loc[metrics.ai_charges(charges), "BilledCost"].sum()
     )
     assert five_answers.period_label == vc.ai_period_label(tables)
-    assert (
-        five_answers.months_of_ai_spend
-        == five_answers.ai_spend_by_month_and_team["Month"].nunique()
-    )
 
 
 def test_every_dollar_of_ai_spend_is_in_a_use_case(five_answers) -> None:
@@ -237,21 +248,51 @@ def test_every_dollar_of_ai_spend_is_in_a_use_case(five_answers) -> None:
     )
 
 
-def test_savings_minus_ai_cost_is_savings_less_the_billed_ai_spend(five_answers) -> None:
+def test_the_total_cost_of_ai_adds_supporting_cloud_and_staff_time_to_ai_spend(
+    five_answers,
+) -> None:
+    tables = dashboard_data.in_ai_period(metrics.load_input_tables(EXAMPLE_COMPANY))
+    hourly_cost = tables["employees"].set_index("employee_id")["loaded_hourly_rate_usd"]
+    timesheets = tables["timesheet_entries"]
+    on_ai = timesheets[timesheets["project_id"].isin(["PRJ-AI-01", "PRJ-AI-02"])]
+    work_items = tables["ai_work_items"]
+    staff_cost = (on_ai["hours_worked"] * on_ai["employee_id"].map(hourly_cost)).sum() + (
+        work_items["hours_worked"] * work_items["employee_id"].map(hourly_cost)
+    ).sum()
+    charges = tables["billing_charges"]
+    supporting = charges["use_case_id"].notna() & ~metrics.ai_charges(charges)
+    supporting_cloud = charges.loc[supporting, "BilledCost"].sum()
+    totals = five_answers.total_cost_of_ai_by_category
+
+    assert staff_cost > 0 and supporting_cloud > 0
+    assert totals[tca.CLOUD_SUPPORTING_AI] == pytest.approx(supporting_cloud)
+    assert five_answers.total_cost_of_ai_usd == pytest.approx(
+        five_answers.ai_spend_usd + supporting_cloud + staff_cost
+    )
+
+
+def test_the_use_cases_add_up_to_the_total_cost_of_ai(five_answers) -> None:
+    # Shared costs are spread across the use cases, so nothing is left over.
+    assert five_answers.savings["total_cost_of_ai_usd"].sum() == pytest.approx(
+        five_answers.total_cost_of_ai_usd
+    )
+    assert five_answers.total_cost_of_ai_by_use_case.to_numpy().sum() == pytest.approx(
+        five_answers.total_cost_of_ai_usd
+    )
+
+
+def test_savings_minus_ai_cost_is_savings_less_the_total_cost_of_ai(five_answers) -> None:
     savings = five_answers.savings
     assert five_answers.savings_minus_ai_cost_usd == pytest.approx(
         savings["staff_time_saved_usd"].sum()
         + savings["other_savings_usd"].sum()
-        - five_answers.ai_spend_usd
+        - five_answers.total_cost_of_ai_usd
     )
 
 
 def test_the_charts_add_up_to_the_sentences(five_answers) -> None:
     assert five_answers.hours_saved_by_team["Hours saved"].sum() == pytest.approx(
         five_answers.hours_saved
-    )
-    assert five_answers.ai_spend_by_month_and_team["AI spend (USD)"].sum() == pytest.approx(
-        five_answers.ai_spend_usd
     )
     by_month = five_answers.cash_saved_by_month_and_team
     assert by_month["All teams"].sum() == pytest.approx(five_answers.cash["cash_saved_usd"].sum())

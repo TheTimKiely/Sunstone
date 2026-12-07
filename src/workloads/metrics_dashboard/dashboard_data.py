@@ -7,7 +7,7 @@ tables are read once and cached.
   worked this out) always cover the whole company and every provider, since AI started
   (whole_company_in_ai_period, five_answers).
 - The Spend page alone has filters, applied cheaply on each rerun:
-  - Months: limits spend and AI usage to the chosen months.
+  - Months: limits spend, AI usage and staff time on AI to the chosen months.
   - Divisions: limits which divisions (and their projects) the panels show.
   - Providers: limits the bill to the chosen providers (FOCUS ProviderName).
 
@@ -24,6 +24,7 @@ import ai_value_metrics as metrics
 import answers
 import pandas as pd
 import streamlit as st
+import total_cost_of_ai as tca
 import value_calculations
 
 from sunstone import company_tables, cost_allocation, db, provenance, reporting
@@ -194,7 +195,7 @@ COST_BASIS_HELP = (
     "Usage charges only, which is what the usage will cost once credits run out."
 )
 AI_SPEND = "AI"
-CLOUD_SUPPORTING_AI_SPEND = "Cloud services that support AI"
+CLOUD_SUPPORTING_AI_SPEND = tca.CLOUD_SUPPORTING_AI
 OTHER_CLOUD_SPEND = "Other cloud"
 # FOCUS ChargeCategory of a credit: a negative charge that pays for usage (free credits).
 CHARGE_CATEGORY_CREDIT = "Credit"
@@ -203,11 +204,11 @@ CHARGE_CATEGORY_CREDIT = "Credit"
 def spend_kind(charges: pd.DataFrame) -> pd.Series:
     """Each charge's kind: AI, a cloud service that supports AI, or other cloud.
 
-    The two rules are defined once, in ai_value_metrics (ai_charges and charges_supporting_ai).
+    The two rules are defined once, in total_cost_of_ai (ai_charges and charges_supporting_ai).
     """
     kinds = pd.Series(OTHER_CLOUD_SPEND, index=charges.index)
-    kinds[metrics.charges_supporting_ai(charges)] = CLOUD_SUPPORTING_AI_SPEND
-    kinds[metrics.ai_charges(charges)] = AI_SPEND
+    kinds[tca.charges_supporting_ai(charges)] = CLOUD_SUPPORTING_AI_SPEND
+    kinds[tca.ai_charges(charges)] = AI_SPEND
     return kinds
 
 
@@ -258,7 +259,7 @@ def cloud_services_supporting_ai(
     """Spend on cloud services that support AI, per use case, provider and FOCUS ServiceName,
     on a cost basis, largest first. A use case missing from the use_cases table (one added
     only for real resources) is shown by its ID."""
-    supporting = charges[metrics.charges_supporting_ai(charges)]
+    supporting = charges[tca.charges_supporting_ai(charges)]
     use_case_names = use_cases.set_index("use_case_id")["name"]
     spend = pd.DataFrame(
         {
@@ -280,10 +281,63 @@ def ai_credits_usd(charges: pd.DataFrame) -> float:
     """How much credits took off AI spend, as a positive amount (billed cost of AI charges
     whose FOCUS ChargeCategory is Credit, sign reversed). AI spend is billed cost, so it is
     already after these credits."""
-    is_ai_credit = metrics.ai_charges(charges) & (
-        charges["ChargeCategory"] == CHARGE_CATEGORY_CREDIT
-    )
+    is_ai_credit = tca.ai_charges(charges) & (charges["ChargeCategory"] == CHARGE_CATEGORY_CREDIT)
     return -float(charges.loc[is_ai_credit, "BilledCost"].sum())
+
+
+# The total cost of AI, for the Spend page ----------------------------------------------------
+TOTAL_COST_OF_AI = "Total cost of AI"
+
+
+def total_cost_of_ai_by_team(
+    by_use_case: pd.DataFrame, tables: dict[str, pd.DataFrame]
+) -> pd.DataFrame:
+    """Each chosen team's total cost of AI by cost category: one row per team (by name), one
+    column per cost category. A team's figures are the sum of its use cases
+    (total_cost_of_ai.cost_by_team). by_use_case: value_calculations.total_cost_of_ai_by_use_case."""
+    by_team = tca.cost_by_team(by_use_case, tables["use_cases"])
+    team_names = tables["divisions"].set_index("division_id")["division_name"]
+    shown = [
+        team for team in [*team_names.index, tca.NOT_TIED_TO_A_USE_CASE] if team in by_team.index
+    ]
+    by_team = by_team.loc[shown].rename(index=team_names.to_dict())
+    by_team.index.name = "Team"
+    return by_team
+
+
+def cost_category_by_team(by_team: pd.DataFrame) -> pd.DataFrame:
+    """total_cost_of_ai_by_team turned round to read down: one row per cost category, with its
+    cost type, one column per team, and the total, ending with a row for the total cost of AI."""
+    table = by_team.T
+    table[TOTAL_COST_OF_AI] = table.sum(axis=1)
+    table.loc[TOTAL_COST_OF_AI] = table.sum()
+    cost_type = [
+        tca.COST_TYPE_BY_CATEGORY.get(category, "Billed and staff cost")
+        for category in table.index
+    ]
+    table.insert(0, "Cost type", cost_type)
+    table.index.name = "Cost category"
+    return table.reset_index()
+
+
+def total_cost_of_ai_by_use_case(
+    by_use_case: pd.DataFrame, tables: dict[str, pd.DataFrame]
+) -> pd.DataFrame:
+    """The chosen teams' use cases, each with its name, team, total cost of AI by cost category
+    and in all. by_use_case: value_calculations.total_cost_of_ai_by_use_case."""
+    use_cases = tables["use_cases"].set_index("use_case_id")
+    team_names = tables["divisions"].set_index("division_id")["division_name"]
+    team_of = by_use_case.index.map(lambda use_case_id: use_cases["division"].get(use_case_id))
+    is_shown = team_of.isin(team_names.index) | (by_use_case.index == tca.NOT_TIED_TO_A_USE_CASE)
+    table = by_use_case[is_shown].copy()
+    table[TOTAL_COST_OF_AI] = table.sum(axis=1)
+    table.insert(
+        0,
+        "Use case",
+        [use_cases["name"].get(use_case_id, use_case_id) for use_case_id in table.index],
+    )
+    table.insert(1, "Team", team_of[is_shown].map(lambda team: team_names.get(team, "")))
+    return table.reset_index(drop=True)
 
 
 # The five answers and their detail, and the evidence behind them -------------------------------

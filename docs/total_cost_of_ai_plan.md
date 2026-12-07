@@ -2,7 +2,7 @@
 
 Status: approved (2026-12-06) with the recommended decisions. Seats nobody uses are left for
 the later optimization work; the plan adds cost categories and says where each cost comes from.
-Phases 1 and 2 built (2026-12-06).
+Phases 1 to 3 built (2026-12-06).
 
 ## 1. Why
 
@@ -196,8 +196,8 @@ Each phase ends with the tests passing, a check in the browser, and a commit to 
 2. **Staff time and supporting cloud services in the simulation (built).** The Jira AI work,
    the timesheet split, the new parameters, and the history simulated again with a check that
    nothing else moved.
-3. **The answers.** The total cost of AI by cost category, questions 1 and 3, the Spend and Use
-   cases pages, and How we worked this out.
+3. **The answers (built).** The total cost of AI by cost category, questions 1 and 3, the
+   Spend and Use cases pages, and How we worked this out.
 4. **The docs.**
 
 ## 10. Decisions

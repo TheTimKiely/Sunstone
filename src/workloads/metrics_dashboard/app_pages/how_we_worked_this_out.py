@@ -2,8 +2,8 @@
 comes from (data status per billing month, allocation coverage, provenance, the tables and the
 SQL that reads them).
 
-Covers every provider. The rules are calculated in value_calculations.py; this page explains
-them and shows the data, and calculates nothing.
+Covers every provider. The rules are calculated in value_calculations.py and
+total_cost_of_ai.py; this page explains them and shows the data, and calculates nothing.
 """
 
 import answers
@@ -19,7 +19,8 @@ five_answers = dashboard_data.five_answers()
 
 st.markdown(
     "How each answer on these pages is worked out, and where its data comes from. Every rule "
-    "is calculated in one place, `src/workloads/metrics_dashboard/value_calculations.py`."
+    "is calculated in one place: `src/workloads/metrics_dashboard/value_calculations.py`, and "
+    "`total_cost_of_ai.py` beside it for what AI costs."
 )
 
 # --- The rules ---------------------------------------------------------------------------
@@ -27,9 +28,20 @@ with st.container(border=True):
     st.subheader("The rules, in plain words")
     st.markdown(
         f"""
-- **AI spend**: billed cost (FOCUS `BilledCost`) of AI seats and AI usage, since AI started
-  ({five_answers.period_label}). AI charges with no team tag or allocation rule still count in
-  the total, as "{answers.NOT_TIED_TO_A_TEAM}".
+- **AI spend**: billed cost (FOCUS `BilledCost`) of AI seats and AI model usage, since AI
+  started ({five_answers.period_label}). AI charges with no team tag or allocation rule still
+  count.
+- **Total cost of AI**: everything AI costs, in six cost categories (the table below): AI
+  spend, the cloud services that support AI (billed cost), and staff time on AI (staff cost:
+  hours at each person's hourly cost). This is the FinOps Foundation's
+  [Total Cost of AI](https://www.finops.org/wg/total-cost-of-ai-tca/). Not counted: time
+  people spend working with AI (the hours saved already subtract it), one-time outside
+  purchases (there are none), and seats or commitments nobody used, which belong to later work
+  on usage and optimization (an unused seat is still counted, under AI seats).
+- **Shared costs**: costs for no one use case (training, looking after the AI tools, and cloud
+  services for no one use case) are spread across the use cases by each one's share of AI
+  spend. A use case with a tenth of the AI spend takes a tenth. So the use cases add up to
+  the whole total, and each team's figures are the sum of its use cases.
 - **Use case**: one way a team uses AI, such as ticket reply drafting. There are
   {len(five_answers.savings)}.
 - **Piece of work**: one finished task that met the quality bar, such as a ticket resolved, a
@@ -44,8 +56,8 @@ with st.container(border=True):
 - **Other savings**: money a use case saves directly, apart from time, against the comparison
   group: payment errors caught (invoice and expense checking), and rework avoided by catching
   defects in code review (at the team's average hourly cost).
-- **Savings minus AI cost**: staff time saved plus other savings, minus AI spend. Above zero,
-  the use case pays for itself.
+- **Savings minus the total cost of AI**: staff time saved plus other savings, minus the use
+  case's total cost of AI. Above zero, the use case pays for itself.
 - **AI seats**: each person's AI seat is split between the use cases they worked on that
   month, by their AI requests. The table below compares this with an equal split.
 - **How sure**: {answers.HOW_SURE_EXPLAINED[len("How sure: ") :]}
@@ -66,6 +78,19 @@ with st.container(border=True):
   sales tools by Shapley values: in each combination of tools, each tool's added win rate,
   averaged over every order in which the tools could be switched on.
 """
+    )
+
+with st.container(border=True):
+    st.subheader("The total cost of AI, by cost category")
+    st.dataframe(
+        answers.cost_categories_table(five_answers.total_cost_of_ai_by_category),
+        hide_index=True,
+        column_config={"Amount (USD)": st.column_config.NumberColumn(format="dollar")},
+    )
+    st.caption(
+        f"Total cost of AI by cost category, {five_answers.period_label}, every provider. A "
+        "week's staff time counts in the month the week starts. A cost category says what the "
+        "money paid for; it is not FOCUS's ChargeCategory (usage, purchase, credit, tax)."
     )
 
 with st.container(border=True):

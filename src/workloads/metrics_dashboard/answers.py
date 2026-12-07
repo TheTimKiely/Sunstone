@@ -1,9 +1,9 @@
 """The dashboard's five answers: the figures behind each question, and their words.
 
-The rules come from value_calculations.py (savings, cash saved, renewals and deals) and the AI
-spend from the bill (FOCUS BilledCost of AI seats and AI usage). This module only puts them
-together and words them, so the pages have nothing to calculate: the Summary gives one sentence
-per question, and the Use cases and Sales and renewals pages give the detail.
+The rules come from value_calculations.py (savings, cash saved, renewals and deals) and
+total_cost_of_ai.py (what AI costs, by cost category). This module only puts them together and
+words them, so the pages have nothing to calculate: the Summary gives one sentence per
+question, and the Use cases and Sales and renewals pages give the detail.
 
 The answers always cover the whole company and every provider, from the first month of the AI
 period to the last month with operations data (docs/dashboard_five_questions_plan.md).
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 import ai_value_metrics as metrics
 import pandas as pd
+import total_cost_of_ai as tca
 import value_calculations as vc
 
 logger = logging.getLogger("answers")
@@ -27,9 +28,6 @@ WORK_QUESTION = "What is it doing for us?"
 SAVINGS_QUESTION = "Is it paying for itself?"
 CASH_QUESTION = "Has it saved real money yet?"
 SALES_AND_RENEWALS_QUESTION = "Is it helping sales and keeping customers?"
-
-# AI charges with no division tag and no allocation rule.
-NOT_TIED_TO_A_TEAM = "Not tied to a team"
 
 HOW_SURE_EXPLAINED = (
     f"How sure: the comparison was re-run {vc.BOOTSTRAP_RESAMPLES:,} times, each time drawing "
@@ -56,14 +54,37 @@ class FiveAnswers:
     period_label: str  # such as "May to November 2026"
     providers_label: str  # such as "AWS, Example AI Vendor and Google Cloud"
     team_names: list[str]  # in the company's reporting order, for colours and chart order
-    ai_spend_usd: float  # billed cost of AI seats and AI usage
-    months_of_ai_spend: int
-    ai_spend_by_month_and_team: pd.DataFrame  # Month, Team, AI spend (USD)
+    total_cost_of_ai_by_month: pd.DataFrame  # Month, Cost category, Amount (USD)
+    # value_calculations.total_cost_of_ai_by_use_case: one row per use case, one column per
+    # cost category
+    total_cost_of_ai_by_use_case: pd.DataFrame
     savings: pd.DataFrame  # value_calculations.use_case_savings, plus Use case and Team
     cash: pd.DataFrame  # value_calculations.cash_saved, plus Team
     cash_by_month: pd.DataFrame  # value_calculations.cash_saved_by_month, plus Team
     renewals: vc.RenewalEffect
     deals: vc.DealEffect
+
+    @property
+    def total_cost_of_ai_by_category(self) -> pd.Series:
+        """Each cost category's total, in total_cost_of_ai.COST_CATEGORIES order."""
+        totals = self.total_cost_of_ai_by_month.groupby("Cost category")["Amount (USD)"].sum()
+        return totals.reindex(list(tca.COST_CATEGORIES), fill_value=0.0)
+
+    @property
+    def total_cost_of_ai_usd(self) -> float:
+        """Billed cost of AI seats, AI model usage and the cloud services that support AI, and
+        staff cost of staff time on AI."""
+        return float(self.total_cost_of_ai_by_month["Amount (USD)"].sum())
+
+    @property
+    def ai_spend_usd(self) -> float:
+        """AI seats and AI model usage: billed cost."""
+        totals = self.total_cost_of_ai_by_category
+        return float(totals[tca.AI_SEATS] + totals[tca.AI_MODEL_USAGE])
+
+    @property
+    def months_of_ai_cost(self) -> int:
+        return self.total_cost_of_ai_by_month["Month"].nunique()
 
     @property
     def pieces_with_ai(self) -> int:
@@ -75,18 +96,12 @@ class FiveAnswers:
 
     @property
     def savings_minus_ai_cost_usd(self) -> float:
-        """Staff time saved and other savings of every use case, minus all AI spend on the bill."""
+        """Staff time saved and other savings of every use case, minus the total cost of AI."""
         return float(
             self.savings["staff_time_saved_usd"].sum()
             + self.savings["other_savings_usd"].sum()
-            - self.ai_spend_usd
+            - self.total_cost_of_ai_usd
         )
-
-    @property
-    def ai_spend_not_tied_to_a_team_usd(self) -> float:
-        """AI spend with no team tag and no allocation rule."""
-        spend = self.ai_spend_by_month_and_team
-        return float(spend.loc[spend["Team"] == NOT_TIED_TO_A_TEAM, "AI spend (USD)"].sum())
 
     @property
     def use_case_verdicts(self) -> list[tuple[str, str]]:
@@ -136,18 +151,12 @@ def names_in_words(names: list[str]) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def _ai_spend_by_month_and_team(
-    charges: pd.DataFrame, team_name_by_division: pd.Series
-) -> pd.DataFrame:
-    ai = charges[metrics.ai_charges(charges)]
-    spend = pd.DataFrame(
-        {
-            "Month": ai["charge_period_start"].dt.to_period("M").dt.to_timestamp(),
-            "Team": ai["division_id"].map(team_name_by_division).fillna(NOT_TIED_TO_A_TEAM),
-            "AI spend (USD)": ai["BilledCost"],
-        }
+def _total_cost_of_ai_by_month(costs: pd.DataFrame) -> pd.DataFrame:
+    """total_cost_of_ai.total_cost_of_ai added up by month and cost category."""
+    by_month = costs.groupby(["month", "cost_category"], as_index=False)["amount_usd"].sum()
+    return by_month.rename(
+        columns={"month": "Month", "cost_category": "Cost category", "amount_usd": "Amount (USD)"}
     )
-    return spend.groupby(["Month", "Team"], as_index=False)["AI spend (USD)"].sum()
 
 
 def five_answers(tables: dict[str, pd.DataFrame]) -> FiveAnswers:
@@ -158,7 +167,6 @@ def five_answers(tables: dict[str, pd.DataFrame]) -> FiveAnswers:
     use_case_names = tables["use_cases"].set_index("use_case_id")["name"]
     charges = tables["billing_charges"]
 
-    spend_by_month = _ai_spend_by_month_and_team(charges, team_name_by_division)
     savings = vc.use_case_savings(tables)
     savings.insert(1, "Use case", savings["use_case_id"].map(use_case_names))
     savings.insert(2, "Team", savings["division_id"].map(team_name_by_division))
@@ -173,9 +181,8 @@ def five_answers(tables: dict[str, pd.DataFrame]) -> FiveAnswers:
         period_label=vc.ai_period_label(tables),
         providers_label=names_in_words(sorted(charges["ServiceProviderName"].unique())),
         team_names=divisions["division_name"].tolist(),
-        ai_spend_usd=float(spend_by_month["AI spend (USD)"].sum()),
-        months_of_ai_spend=spend_by_month["Month"].nunique(),
-        ai_spend_by_month_and_team=spend_by_month,
+        total_cost_of_ai_by_month=_total_cost_of_ai_by_month(tca.total_cost_of_ai(tables)),
+        total_cost_of_ai_by_use_case=vc.total_cost_of_ai_by_use_case(tables),
         savings=savings,
         cash=cash,
         cash_by_month=cash_by_month,
@@ -183,9 +190,11 @@ def five_answers(tables: dict[str, pd.DataFrame]) -> FiveAnswers:
         deals=vc.effect_on_deals(tables),
     )
     logger.info(
-        "Five answers for %s: AI spend $%.0f (billed cost); %d pieces of work with AI, %.0f "
-        "hours saved; savings minus AI cost $%.0f; cash saved $%.0f.",
+        "Five answers for %s: total cost of AI $%.0f (AI spend $%.0f, billed cost); %d pieces "
+        "of work with AI, %.0f hours saved; savings minus the total cost of AI $%.0f; cash "
+        "saved $%.0f.",
         answers.period_label,
+        answers.total_cost_of_ai_usd,
         answers.ai_spend_usd,
         answers.pieces_with_ai,
         answers.hours_saved,
@@ -203,10 +212,17 @@ def dollars(amount: float) -> str:
     return metrics.format_amount(round(amount), is_dollars=True)
 
 
-def spend_sentence(ai_spend_usd: float, months: int, period_label: str) -> str:
+def spend_sentence(total_by_cost_category: pd.Series, months: int, period_label: str) -> str:
+    """total_by_cost_category: each cost category's total (FiveAnswers)."""
+    total = total_by_cost_category.sum()
+    ai_spend = total_by_cost_category[[tca.AI_SEATS, tca.AI_MODEL_USAGE]].sum()
+    cloud = total_by_cost_category[tca.CLOUD_SUPPORTING_AI]
+    staff_time = total - ai_spend - cloud
     return (
-        f"We spent **{dollars(ai_spend_usd)}** on AI (billed cost) from {period_label}, "
-        f"about **{dollars(ai_spend_usd / months)}** a month."
+        f"The total cost of AI from {period_label} was **{dollars(total)}**, about "
+        f"**{dollars(total / months)}** a month: **{dollars(ai_spend)}** of AI seats and model "
+        f"usage (billed cost), **{dollars(cloud)}** of cloud services that support AI (billed "
+        f"cost), and **{dollars(staff_time)}** of staff time on AI (staff cost)."
     )
 
 
@@ -250,9 +266,11 @@ def savings_sentence(
     if too_early:
         clauses.append(f"for **{too_early}** it is too early to tell")
     together = (
-        f"Together they saved **{dollars(savings_minus_ai_cost_usd)}** more than the AI cost."
+        f"Together they saved **{dollars(savings_minus_ai_cost_usd)}** more than the total cost "
+        "of AI."
         if savings_minus_ai_cost_usd >= 0
-        else f"Together they cost **{dollars(-savings_minus_ai_cost_usd)}** more than they saved."
+        else f"Together they cost **{dollars(-savings_minus_ai_cost_usd)}** more than they "
+        "saved, once the total cost of AI is counted."
     )
     return (
         f"Of our {len(use_case_verdicts)} AI use cases, {_clauses_in_words(clauses)}. {together}"
@@ -327,7 +345,10 @@ def use_case_sentence(use_case: pd.Series) -> str:
         f"**{use_case['hours_per_piece_without_ai']:.2f} hours** without "
         f"({use_case['pieces_with_ai']:,} and {use_case['pieces_without_ai']:,} pieces of work)."
     )
-    savings = f"Savings minus AI cost: **{dollars(use_case['savings_minus_ai_cost_usd'])}**."
+    savings = (
+        "Savings minus the total cost of AI: "
+        f"**{dollars(use_case['savings_minus_ai_cost_usd'])}**."
+    )
     share = f"{use_case['share_of_reruns_agreeing']:.0%} of re-runs agree"
     if use_case["verdict"] == vc.TOO_EARLY_TO_TELL:
         pays = f"It is too early to tell whether it pays for itself: only {share}."
@@ -337,6 +358,41 @@ def use_case_sentence(use_case: pd.Series) -> str:
             f"{use_case['how_sure'].lower()}: {share}."
         )
     return f"{time_per_piece} {savings} {pays}"
+
+
+def cost_categories_table(total_by_cost_category: pd.Series) -> pd.DataFrame:
+    """Each cost category with its cost type, where it comes from, how a use case gets it, and
+    its total (FiveAnswers.total_cost_of_ai_by_category)."""
+    return pd.DataFrame(
+        {
+            "Cost category": list(tca.COST_CATEGORIES),
+            "Cost type": [tca.COST_TYPE_BY_CATEGORY[category] for category in tca.COST_CATEGORIES],
+            "Where it comes from": [
+                tca.SOURCE_BY_CATEGORY[category] for category in tca.COST_CATEGORIES
+            ],
+            "How a use case gets it": [
+                tca.HOW_A_USE_CASE_GETS_EACH_CATEGORY[category] for category in tca.COST_CATEGORIES
+            ],
+            "Amount (USD)": [
+                float(total_by_cost_category[category]) for category in tca.COST_CATEGORIES
+            ],
+        }
+    )
+
+
+def cost_of_ai_table(cost_of_ai: pd.Series) -> pd.DataFrame:
+    """One use case's row of total_cost_of_ai_by_use_case as a table: each cost category with
+    its cost type, amount, and how the use case gets it."""
+    return pd.DataFrame(
+        {
+            "Cost category": list(tca.COST_CATEGORIES),
+            "Cost type": [tca.COST_TYPE_BY_CATEGORY[category] for category in tca.COST_CATEGORIES],
+            "Amount (USD)": [float(cost_of_ai[category]) for category in tca.COST_CATEGORIES],
+            "How it is counted": [
+                tca.HOW_A_USE_CASE_GETS_EACH_CATEGORY[category] for category in tca.COST_CATEGORIES
+            ],
+        }
+    )
 
 
 def change_in_words(change: float) -> str:

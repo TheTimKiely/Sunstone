@@ -14,11 +14,11 @@ from ai_value_charts import (
     COST_MORE_COLOUR,
     SAVED_COLOUR,
     TOO_EARLY_COLOUR,
-    build_ai_spend_by_month_chart,
     build_cash_saved_by_team_chart,
     build_hours_saved_by_team_chart,
     build_rates_with_and_without_ai_chart,
     build_savings_minus_ai_cost_chart,
+    build_total_cost_of_ai_by_month_chart,
 )
 from page_sections import PLOTLY_CHART_CONFIG
 
@@ -59,14 +59,20 @@ st.markdown(
 with st.container(border=True):
     show_answer(
         answers.SPEND_QUESTION,
-        answers.spend_sentence(five_answers.ai_spend_usd, five_answers.months_of_ai_spend, period),
-        build_ai_spend_by_month_chart(
-            five_answers.ai_spend_by_month_and_team, five_answers.team_names, SUMMARY_CHART_HEIGHT
+        answers.spend_sentence(
+            five_answers.total_cost_of_ai_by_category, five_answers.months_of_ai_cost, period
         ),
-        f"Bar chart of AI spend by month from {period}, each bar split by team.",
-        f"AI spend is billed cost (FOCUS BilledCost) of AI seats and AI usage, {period}, from "
-        f"{five_answers.providers_label}. {answers.NOT_TIED_TO_A_TEAM}: AI charges with no team tag or "
-        f"allocation rule, {answers.dollars(five_answers.ai_spend_not_tied_to_a_team_usd)} in this period.",
+        build_total_cost_of_ai_by_month_chart(
+            five_answers.total_cost_of_ai_by_month, SUMMARY_CHART_HEIGHT
+        ),
+        f"Bar chart of the total cost of AI by month from {period}, each bar split by cost "
+        "category.",
+        f"Total cost of AI, {period}. AI seats, AI model usage and cloud services that support "
+        f"AI are billed cost (FOCUS BilledCost), from {five_answers.providers_label}. Staff time "
+        "on AI is staff cost: hours from timesheets (training, looking after the AI tools) and "
+        "Jira (building and looking after use cases), at each person's hourly cost. Not counted: "
+        "time spent working with AI (the hours saved already subtract it), and one-time outside "
+        "purchases (there are none).",
     )
 
 with st.container(border=True):
@@ -91,12 +97,16 @@ with st.container(border=True):
         build_savings_minus_ai_cost_chart(
             five_answers.savings, COLOUR_BY_VERDICT, SUMMARY_CHART_HEIGHT + 60
         ),
-        "Bar chart of savings minus AI cost for each AI use case, largest first, coloured by "
-        "whether it pays for itself, costs more than it saves, or is too early to tell.",
-        f"Savings minus AI cost, {period}: staff time saved (hours saved at the hourly cost of "
-        "the person who did the work) plus other savings (payment errors caught, rework "
-        f"avoided), minus AI spend (billed cost of AI seats and usage, {five_answers.providers_label})."
-        f" {answers.HOW_SURE_EXPLAINED}",
+        "Bar chart of savings minus the total cost of AI for each AI use case, largest first, "
+        "coloured by whether it pays for itself, costs more than it saves, or is too early to "
+        "tell.",
+        f"Savings minus the total cost of AI, {period}: staff time saved (hours saved at the "
+        "hourly cost of the person who did the work) plus other savings (payment errors caught, "
+        "rework avoided), minus the use case's total cost of AI. That is its AI seats, AI model "
+        "usage and supporting cloud services (billed cost, "
+        f"{five_answers.providers_label}), the staff time spent on it (staff cost), and its "
+        "share of the costs all use cases share, such as training, by its share of AI spend. "
+        f"{answers.HOW_SURE_EXPLAINED}",
     )
 
 with st.container(border=True):
@@ -142,6 +152,8 @@ with st.container(border=True):
 dashboard_data.show_sql(
     "billing_charges",
     "ai_usage_events",
+    "timesheet_entries",
+    "ai_work_items",
     "tasks",
     "employees",
     "payment_errors",

@@ -49,9 +49,9 @@
         "trend": "",
         "review_minutes_per_unit": 21.7809
       },
-      "savings_minus_ai_cost_usd": 928.08,
-      "how_sure": "Too early to tell",
-      "verdict": "Too early to tell"
+      "savings_minus_ai_cost_usd": -2751.55,
+      "how_sure": "Likely",
+      "verdict": "Costs more than it saves"
     },
     "UC-SUPPORT-02": {
       "drivers": {
@@ -67,7 +67,7 @@
         "trend": "declining",
         "review_minutes_per_unit": 35.4969
       },
-      "savings_minus_ai_cost_usd": -2132.94,
+      "savings_minus_ai_cost_usd": -4642.91,
       "how_sure": "Clear",
       "verdict": "Costs more than it saves"
     },
@@ -85,7 +85,7 @@
         "trend": "",
         "review_minutes_per_unit": 27.4821
       },
-      "savings_minus_ai_cost_usd": 6363.91,
+      "savings_minus_ai_cost_usd": 4003.44,
       "how_sure": "Likely",
       "verdict": "Pays for itself"
     },
@@ -103,7 +103,7 @@
         "trend": "improving",
         "review_minutes_per_unit": 10.8699
       },
-      "savings_minus_ai_cost_usd": 2300.21,
+      "savings_minus_ai_cost_usd": 1599.48,
       "how_sure": "Likely",
       "verdict": "Pays for itself"
     },
@@ -121,7 +121,7 @@
         "trend": "",
         "review_minutes_per_unit": 22.3032
       },
-      "savings_minus_ai_cost_usd": 12224.78,
+      "savings_minus_ai_cost_usd": 10182.47,
       "how_sure": "Clear",
       "verdict": "Pays for itself"
     },
@@ -139,7 +139,7 @@
         "trend": "",
         "review_minutes_per_unit": 6.7649
       },
-      "savings_minus_ai_cost_usd": -1577.07,
+      "savings_minus_ai_cost_usd": -3376.6,
       "how_sure": "Clear",
       "verdict": "Costs more than it saves"
     },
@@ -157,7 +157,7 @@
         "trend": "",
         "review_minutes_per_unit": 175.4835
       },
-      "savings_minus_ai_cost_usd": 6605.94,
+      "savings_minus_ai_cost_usd": 5189.69,
       "how_sure": "Too early to tell",
       "verdict": "Too early to tell"
     },
@@ -175,7 +175,7 @@
         "trend": "",
         "review_minutes_per_unit": 19.2537
       },
-      "savings_minus_ai_cost_usd": -4960.2,
+      "savings_minus_ai_cost_usd": -6806.1,
       "how_sure": "Too early to tell",
       "verdict": "Too early to tell"
     },
@@ -193,8 +193,8 @@
         "trend": "",
         "review_minutes_per_unit": 10.032
       },
-      "savings_minus_ai_cost_usd": 10515.32,
-      "how_sure": "Clear",
+      "savings_minus_ai_cost_usd": 9027.22,
+      "how_sure": "Likely",
       "verdict": "Pays for itself"
     },
     "UC-FIN-02": {
@@ -211,7 +211,7 @@
         "trend": "",
         "review_minutes_per_unit": 71.524
       },
-      "savings_minus_ai_cost_usd": -6348.94,
+      "savings_minus_ai_cost_usd": -8009.01,
       "how_sure": "Clear",
       "verdict": "Costs more than it saves"
     }

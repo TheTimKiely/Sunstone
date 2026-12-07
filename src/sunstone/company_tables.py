@@ -26,6 +26,8 @@ from typing import Any
 
 import pandas as pd
 
+from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
+
 logger = logging.getLogger(__name__)
 
 # Times are written as the generator writes them: UTC, without a zone.
@@ -382,13 +384,15 @@ def with_providers(
 def with_spend_and_usage_in_range(
     tables: dict[str, pd.DataFrame], range_start: pd.Timestamp, range_end: pd.Timestamp
 ) -> dict[str, pd.DataFrame]:
-    """The tables with charges and AI usage limited to range_start up to, not including,
-    range_end (UTC, without a zone, as the prepared tables hold them).
+    """The tables with charges, AI usage and staff time on AI limited to range_start up to,
+    not including, range_end (UTC, without a zone, as the prepared tables hold them).
 
-    Only spend and usage are limited. Tasks, labor and outcomes keep their full history, so
-    each use case is still compared with its whole baseline period whatever range is chosen.
-    Takes prepared tables (ai_value_metrics.prepare_input_tables). The tables passed in are
-    not changed.
+    Only spend and usage are limited. Staff time on AI counts as spend, because it is part of
+    the total cost of AI: the engineers' Jira issues for AI work, and the timesheet lines on the
+    AI enablement time codes, each in the range when its week starts in it. Tasks, labor and
+    outcomes keep their full history, so each use case is still compared with its whole
+    baseline period whatever range is chosen. Takes prepared tables
+    (ai_value_metrics.prepare_input_tables). The tables passed in are not changed.
     """
     charges = tables["billing_charges"]
     charges_in_range = charges[
@@ -398,14 +402,35 @@ def with_spend_and_usage_in_range(
     usage = tables["ai_usage_events"]
     usage_time = pd.to_datetime(usage["event_timestamp"])
     usage_in_range = usage[(usage_time >= range_start) & (usage_time < range_end)]
+    work_items = tables["ai_work_items"]
+    work_week = pd.to_datetime(work_items["week_start_date"])
+    work_items_in_range = work_items[(work_week >= range_start) & (work_week < range_end)]
+    timesheets = tables["timesheet_entries"]
+    timesheet_week = pd.to_datetime(timesheets["week_start_date"])
+    is_staff_time_on_ai = timesheets["project_id"].isin(AI_ENABLEMENT_PROJECT_IDS)
+    timesheets_kept = timesheets[
+        ~is_staff_time_on_ai | ((timesheet_week >= range_start) & (timesheet_week < range_end))
+    ]
     logger.info(
-        "Limited spend and usage to %s up to %s: billing charges %d of %d rows, AI usage "
-        "events %d of %d rows (the rest fall outside the range).",
+        "Limited spend, usage and staff time on AI to %s up to %s: billing charges %d of %d "
+        "rows, AI usage events %d of %d rows, Jira AI work items %d of %d rows, timesheet "
+        "lines on the AI enablement time codes %d of %d (the rest fall outside the range; "
+        "every other timesheet line is kept).",
         range_start.date(),
         range_end.date(),
         len(charges_in_range),
         len(charges),
         len(usage_in_range),
         len(usage),
+        len(work_items_in_range),
+        len(work_items),
+        is_staff_time_on_ai.sum() - (len(timesheets) - len(timesheets_kept)),
+        is_staff_time_on_ai.sum(),
     )
-    return {**tables, "billing_charges": charges_in_range, "ai_usage_events": usage_in_range}
+    return {
+        **tables,
+        "billing_charges": charges_in_range,
+        "ai_usage_events": usage_in_range,
+        "ai_work_items": work_items_in_range,
+        "timesheet_entries": timesheets_kept,
+    }

@@ -19,7 +19,9 @@ period = five_answers.period_label
 st.markdown(
     f"Every AI use case, from {period}, since AI started, against its comparison group: the "
     "same kind of work, in the same months, done without AI. AI spend is billed cost of AI "
-    f"seats and AI usage, from {five_answers.providers_label}."
+    f"seats and AI model usage, from {five_answers.providers_label}. The total cost of AI adds "
+    "the cloud services that support it (billed cost), staff time on AI (staff cost), and a "
+    "share of the costs all use cases share."
 )
 
 table = savings[
@@ -32,6 +34,7 @@ table = savings[
         "staff_time_saved_usd",
         "other_savings_usd",
         "ai_spend_usd",
+        "total_cost_of_ai_usd",
         "savings_minus_ai_cost_usd",
         "verdict",
         "how_sure",
@@ -61,8 +64,14 @@ chosen = st.dataframe(
         "ai_spend_usd": st.column_config.NumberColumn(
             "AI spend, billed cost (USD)", format="%,.0f"
         ),
+        "total_cost_of_ai_usd": st.column_config.NumberColumn(
+            "Total cost of AI (USD)",
+            format="%,.0f",
+            help="AI spend, supporting cloud services (billed cost) and staff time on AI "
+            "(staff cost), with its share of shared costs. Choose a row to see each part.",
+        ),
         "savings_minus_ai_cost_usd": st.column_config.NumberColumn(
-            "Savings minus AI cost (USD)", format="%,.0f"
+            "Savings minus total cost of AI (USD)", format="%,.0f"
         ),
         "verdict": st.column_config.TextColumn("Verdict"),
         "how_sure": st.column_config.TextColumn("How sure"),
@@ -72,7 +81,7 @@ st.caption(
     f"Hours saved, {period}: hours per piece of work in the comparison group, minus hours per "
     "piece with AI, times the pieces done with AI; redoing counts. Staff time saved: the same "
     "at the hourly cost (pay, benefits and overhead) of each person who did the work. Savings "
-    "minus AI cost: staff time saved plus other savings, minus AI spend. "
+    "minus total cost of AI: staff time saved plus other savings, minus the total cost of AI. "
     f"{answers.HOW_SURE_EXPLAINED}"
 )
 
@@ -100,10 +109,30 @@ with st.container(border=True):
         "(billed cost of AI usage and the month's share of AI seats), divided by the pieces of "
         "work finished that month. Work still in progress has no month yet and is left out."
     )
+    st.markdown(f"**Its total cost of AI, {period}**")
+    st.dataframe(
+        answers.cost_of_ai_table(
+            five_answers.total_cost_of_ai_by_use_case.loc[use_case["use_case_id"]]
+        ),
+        hide_index=True,
+        column_config={"Amount (USD)": st.column_config.NumberColumn(format="dollar")},
+    )
+    st.caption(
+        "Billed cost from the cloud and AI bills; staff cost is hours from timesheets and Jira "
+        "at each person's hourly cost. Shared costs are spread by each use case's share of AI "
+        "spend (AI seats and AI model usage), so the use cases add up to the whole total."
+    )
 
 tasks = dashboard_data.whole_company_in_ai_period()["tasks"]
 with st.expander(f"The tasks behind this page ({len(tasks):,} rows)"):
     st.dataframe(tasks, hide_index=True)
 dashboard_data.show_sql(
-    "tasks", "employees", "ai_usage_events", "billing_charges", "payment_errors", "defects"
+    "tasks",
+    "employees",
+    "ai_usage_events",
+    "billing_charges",
+    "timesheet_entries",
+    "ai_work_items",
+    "payment_errors",
+    "defects",
 )

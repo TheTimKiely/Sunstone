@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+from ai_value_metrics import prepare_input_tables
 from value_calculations import use_case_savings, verdicts_meet_the_rule
 
 logger = logging.getLogger("synthetic_data_validator")
@@ -71,7 +72,9 @@ def load_tables(data_directory: Path) -> dict[str, pd.DataFrame]:
         ("leads", "deal_id"),
     ]:
         tables[table_name][column] = tables[table_name][column].fillna("")
-    return tables
+    # Prepared as the dashboard prepares them (dates parsed; each charge's division, project
+    # and use case from its tags), so the verdicts are recomputed exactly as the dashboard does.
+    return prepare_input_tables(tables)
 
 
 def check_keys_join(tables: dict[str, pd.DataFrame]) -> None:
