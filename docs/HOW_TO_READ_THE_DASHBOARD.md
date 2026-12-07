@@ -50,8 +50,10 @@ Start the dashboard with `scripts\run_ai_value_explorer.bat` and open http://127
   subtract it, so counting it here would count it twice), one-time outside purchases (there are
   none), and the rest of the cloud bill.
 - **Where to look deeper:** the **Spend** page, the only page with filters (months, teams and
-  providers). It shows the total cost of AI by team and by use case, split into cost
-  categories, and answers "who pays for it, and is it growing?". It calls teams "divisions".
+  providers). It opens with the total cost of AI by division or by project, split into cost
+  categories. "Look at one division" (or one project) shows one of them in detail: its total
+  in a sentence, each cost category with where it comes from, and its use cases. It calls
+  teams "divisions".
 
 ### 2. What is it doing for us?
 
@@ -170,13 +172,15 @@ Then say what each verdict points to:
 - **Summary:** the five answers. It has no filters: it covers the whole company and every
   provider since AI started in May 2026.
 - **Spend:** question 1 in detail, with filters in the sidebar for months, teams and providers.
-  - The total cost of AI by team and by use case, split into cost categories: a chart and two
-    tables.
-  - "Group by" team (division) or project.
-  - "Spend includes" AI only, or cloud and AI.
-  - "Cost basis" is billed cost or usage before credits.
-  - Its other charts show spend by month (AI and the rest of the cloud bill), spend by service,
-    and the cloud services that support AI.
+  - "Group by" team (division) or project. A project's figures are the sum of its use cases,
+    so New Customer Acquisition holds both Sales' and Marketing's.
+  - First, the total cost of AI by division or project, split into cost categories.
+  - "Look at one division" (or one project): choose one to see its total cost of AI in a
+    sentence, a table of its cost categories (amount, cost type, where it comes from, how each
+    use case gets it), and its use cases by cost category.
+  - Then the bills: AI spend next to the rest of the cloud bill, by division or project, by
+    month and by service, and the cloud services that support AI. "Spend includes" AI only, or
+    cloud and AI; "Cost basis" is billed cost or usage before credits.
 - **Use cases:** questions 2 and 3 for each use case. Choose a row to see that use case by
   month, and its total cost of AI by cost category.
 - **Sales and renewals:** question 5 in full. It shows each group's size and rate, the range,

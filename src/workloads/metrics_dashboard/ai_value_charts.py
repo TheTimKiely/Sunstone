@@ -19,7 +19,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import total_cost_of_ai as tca
 import value_calculations as vc
-from ai_value_metrics import UNTAGGED_GROUP, PanelData, format_amount
+from ai_value_metrics import UNTAGGED_GROUP, WHOLE_DOLLAR, PanelData, format_amount
 
 # --------------------------------------------------------------------------
 # Look and feel: change these to restyle every chart at once
@@ -197,11 +197,11 @@ def build_pie_chart(panel: PanelData, chart_height: int) -> go.Figure:
         )
     )
     if PIE_HOLE_SIZE >= 0.4:
+        # The total of the slices drawn. Groups at or below zero are named in the note under
+        # the pie (describe_groups_left_out_of_pie).
         total_text = format_amount(positive_amounts["amount"].sum(), panel.amount_is_dollars)
-        # When losses are left out, say so: the pie then adds up to the gains, not the net total.
-        total_caption = "" if len(positive_amounts) == len(amounts) else "<br>gains only"
         figure.add_annotation(
-            text=f"<b>{total_text}</b>{total_caption}",
+            text=f"<b>{total_text}</b>",
             showarrow=False,
             font={"size": label_font_size(chart_height) + 2, "color": TEXT_PRIMARY_COLOUR},
         )
@@ -348,7 +348,6 @@ WITHOUT_AI_COLOUR = TEXT_SECONDARY_COLOUR
 SAVED_COLOUR = GAIN_COLOUR
 COST_MORE_COLOUR = LOSS_COLOUR
 TOO_EARLY_COLOUR = UNTAGGED_COLOUR
-WHOLE_DOLLAR = 0.5  # amounts smaller than this round to $0
 # One colour per cost category, in the order the legend shows them: cool colours for what the
 # bills charge (billed cost), warm colours for staff time (staff cost).
 COLOUR_BY_COST_CATEGORY = {
@@ -441,19 +440,20 @@ def build_total_cost_of_ai_by_month_chart(costs: pd.DataFrame, chart_height: int
     return figure
 
 
-def build_total_cost_of_ai_by_team_chart(by_team: pd.DataFrame, chart_height: int) -> go.Figure:
-    """Each team's total cost of AI, one bar per team, stacked by cost category. by_team has one
-    row per team (its name as the index) and one column per cost category."""
+def build_total_cost_of_ai_by_group_chart(by_group: pd.DataFrame, chart_height: int) -> go.Figure:
+    """The total cost of AI, one bar per division, project or use case, stacked by cost
+    category. by_group has one row per bar (its name as the index) and a column for each cost
+    category; any other column, such as a total, is not drawn."""
     figure = go.Figure()
     for category in COLOUR_BY_COST_CATEGORY:
-        if abs(by_team[category].sum()) < WHOLE_DOLLAR:
+        if abs(by_group[category].sum()) < WHOLE_DOLLAR:
             continue
         cost_type = tca.COST_TYPE_BY_CATEGORY[category].lower()
         figure.add_trace(
             _cost_category_bar(
                 category,
-                y=by_team.index,
-                x=by_team[category],
+                y=by_group.index,
+                x=by_group[category],
                 orientation="h",
                 hovertemplate=f"<b>%{{y}}</b><br>{category} ({cost_type}): "
                 "$%{x:,.0f}<extra></extra>",
@@ -470,7 +470,7 @@ def build_total_cost_of_ai_by_team_chart(by_team: pd.DataFrame, chart_height: in
     figure.update_xaxes(
         tickformat="$,.0f", title="Total cost of AI (USD)", showgrid=True, gridcolor=GRID_COLOUR
     )
-    figure.update_yaxes(autorange="reversed", showgrid=False)  # first team at the top
+    figure.update_yaxes(autorange="reversed", showgrid=False)  # first bar at the top
     return figure
 
 
