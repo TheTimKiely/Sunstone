@@ -67,6 +67,11 @@ The SQL files execute in filename order and are recorded in `sunstone.schema_mig
 
 ### 4. Validate the sample files before loading
 
+Load the sample files (steps 4 and 5, or `sunstone sample load`) only into a test
+database, never into the one that holds your real AWS and Google Cloud bills. The sample
+cost file has three made-up Amazon Bedrock charges, and once loaded they count in AI spend
+alongside the real charges. Point `DATABASE_URL` at the test database while you load them.
+
 ```bash
 sunstone validate data/sample/ai_usage.csv --domain usage
 sunstone validate data/sample/focus_cost.csv --domain cost
