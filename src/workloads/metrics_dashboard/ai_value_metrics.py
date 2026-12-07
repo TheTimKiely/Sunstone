@@ -131,6 +131,7 @@ def prepare_input_tables(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFr
     tags = charges["Tags"].map(json.loads)
     charges["division_id"] = tags.map(lambda tag: tag.get("division"))
     charges["project_id"] = tags.map(lambda tag: tag.get("project"))
+    charges["use_case_id"] = tags.map(lambda tag: tag.get("use_case"))
 
     for table_name, date_columns in {
         "sales_deals": ["created_date", "close_date"],
@@ -208,6 +209,19 @@ def ai_charges(charges: pd.DataFrame) -> pd.Series:
         index=charges.index,
         dtype=bool,
     )
+
+
+def charges_supporting_ai(charges: pd.DataFrame) -> pd.Series:
+    """Whether each charge is for a cloud service that supports AI, as True or False per row.
+
+    A cloud service supports AI when its charge is allocated to an AI use case but the service
+    is not an AI service itself: the function that calls the model, the storage, queues and
+    logs around it. The FinOps Foundation's total cost of AI counts these as shared or
+    use-case infrastructure (docs/total_cost_of_ai_plan.md). Every use case in Sunstone is an
+    AI use case, so a charge with a use case (its own use_case tag, or an allocation rule's)
+    belongs to one.
+    """
+    return charges["use_case_id"].notna() & ~ai_charges(charges)
 
 
 def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:

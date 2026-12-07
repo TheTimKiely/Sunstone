@@ -12,9 +12,9 @@ source the tables came from. tests/test_postgres_company_tables.py checks that t
 the same.
 
 billing_charges comes from sunstone.v_cost_allocated, so it holds every provider's charges:
-the company's generated bill and your real AWS and Google Cloud bills. Each charge's division
-and project are its allocation (tag first, then allocation rule); an Untagged charge has none,
-so it counts in company totals but in no division's.
+the company's generated bill and your real AWS and Google Cloud bills. Each charge's division,
+project and use case are its allocation (tag first, then allocation rule); an Untagged charge
+has none, so it counts in company totals but in no division's.
 """
 
 from __future__ import annotations
@@ -202,11 +202,17 @@ SELECT
     billed_cost AS "BilledCost",
     effective_cost AS "EffectiveCost",
     billing_currency AS "BillingCurrency",
-    -- The charge's own tags, with division and project set to its allocation, so a charge
-    -- allocated by rule carries its division like a tagged one. Untagged: none.
+    -- The charge's own tags, with division, project and use case set to its allocation, so a
+    -- charge allocated by rule carries them like a tagged one. Untagged: none.
     (
-        coalesce(tags, '{{}}'::jsonb) - 'division' - 'project'
-        || jsonb_strip_nulls(jsonb_build_object('division', division_id, 'project', project_id))
+        coalesce(tags, '{{}}'::jsonb) - 'division' - 'project' - 'use_case'
+        || jsonb_strip_nulls(
+            jsonb_build_object(
+                'division', division_id,
+                'project', project_id,
+                'use_case', use_case_id
+            )
+        )
     )::text AS "Tags"
 FROM sunstone.v_cost_allocated
 ORDER BY charge_period_start, cost_id

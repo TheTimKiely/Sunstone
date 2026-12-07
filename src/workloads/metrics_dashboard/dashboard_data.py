@@ -194,7 +194,21 @@ COST_BASIS_HELP = (
     "Usage charges only, which is what the usage will cost once credits run out."
 )
 AI_SPEND = "AI"
+CLOUD_SUPPORTING_AI_SPEND = "Cloud services that support AI"
 OTHER_CLOUD_SPEND = "Other cloud"
+# FOCUS ChargeCategory of a credit: a negative charge that pays for usage (free credits).
+CHARGE_CATEGORY_CREDIT = "Credit"
+
+
+def spend_kind(charges: pd.DataFrame) -> pd.Series:
+    """Each charge's kind: AI, a cloud service that supports AI, or other cloud.
+
+    The two rules are defined once, in ai_value_metrics (ai_charges and charges_supporting_ai).
+    """
+    kinds = pd.Series(OTHER_CLOUD_SPEND, index=charges.index)
+    kinds[metrics.charges_supporting_ai(charges)] = CLOUD_SUPPORTING_AI_SPEND
+    kinds[metrics.ai_charges(charges)] = AI_SPEND
+    return kinds
 
 
 def charge_amounts(charges: pd.DataFrame, cost_basis: str) -> pd.Series:
@@ -209,12 +223,12 @@ def charge_amounts(charges: pd.DataFrame, cost_basis: str) -> pd.Series:
 
 
 def monthly_spend(charges: pd.DataFrame, cost_basis: str) -> pd.DataFrame:
-    """Spend per month, provider and kind (AI or other cloud), on a cost basis."""
+    """Spend per month, provider and kind (spend_kind), on a cost basis."""
     spend = pd.DataFrame(
         {
             "Month": charges["charge_period_start"].dt.to_period("M").dt.to_timestamp(),
             "Provider": charges["ServiceProviderName"],
-            "Kind": metrics.ai_charges(charges).map({True: AI_SPEND, False: OTHER_CLOUD_SPEND}),
+            "Kind": spend_kind(charges),
             "Amount (USD)": charge_amounts(charges, cost_basis),
         }
     )
@@ -227,7 +241,7 @@ def spend_by_service(charges: pd.DataFrame, cost_basis: str) -> pd.DataFrame:
         {
             "Provider": charges["ServiceProviderName"],
             "Service": charges["ServiceName"].fillna(sunstone_metrics.NOT_REPORTED),
-            "Kind": metrics.ai_charges(charges).map({True: AI_SPEND, False: OTHER_CLOUD_SPEND}),
+            "Kind": spend_kind(charges),
             "Division": charges["division_id"].fillna(metrics.UNTAGGED_GROUP),
             "Amount (USD)": charge_amounts(charges, cost_basis),
         }
@@ -236,6 +250,40 @@ def spend_by_service(charges: pd.DataFrame, cost_basis: str) -> pd.DataFrame:
         **{"Amount (USD)": ("Amount (USD)", "sum"), "Charges": ("Amount (USD)", "size")}
     )
     return totals.sort_values("Amount (USD)", ascending=False, ignore_index=True)
+
+
+def cloud_services_supporting_ai(
+    charges: pd.DataFrame, use_cases: pd.DataFrame, cost_basis: str
+) -> pd.DataFrame:
+    """Spend on cloud services that support AI, per use case, provider and FOCUS ServiceName,
+    on a cost basis, largest first. A use case missing from the use_cases table (one added
+    only for real resources) is shown by its ID."""
+    supporting = charges[metrics.charges_supporting_ai(charges)]
+    use_case_names = use_cases.set_index("use_case_id")["name"]
+    spend = pd.DataFrame(
+        {
+            "Use case": supporting["use_case_id"].map(
+                lambda use_case_id: use_case_names.get(use_case_id, use_case_id)
+            ),
+            "Provider": supporting["ServiceProviderName"],
+            "Service": supporting["ServiceName"].fillna(sunstone_metrics.NOT_REPORTED),
+            "Amount (USD)": charge_amounts(supporting, cost_basis),
+        }
+    )
+    totals = spend.groupby(["Use case", "Provider", "Service"], as_index=False).agg(
+        **{"Amount (USD)": ("Amount (USD)", "sum"), "Charges": ("Amount (USD)", "size")}
+    )
+    return totals.sort_values("Amount (USD)", ascending=False, ignore_index=True)
+
+
+def ai_credits_usd(charges: pd.DataFrame) -> float:
+    """How much credits took off AI spend, as a positive amount (billed cost of AI charges
+    whose FOCUS ChargeCategory is Credit, sign reversed). AI spend is billed cost, so it is
+    already after these credits."""
+    is_ai_credit = metrics.ai_charges(charges) & (
+        charges["ChargeCategory"] == CHARGE_CATEGORY_CREDIT
+    )
+    return -float(charges.loc[is_ai_credit, "BilledCost"].sum())
 
 
 # The five answers and their detail, and the evidence behind them -------------------------------

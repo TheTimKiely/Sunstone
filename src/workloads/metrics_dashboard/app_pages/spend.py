@@ -107,6 +107,14 @@ render_panel(
     scope=f"Billed cost, the AI-period months within {filters.range_label}, "
     f"{filters.providers_label}. Charges with no division tag or allocation rule are Untagged",
 )
+ai_credits_usd = dashboard_data.ai_credits_usd(charges)
+if ai_credits_usd:
+    credits_text = f"${ai_credits_usd:,.2f}" if ai_credits_usd >= 0.01 else "less than $0.01"
+    st.caption(
+        f"Credits took {credits_text} off AI spend in {filters.range_label}. AI spend is "
+        "billed cost, so it is already after them. With the cost basis set to usage before "
+        "credits, the monthly and service views below show AI usage without them."
+    )
 
 st.subheader(f"Spend by month: AI and other cloud, {filters.range_label}")
 st.caption(f"{cost_basis}, {filters.range_label}, {filters.providers_label}.")
@@ -127,13 +135,33 @@ st.plotly_chart(
 st.subheader(f"Spend by service, {filters.range_label}")
 st.caption(
     f"{cost_basis} per FOCUS ProviderName and ServiceName, {filters.range_label}, "
-    f"{filters.providers_label}. AI: the service counts as AI (sunstone/ai_services.py)."
+    f"{filters.providers_label}. AI: the service counts as AI (sunstone/ai_services.py). "
+    "Cloud services that support AI: see the next table."
 )
 st.dataframe(
     dashboard_data.spend_by_service(charges, cost_basis),
     hide_index=True,
     column_config={"Amount (USD)": st.column_config.NumberColumn(format="dollar")},
 )
+
+st.subheader(f"Cloud services that support AI, {filters.range_label}")
+st.caption(
+    f"{cost_basis} per use case, FOCUS ProviderName and ServiceName, {filters.range_label}, "
+    f"{filters.providers_label}. A cloud service supports AI when its charge is allocated to an "
+    "AI use case, by its use_case tag or an allocation rule, but it is not an AI service "
+    "itself: the function that calls the model, and the storage, queues and logs around it."
+)
+cloud_supporting_ai = dashboard_data.cloud_services_supporting_ai(
+    charges, spend_tables["use_cases"], cost_basis
+)
+if cloud_supporting_ai.empty:
+    st.info(f"No cloud charges in {filters.range_label} are allocated to an AI use case.")
+else:
+    st.dataframe(
+        cloud_supporting_ai,
+        hide_index=True,
+        column_config={"Amount (USD)": st.column_config.NumberColumn(format="dollar")},
+    )
 
 with st.expander(f"The charges behind this page ({len(charges):,} rows)"):
     st.dataframe(charges, hide_index=True)
