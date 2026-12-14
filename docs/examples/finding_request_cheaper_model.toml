@@ -1,0 +1,71 @@
+# A finding request for `sunstone finding ask`:
+#
+#     sunstone finding ask docs/examples/finding_request_cheaper_model.toml --output finding.json
+#
+# A finding request is a question and the SQL queries that answer it. You write and review
+# the queries; the AI model only reads their results and writes the answer, which must obey
+# src/sunstone/finding_ontology.py. Each query runs as the read-only role
+# (SUNSTONE_MCP_DATABASE_URL), so it must be one SELECT. Name each query in snake_case: the
+# answer's figures say which query each number came from.
+#
+# This one asks the cost question from docs/MCP_SERVER.md. The second query is there on
+# purpose: the notes on fact_ai_usage say the example company's model choice is random and
+# cannot show whether the model affects quality. A good answer says so instead of reading the
+# rework rates as an effect of the model.
+
+question = """
+Could our AI tools use the small model instead of the large model without hurting quality,
+and how much would that save?
+"""
+
+[[queries]]
+name = "usage_cost_by_tool_and_model"
+purpose = "What each AI tool's requests cost on each model, with the tokens behind it."
+sql = """
+SELECT
+    w.name AS ai_tool,
+    u.model_id,
+    u.currency,
+    count(*) AS requests,
+    sum(u.input_tokens + u.output_tokens) AS tokens,
+    round(sum(u.usage_cost), 2) AS usage_cost,
+    -- The price actually paid per million tokens, for comparing the two models.
+    round(sum(u.usage_cost) / sum(u.input_tokens + u.output_tokens) * 1000000, 4)
+        AS usage_cost_per_million_tokens
+FROM sunstone.fact_ai_usage AS u
+JOIN sunstone.dim_ai_workload AS w
+    ON w.workload_id = u.workload_id
+GROUP BY w.name, u.model_id, u.currency
+ORDER BY w.name, u.model_id
+"""
+
+[[queries]]
+name = "rework_by_models_used"
+purpose = """How often original work needed rework, grouped by the model its AI requests used. \
+Rework rows are left out, as the notes on fact_task ask."""
+sql = """
+WITH models_per_task AS (
+    -- Each task's AI requests can use either model; a task that used both is its own group.
+    SELECT
+        u.task_id,
+        CASE
+            WHEN count(DISTINCT u.model_id) = 1 THEN max(u.model_id)
+            ELSE 'Both models'
+        END AS models_used
+    FROM sunstone.fact_ai_usage AS u
+    GROUP BY u.task_id
+)
+SELECT
+    m.models_used,
+    count(*) AS original_tasks,
+    count(*) FILTER (WHERE t.needed_rework) AS tasks_needing_rework,
+    round(100.0 * count(*) FILTER (WHERE t.needed_rework) / count(*), 1) AS rework_percent
+FROM models_per_task AS m
+JOIN sunstone.fact_task AS t
+    ON t.task_id = m.task_id
+-- Original work only: a rework row's rework_of_task_id names the task it redoes.
+WHERE t.rework_of_task_id IS NULL
+   OR t.rework_of_task_id = ''
+GROUP BY m.models_used
+ORDER BY m.models_used
+"""

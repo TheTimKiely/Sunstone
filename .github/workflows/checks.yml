@@ -41,7 +41,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install Sunstone with test dependencies
-        run: python -m pip install -e ".[dev,aws,gcp,dashboard]"
+        run: python -m pip install -e ".[dev,aws,gcp,dashboard,mcp,ai,pdf]"
 
       - name: Check formatting (ruff format --check)
         run: ruff format --check .

@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ai-value-explorer",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "src/workloads/metrics_dashboard/ai_value_dashboard.py",
+        "--server.address=127.0.0.1",
+        "--server.port=8505",
+        "--server.headless=true"
+      ],
+      "port": 8505
+    }
+  ]
+}

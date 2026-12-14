@@ -4,6 +4,16 @@ Sunstone is a small, extensible reference implementation for **AI value realizat
 
 The first goal is not to build an enterprise platform. It is to make one evidence chain work end to end and then grow without rewriting the model.
 
+## Features
+### Sunstone MCP server
+This folder lets an AI assistant, such as the Claude desktop app, answer questions from Sunstone’s FOCUS billing data.
+#### Where MCP earns its place
+
+Questions nobody planned for. A report answers what its designer expected. "Did the Bedrock rise come from the email workload, and what would it cost on a cheaper model?" needs a new report, or one conversation with an assistant that can query the data.
+Several systems in one answer. With MCP servers for billing, tickets and chat, an assistant can tie a cost spike to the change ticket behind it and draft the message to its owner. A report stops at its own data.
+A written answer or an action. Some people need "explain this to the CFO" or "open a ticket", not a chart.
+Build once, use in many AI apps. MCP is a standard, so the same server works in Claude, in other AI assistants and in automated agents, without a separate integration for each.
+
 ## What is included
 
 - PostgreSQL schema for use cases, workloads, AI usage, cost, tasks, evaluations, labor, outcomes, risk, controls, value claims, financial realization, and portfolio decisions.
@@ -143,6 +153,9 @@ sunstone billing download aws --help
 | `focus validate` | Check a FOCUS file against Sunstone's versioned ingestion schema | `sunstone focus validate <csv> --focus-version 1.2` |
 | `focus tools` | Show whether the official focus-converter is installed | `sunstone focus tools` |
 | `focus convert` | Convert a provider's native export to FOCUS with the official focus-converter | `sunstone focus convert aws <input folder> <output folder>` |
+| `finding ask` | Answer one question with the Claude API, accepting only an answer that obeys the finding ontology (see [Findings](docs/FINDINGS.md)) | `sunstone finding ask docs/examples/finding_request_cheaper_model.toml` |
+| `contract extract` | Extract a vendor contract's contract period, billing terms and price per service with the Claude API, accepting only facts that obey the contract ontology and quote the contract exactly (see [Contract extraction](docs/CONTRACT_EXTRACTION.md)) | `sunstone contract extract order_form.pdf --output data/contracts/vendor.json` |
+| `mcp serve` | Let an AI assistant such as the Claude desktop app read Sunstone's data and metrics over MCP; the app starts it (see [the MCP server guide](docs/MCP_SERVER.md)) | `sunstone mcp serve` |
 
 The two `billing download` commands share their options and behaviour; only the
 source (and its own settings) differ:
@@ -233,6 +246,14 @@ Retrieve dated public GCP prices with `sunstone pricing sync gcp --billing-perio
 Prices are versioned separately; estimates never enter reported financial totals. See
 [Pricing and estimates](docs/PRICING.md).
 
+## AI assistants: the MCP server
+
+`sunstone mcp serve` lets an AI assistant, such as the Claude desktop app, answer questions
+from Sunstone's data over MCP (Model Context Protocol). Its tools call the same `metrics.py`
+definitions as the dashboard, and it can only read: SQL the model writes runs as a separate
+role that may only read. Install it with `pip install -e ".[mcp]"` and see
+[the MCP server guide](docs/MCP_SERVER.md) for the setup.
+
 ## FOCUS conversion
 
 For complete provider billing imports, schema validation, Google FOCUS exports,
@@ -304,6 +325,13 @@ Sunstone/
 │   ├── focus.py             # wrapper for the official FOCUS Converter
 │   ├── validation.py        # CSV and database checks
 │   ├── metrics.py           # metric calculations
+│   ├── mcp_server.py        # `mcp serve`: Sunstone's data and metrics for AI assistants
+│   ├── read_only_query.py   # the guards on SQL an AI model writes
+│   ├── finding_ontology.py  # what an AI-written answer must contain, and its rules
+│   ├── finding_client.py    # `finding ask`: a question answered and checked
+│   ├── contract_ontology.py # the facts a contract extraction holds, and their rules
+│   ├── contract_extraction.py # `contract extract`: a contract's facts, read and checked
+│   ├── structured_answers.py  # Claude API answers shaped and checked by an ontology
 │   ├── cost_allocation.py   # allocation rules: which division each charge belongs to
 │   ├── example_company.py   # loads the example company's tables into PostgreSQL
 │   ├── company_simulation/  # the example company, simulated a week at a time

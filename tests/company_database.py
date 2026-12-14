@@ -54,3 +54,38 @@ def company_database(work_directory: Path) -> Iterator[Settings]:
             admin.execute(
                 sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database_name))
             )
+
+
+@contextmanager
+def company_database_with_read_only_role(work_directory: Path) -> Iterator[Settings]:
+    """The example company's database, plus a role that may only read it, as in
+    docs/MCP_SERVER.md: Settings.mcp_database_url connects as that role. Roles belong to the
+    whole server rather than one database, so the role is dropped afterwards."""
+    admin_dsn = os.environ["SUNSTONE_TEST_DATABASE_URL"]
+    role_name = "sunstone_mcp_reader_" + uuid4().hex[:12]
+    password = uuid4().hex
+    with company_database(work_directory) as settings:
+        with psycopg.connect(settings.database_url, autocommit=True) as conn:
+            for statement in (
+                "CREATE ROLE {role} LOGIN PASSWORD {password}",
+                "GRANT CONNECT ON DATABASE {database} TO {role}",
+                "GRANT USAGE ON SCHEMA sunstone TO {role}",
+                "GRANT SELECT ON ALL TABLES IN SCHEMA sunstone TO {role}",
+            ):
+                conn.execute(
+                    sql.SQL(statement).format(
+                        role=sql.Identifier(role_name),
+                        password=sql.Literal(password),
+                        database=sql.Identifier(conn.info.dbname),
+                    )
+                )
+        yield Settings(
+            database_url=settings.database_url,
+            sql_dir=settings.sql_dir,
+            mcp_database_url=make_conninfo(
+                settings.database_url, user=role_name, password=password
+            ),
+        )
+    # company_database has dropped the database, and with it the role's privileges.
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
+        admin.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role_name)))

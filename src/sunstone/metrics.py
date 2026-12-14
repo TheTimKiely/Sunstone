@@ -5,7 +5,7 @@ recalculate a metric themselves.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import UTC
+from datetime import UTC, datetime
 from decimal import Decimal, localcontext
 from typing import Any
 
@@ -246,6 +246,42 @@ def usage_cost_by_service(rows: list[dict]) -> list[dict]:
         }
         for (provider, service), group in sorted(groups.items())
     ]
+
+
+def daily_cost_by_service(rows: list[dict]) -> list[dict]:
+    """Billed cost and effective cost per UTC day, provider and ServiceName, in one currency.
+
+    Formula: billed_cost_total and effective_cost_total of the charges whose ChargePeriodStart
+    falls on each UTC day, oldest day first. All charge categories are included, so a day's
+    figures add up to the bill. A daily series is where cost anomalies show: a jump in one
+    service on one day is plain here long before it moves a monthly total.
+
+    Effective cost is the better basis for spotting a change in usage. Billed cost shows an
+    up-front commitment purchase in full on the day it was bought, which looks like a spike.
+    """
+    _require_one_currency(rows)
+    groups: dict[tuple[str, str, str], list[dict]] = {}
+    for row in rows:
+        day = _utc_date(row["charge_period_start"])
+        key = (day, row["provider"], row.get("service_name") or NOT_REPORTED)
+        groups.setdefault(key, []).append(row)
+    return [
+        {
+            "Date": day,
+            "Provider": provider,
+            "Service": service,
+            "Billed cost": billed_cost_total(group),
+            "Effective cost": effective_cost_total(group),
+            "Records": len(group),
+        }
+        for (day, provider, service), group in sorted(groups.items())
+    ]
+
+
+def _utc_date(value: datetime | str) -> str:
+    """The UTC day of a timestamp from PostgreSQL (datetime) or a FOCUS CSV (ISO 8601 text)."""
+    moment = value if isinstance(value, datetime) else datetime.fromisoformat(value)
+    return moment.astimezone(UTC).date().isoformat()
 
 
 # --------------------------------------------------------------------------------------------

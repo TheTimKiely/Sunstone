@@ -1,0 +1,206 @@
+{
+  "service_provider_name": "Example AI Vendor, Inc.",
+  "contract_period": {
+    "evidence": [
+      {
+        "document_file": "order_form.md",
+        "page": 1,
+        "quote": "The Subscription Term begins on May 1, 2026 and ends on April 30, 2027."
+      }
+    ],
+    "first_day": "2026-05-01",
+    "last_day": "2027-04-30"
+  },
+  "billing_terms": [
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "$40.00 per user per month | Monthly in advance"
+        },
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "Invoices are due net 30 from the invoice date."
+        }
+      ],
+      "applies_to": "Subscription Fees (AI Assistant Seats)",
+      "billing_frequency": "monthly",
+      "payment_due_days": 30
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "Model API usage is billed monthly in arrears at these rates:"
+        },
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "Invoices are due net 30 from the invoice date."
+        }
+      ],
+      "applies_to": "Usage Fees (Model API)",
+      "billing_frequency": "monthly",
+      "payment_due_days": 30
+    }
+  ],
+  "price_terms": [
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| AI Assistant Seats - Standard | 8 users | $40.00 per user per month | Monthly in advance |"
+        }
+      ],
+      "service_name": "AI Assistant Seats - Standard",
+      "price_type": "contracted",
+      "price_basis": "unit_price",
+      "amount": "40.00",
+      "billing_currency": "USD",
+      "pricing_unit": "user per month",
+      "quantity": "8"
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| AI Assistant Seats - Developer | 2 users | $60.00 per user per month | Monthly in advance |"
+        }
+      ],
+      "service_name": "AI Assistant Seats - Developer",
+      "price_type": "contracted",
+      "price_basis": "unit_price",
+      "amount": "60.00",
+      "billing_currency": "USD",
+      "pricing_unit": "user per month",
+      "quantity": "2"
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Large model | $3.00 per 1M tokens | $15.00 per 1M tokens |"
+        },
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Model | Input tokens | Output tokens |"
+        }
+      ],
+      "service_name": "Model API - Large model, input tokens",
+      "price_type": "contracted",
+      "price_basis": "unit_price",
+      "amount": "3.00",
+      "billing_currency": "USD",
+      "pricing_unit": "1M tokens",
+      "quantity": null
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Large model | $3.00 per 1M tokens | $15.00 per 1M tokens |"
+        },
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Model | Input tokens | Output tokens |"
+        }
+      ],
+      "service_name": "Model API - Large model, output tokens",
+      "price_type": "contracted",
+      "price_basis": "unit_price",
+      "amount": "15.00",
+      "billing_currency": "USD",
+      "pricing_unit": "1M tokens",
+      "quantity": null
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Small model | $0.25 per 1M tokens | $1.25 per 1M tokens |"
+        },
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Model | Input tokens | Output tokens |"
+        }
+      ],
+      "service_name": "Model API - Small model, input tokens",
+      "price_type": "contracted",
+      "price_basis": "unit_price",
+      "amount": "0.25",
+      "billing_currency": "USD",
+      "pricing_unit": "1M tokens",
+      "quantity": null
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Small model | $0.25 per 1M tokens | $1.25 per 1M tokens |"
+        },
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "| Model | Input tokens | Output tokens |"
+        }
+      ],
+      "service_name": "Model API - Small model, output tokens",
+      "price_type": "contracted",
+      "price_basis": "unit_price",
+      "amount": "1.25",
+      "billing_currency": "USD",
+      "pricing_unit": "1M tokens",
+      "quantity": null
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "the list prices for the Large model are $3.50 per 1M input tokens and $17.50 per 1M output tokens."
+        }
+      ],
+      "service_name": "Model API - Large model, input tokens",
+      "price_type": "list",
+      "price_basis": "unit_price",
+      "amount": "3.50",
+      "billing_currency": "USD",
+      "pricing_unit": "1M input tokens",
+      "quantity": null
+    },
+    {
+      "evidence": [
+        {
+          "document_file": "order_form.md",
+          "page": 1,
+          "quote": "the list prices for the Large model are $3.50 per 1M input tokens and $17.50 per 1M output tokens."
+        }
+      ],
+      "service_name": "Model API - Large model, output tokens",
+      "price_type": "list",
+      "price_basis": "unit_price",
+      "amount": "17.50",
+      "billing_currency": "USD",
+      "pricing_unit": "1M output tokens",
+      "quantity": null
+    }
+  ],
+  "terms_not_found": [
+    {
+      "term": "price_terms",
+      "detail": "Onboarding services have no price in this order form; it says they are under a separate Statement of Work, which was not sent."
+    }
+  ]
+}

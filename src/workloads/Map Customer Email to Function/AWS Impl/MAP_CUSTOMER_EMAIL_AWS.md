@@ -54,6 +54,7 @@ SYSTEM_PROMPT = """You are a customer support AI. Analyze the customer email and
 - sentiment: one of [positive, neutral, negative, very_negative]
 Respond with valid JSON only, no explanation."""
 
+
 def lambda_handler(event, context):
     body = json.loads(event.get("body", "{}"))
     email_content = body.get("email_content", "")
@@ -61,25 +62,21 @@ def lambda_handler(event, context):
     email_subject = body.get("subject", "")
 
     if not email_content:
-        return {
-            "statusCode": 400,
-            "body": json.dumps({"error": "email_content is required"})
-        }
+        return {"statusCode": 400, "body": json.dumps({"error": "email_content is required"})}
 
     # Call Bedrock to analyze the email
     bedrock_response = bedrock.invoke_model(
         modelId=MODEL_ID,
-        body=json.dumps({
-            "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": 512,
-            "system": SYSTEM_PROMPT,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": f"Subject: {email_subject}\n\n{email_content}"
-                }
-            ]
-        })
+        body=json.dumps(
+            {
+                "anthropic_version": "bedrock-2023-05-31",
+                "max_tokens": 512,
+                "system": SYSTEM_PROMPT,
+                "messages": [
+                    {"role": "user", "content": f"Subject: {email_subject}\n\n{email_content}"}
+                ],
+            }
+        ),
     )
 
     result_text = json.loads(bedrock_response["body"].read())["content"][0]["text"]
@@ -91,7 +88,7 @@ def lambda_handler(event, context):
         "subject": email_subject,
         "analysis": analysis,
         "received_at": datetime.utcnow().isoformat(),
-        "raw_email_preview": email_content[:200]
+        "raw_email_preview": email_content[:200],
     }
 
     # Publish to SNS with a message attribute for filtering
@@ -102,25 +99,23 @@ def lambda_handler(event, context):
         MessageAttributes={
             "request_type": {
                 "DataType": "String",
-                "StringValue": analysis.get("request_type", "other")
+                "StringValue": analysis.get("request_type", "other"),
             },
-            "urgency": {
-                "DataType": "String",
-                "StringValue": analysis.get("urgency", "medium")
-            }
-        }
+            "urgency": {"DataType": "String", "StringValue": analysis.get("urgency", "medium")},
+        },
     )
 
     return {
         "statusCode": 200,
         "headers": {"Content-Type": "application/json"},
-        "body": json.dumps({
-            "customer_id": customer_id,
-            "analysis": analysis,
-            "message": "Email processed and notification sent"
-        })
+        "body": json.dumps(
+            {
+                "customer_id": customer_id,
+                "analysis": analysis,
+                "message": "Email processed and notification sent",
+            }
+        ),
     }
-
 ```
 Choose Deploy
 Go to the Configuration tab → Environment variables → Edit

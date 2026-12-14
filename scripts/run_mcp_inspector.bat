@@ -1,0 +1,1 @@
+npx @modelcontextprotocol/inspector -e SUNSTONE_DUCKDB_PATH=c:\code\FinOps\Sunstone\mcp_server\sample_data\sunstone_sample.duckdb -e SUNSTONE_FOCUS_TABLE=focus_costs -e SUNSTONE_SHOW_TRACEBACKS=true --cwd c:\code\FinOps\Sunstone c:\code\FinOps\Sunstone\.venv\scripts\python.exe c:\code\FinOps\Sunstone\mcp_server\sunstone_mcp_server.py

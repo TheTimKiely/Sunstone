@@ -12,6 +12,9 @@ at DEBUG level they log HTTP request headers, which can include signed
 credentials, and Sunstone must never write credentials to a log.
 
 Times are written in UTC, like every other timestamp Sunstone stores.
+
+The MCP server (`sunstone mcp serve`) uses configure_logging_for_mcp_server instead, which
+also records other libraries' warnings and errors, because nobody watches its console.
 """
 
 from __future__ import annotations
@@ -72,6 +75,42 @@ def configure_logging(log_dir: Path) -> Path:
     return log_file
 
 
+def configure_logging_for_mcp_server(log_dir: Path) -> Path:
+    """Logging for the MCP server, which an AI app starts in the background.
+
+    Sunstone's own messages go where configure_logging sends them. In addition, warnings and
+    errors from other libraries (the MCP SDK, psycopg) go to the same console and log file, so
+    a protocol or connection problem is recorded even though nobody watches the console.
+    WARNING and above only: the credential risk described at the top of this module is in
+    third-party DEBUG detail, which stays off.
+
+    The console is standard error. Standard output carries the MCP messages themselves, so
+    nothing may be logged there.
+
+    Setting up the root logger here also stops the MCP SDK from adding its own console
+    handler, which would print every Sunstone message a second time.
+    """
+    log_file = configure_logging(log_dir)
+    package_logger = logging.getLogger(PACKAGE_LOGGER_NAME)
+    # Sunstone's messages are handled once, by its own handlers, not again through the root.
+    package_logger.propagate = False
+    logging.getLogger().addHandler(_LibraryWarningsHandler(package_logger.handlers))
+    logger.debug("Other libraries' warnings and errors also go to the console and %s.", log_file)
+    return log_file
+
+
+class _LibraryWarningsHandler(logging.Handler):
+    """Passes other libraries' WARNING and higher messages on to Sunstone's own handlers."""
+
+    def __init__(self, sunstone_handlers: list[logging.Handler]) -> None:
+        super().__init__(level=logging.WARNING)
+        self.sunstone_handlers = list(sunstone_handlers)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        for handler in self.sunstone_handlers:
+            handler.handle(record)
+
+
 def human_size(size_bytes: int) -> str:
     """A size in bytes for a log message, such as 12.4 MB."""
     if size_bytes < 1024:
@@ -85,8 +124,16 @@ def human_size(size_bytes: int) -> str:
 
 
 def remove_logging_handlers() -> None:
-    """Detach and close the handlers configure_logging added, which also releases the log file."""
+    """Detach and close the handlers configure_logging added, which also releases the log file.
+
+    Also undoes configure_logging_for_mcp_server.
+    """
+    root_logger = logging.getLogger()
+    for handler in list(root_logger.handlers):
+        if isinstance(handler, _LibraryWarningsHandler):
+            root_logger.removeHandler(handler)
     package_logger = logging.getLogger(PACKAGE_LOGGER_NAME)
     for handler in list(package_logger.handlers):
         package_logger.removeHandler(handler)
         handler.close()
+    package_logger.propagate = True

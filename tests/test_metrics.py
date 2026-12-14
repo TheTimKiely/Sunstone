@@ -9,6 +9,7 @@ from sunstone.metrics import (
     cost_by_charge_category,
     cost_by_provider,
     cost_per_successful_outcome,
+    daily_cost_by_service,
     daily_usage_metric,
     effective_cost_total,
     exact_decimal_sum,
@@ -97,6 +98,7 @@ def test_billing_totals_are_not_available_rather_than_zero_when_nothing_is_repor
         cost_by_provider,
         cost_by_charge_category,
         usage_cost_by_service,
+        daily_cost_by_service,
     ],
 )
 def test_every_billing_metric_refuses_to_add_different_currencies(metric):
@@ -167,6 +169,35 @@ def test_usage_cost_by_service_leaves_out_credits():
             "Effective cost": Decimal("0.000688"),
             "List cost": Decimal("0.000688"),
             "Records": 1,
+        },
+    ]
+
+
+def test_daily_cost_by_service_groups_by_utc_day_and_keeps_both_cost_types():
+    rows = [
+        # 23:30 on 13 November in New York is already 14 November in UTC.
+        charge("AWS", "1.00", "0.80", charge_period_start="2026-11-13T23:30:00-05:00"),
+        charge("AWS", "2.00", "1.60", charge_period_start="2026-11-14T10:00:00Z"),
+        charge("AWS", "-0.50", "-0.50", charge_period_start="2026-11-14T10:00:00Z"),
+        charge("AWS", "4.00", "4.00", charge_period_start="2026-11-13T00:00:00Z", service_name=""),
+    ]
+
+    assert daily_cost_by_service(rows) == [
+        {
+            "Date": "2026-11-13",
+            "Provider": "AWS",
+            "Service": "Not reported",
+            "Billed cost": Decimal("4.00"),
+            "Effective cost": Decimal("4.00"),
+            "Records": 1,
+        },
+        {
+            "Date": "2026-11-14",
+            "Provider": "AWS",
+            "Service": "Vertex AI",
+            "Billed cost": Decimal("2.50"),
+            "Effective cost": Decimal("1.90"),
+            "Records": 3,
         },
     ]
 

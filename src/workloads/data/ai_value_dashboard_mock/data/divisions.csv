@@ -1,0 +1,6 @@
+division_id,division_name,work_system,primary_value_type
+DIV-SALES,Sales,Salesforce,Sales volume and margin
+DIV-MKT,Marketing,Salesforce,"Sales volume, lower agency spend"
+DIV-SUPPORT,Customer Support,Zendesk,"Customer retention, labor savings"
+DIV-ENG,Engineering,Jira,"Labor savings, lower contractor spend"
+DIV-FINOPS,Finance Operations,Jira,"Labor savings, less overtime"

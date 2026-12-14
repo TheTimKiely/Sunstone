@@ -118,6 +118,23 @@ allocation_app = typer.Typer(
     help="Cost allocation: which division, project and use case each charge belongs to.",
 )
 app.add_typer(allocation_app, name="allocation")
+mcp_app = typer.Typer(
+    no_args_is_help=True,
+    help="Serve Sunstone's data to AI assistants over MCP (Model Context Protocol).",
+)
+app.add_typer(mcp_app, name="mcp")
+finding_app = typer.Typer(
+    no_args_is_help=True,
+    help="Ask an AI model a question about Sunstone's data, and accept only an answer that "
+    "obeys the finding ontology.",
+)
+app.add_typer(finding_app, name="finding")
+contract_app = typer.Typer(
+    no_args_is_help=True,
+    help="Vendor contracts: extract their commercial facts with the Claude API, constrained by "
+    "the contract ontology.",
+)
+app.add_typer(contract_app, name="contract")
 
 
 @app.callback()
@@ -353,6 +370,102 @@ def allocation_coverage_command(
                     f"shared platform {coverage['Shared platform (part of rule)']:,.2f}"
                 )
                 typer.echo("; ".join(parts))
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@mcp_app.command("serve")
+def mcp_serve_command() -> None:
+    """Run the MCP server over standard input and output, for an AI app such as Claude.
+
+    The app starts this command itself; docs/MCP_SERVER.md shows how to set that up. Standard
+    output carries the MCP messages, so nothing else is printed there: logs go to standard
+    error and logs/sunstone.log. Needs the optional "mcp" dependencies (docs/MCP_SERVER.md).
+    """
+    try:
+        from sunstone.mcp_server import serve
+
+        serve()
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@finding_app.command("ask")
+def finding_ask_command(
+    request_file: Path = typer.Argument(
+        ..., help="A finding request (.toml): the question and the queries that answer it."
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", help="Also save the finding as JSON to this file."
+    ),
+    model: str | None = typer.Option(
+        None, "--model", help="The Claude model to ask. Default: structured_answers.DEFAULT_MODEL."
+    ),
+) -> None:
+    """Answer a finding request: run its queries as the read-only role, ask the Claude API,
+    and print the finding as JSON once it obeys src/sunstone/finding_ontology.py.
+
+    Example: sunstone finding ask docs/examples/finding_request_cheaper_model.toml
+    Needs the optional "ai" dependencies, ANTHROPIC_API_KEY, and SUNSTONE_MCP_DATABASE_URL (the
+    read-only role in docs/MCP_SERVER.md).
+    """
+    try:
+        from sunstone.finding_client import ask_for_finding, load_finding_request
+        from sunstone.structured_answers import DEFAULT_MODEL
+
+        request = load_finding_request(request_file)
+        finding = ask_for_finding(request, Settings.from_env(), model=model or DEFAULT_MODEL)
+        finding_json = finding.model_dump_json(indent=2)
+        typer.echo(finding_json)
+        if output:
+            output.write_text(finding_json + "\n", encoding="utf-8")
+            logger.info(
+                "Saved the finding from the Claude API to %s (%s).",
+                output,
+                human_size(len(finding_json.encode("utf-8"))),
+            )
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@contract_app.command("extract")
+def contract_extract_command(
+    contract_files: list[Path] = typer.Argument(
+        ...,
+        help="The contract packet: one file per document (.pdf, .md or .txt), such as an "
+        "order form and a price list.",
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", help="Also save the extraction as JSON to this file."
+    ),
+    model: str | None = typer.Option(
+        None, "--model", help="The Claude model to ask. Default: structured_answers.DEFAULT_MODEL."
+    ),
+) -> None:
+    """Extract a contract packet's contract period, billing terms and price per service, and
+    print them as JSON once they obey src/sunstone/contract_ontology.py and every quote is in
+    the documents.
+
+    Example: sunstone contract extract docs/examples/contract_packet_example_ai_vendor/order_form.md
+    Needs the optional "ai" dependencies (and "pdf" for PDF files) and ANTHROPIC_API_KEY;
+    docs/CONTRACT_EXTRACTION.md shows how to install them.
+    """
+    try:
+        from sunstone.contract_extraction import extract_contract
+        from sunstone.structured_answers import DEFAULT_MODEL
+
+        Settings.from_env()  # reads .env, where ANTHROPIC_API_KEY can be kept
+        record = extract_contract(contract_files, model=model or DEFAULT_MODEL)
+        record_json = record.model_dump_json(indent=2)
+        typer.echo(record_json)
+        if output:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(record_json + "\n", encoding="utf-8")
+            logger.info(
+                "Saved the contract extraction from the Claude API to %s (%s).",
+                output,
+                human_size(len(record_json.encode("utf-8"))),
+            )
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 

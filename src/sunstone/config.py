@@ -49,6 +49,10 @@ class Settings:
     provenance_events_path: Path = DEFAULT_PROVENANCE_EVENTS_PATH
     raw_data_dir: Path = DEFAULT_RAW_DATA_DIR
     prepared_data_dir: Path = DEFAULT_PREPARED_DATA_DIR
+    # A second connection, used only by `sunstone mcp serve`, as a role that may only read.
+    # The MCP server's run_read_only_query tool runs SQL that an AI model wrote, so it never
+    # uses DATABASE_URL, whose role can usually change and drop tables. See docs/MCP_SERVER.md.
+    mcp_database_url: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -71,6 +75,7 @@ class Settings:
             prepared_data_dir=_path_from_env(
                 "SUNSTONE_PREPARED_DATA_DIR", DEFAULT_PREPARED_DATA_DIR
             ),
+            mcp_database_url=os.getenv("SUNSTONE_MCP_DATABASE_URL"),
         )
 
     def require_database_url(self) -> str:

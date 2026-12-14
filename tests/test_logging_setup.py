@@ -8,7 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from sunstone.logging_setup import configure_logging, remove_logging_handlers
+from sunstone.logging_setup import (
+    configure_logging,
+    configure_logging_for_mcp_server,
+    remove_logging_handlers,
+)
 
 EXAMPLE_LOGGER_NAME = "sunstone.example_module"
 
@@ -67,3 +71,27 @@ def test_third_party_debug_detail_is_not_logged(tmp_path: Path) -> None:
     logging.getLogger("botocore").debug("Request headers would appear here.")
 
     assert "Request headers" not in read_log_file(log_file)
+
+
+def test_mcp_server_logging_records_library_warnings_once_and_sunstone_messages_once(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    log_file = configure_logging_for_mcp_server(tmp_path)
+
+    logging.getLogger(EXAMPLE_LOGGER_NAME).info("Sunstone progress.")
+    logging.getLogger("mcp.server").warning("Protocol warning.")
+    logging.getLogger("mcp.server").info("Library chatter.")
+    logging.getLogger("botocore").debug("Request headers would appear here.")
+
+    console = capsys.readouterr()
+    assert console.out == ""  # standard output carries the MCP messages; nothing is logged there
+    assert console.err.count("Sunstone progress.") == 1
+    assert console.err.count("Protocol warning.") == 1
+    log_text = read_log_file(log_file)
+    assert log_text.count("Sunstone progress.") == 1
+    assert log_text.count("Protocol warning.") == 1
+    assert "Library chatter." not in log_text
+    assert "Request headers" not in log_text
+    # remove_logging_handlers (in read_log_file) undid the setup.
+    assert "LibraryWarningsHandler" not in str(logging.getLogger().handlers)
+    assert logging.getLogger("sunstone").propagate

@@ -1,0 +1,11 @@
+employee_id,employee_name,division_id,job_title,loaded_hourly_rate_usd,ai_seat_start_date
+EMP-001,Dana Whitfield,DIV-SALES,Account Executive,72.0,2026-05-01
+EMP-002,Marcus Oyelaran,DIV-SALES,Account Executive,68.0,2026-05-01
+EMP-003,Priya Venkataraman,DIV-MKT,Campaign Manager,61.0,2026-05-01
+EMP-004,Tomas Lindqvist,DIV-MKT,Content Marketer,58.0,2026-05-01
+EMP-005,Renee Castellano,DIV-SUPPORT,Support Specialist,47.0,2026-05-01
+EMP-006,Jamal Okafor,DIV-SUPPORT,Support Specialist,44.0,2026-05-01
+EMP-007,Mei-Ling Zhao,DIV-ENG,Senior Software Engineer,95.0,2026-05-01
+EMP-008,Elliot Brandvold,DIV-ENG,Software Engineer,88.0,2026-05-01
+EMP-009,Sofia Hartmann,DIV-FINOPS,Senior Accountant,66.0,2026-05-01
+EMP-010,Kwame Adjei,DIV-FINOPS,Accounts Payable Analyst,62.0,2026-05-01

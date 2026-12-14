@@ -134,9 +134,31 @@ were loaded from, and lists days of the month with no charges. A completeness
 test is also one of the assertions auditors make about financial data, and a
 data quality characteristic in ISO/IEC 25012.
 
+**Contract commitment (`ContractCommitmentCategory`)**
+A promise in a contract to spend at least an amount of money (`Spend`) or to use at least a
+quantity, such as 10 seats (`Usage`), over a period. Spend that falls short is often still
+billed, so a commitment sets a floor on what can be saved. FOCUS columns:
+`ContractCommitmentCost`, `ContractCommitmentQuantity`, `ContractCommitmentUnit`,
+`ContractCommitmentPeriodStart`, `ContractCommitmentPeriodEnd`; table:
+`sunstone.focus_contract_commitment`. Contract extraction does not read commitments yet.
+
+**Contract extraction (contract ontology)**
+The contract period, billing terms and price per service of a vendor contract packet, read by
+the Claude API and accepted only when they obey the contract ontology and every quote is on
+the page it names. Command: `sunstone contract
+extract`; code: `contract_ontology.py`, `contract_extraction.py`; guide:
+`docs/CONTRACT_EXTRACTION.md`.
+
 **Contracted cost (`ContractedCost`)**
 The cost at prices negotiated with the provider, after negotiated discounts.
 Answers "what does our contract say this costs?".
+
+**Contracted unit price (`ContractedUnitPrice`) and list unit price (`ListUnitPrice`)**
+The price of one pricing unit (one seat, one million tokens): contracted is what this customer
+pays under its contract, list is the public price before any discount. The difference between
+them is the negotiated discount. A contract's "$12,000 a year for 100 users" is a total price;
+Sunstone divides it to get the unit price, never the model. Code:
+`contract_ontology.PriceTerm.unit_price`.
 
 **Cost category**
 What a part of the total cost of AI paid for. There are six: AI seats, AI model usage and cloud
@@ -158,6 +180,13 @@ How up to date data is: ISO/IEC 25012's name for what the FinOps Principles call
 timely data. `sunstone billing check` shows how recent each month's charges are
 (the latest `ChargePeriodEnd`), and whether a newer download, or a newer AWS
 export in S3, has not been loaded yet.
+
+**Daily cost by service**
+Billed cost and effective cost per UTC day, provider and ServiceName. The daily series is
+where cost anomalies show: a jump in one service on one day is plain here long before it
+moves a monthly total. Effective cost is the better basis for spotting a change in usage,
+because billed cost shows an up-front commitment purchase in full on the day it was bought.
+Code: `metrics.daily_cost_by_service`; MCP tool: `daily_cost_by_service`.
 
 **Data lineage**
 The chain of steps that produced a piece of data. In Sunstone, a provenance
@@ -186,6 +215,19 @@ The tag S3 gives each stored file, based on its content. It changes when the
 file is rewritten, so Sunstone compares ETags (and sizes) with the last download
 record to tell whether a billing period has changed.
 
+**Evidence quote**
+The exact words in a contract that a fact was read from, with the document and page. Every
+extracted contract fact has at least one, and `sunstone contract extract` checks that each is
+really on that page. A quote shows the words exist, not that they were read correctly; a
+person reviews the two side by side. Code: `contract_ontology.EvidenceQuote`.
+
+**Exploratory answer**
+An answer an AI assistant worked out with SQL it wrote itself, through the MCP server's
+`run_read_only_query` tool. It is a lead for a person to check, not a figure to act on:
+figures to act on come from the tested definitions in `metrics.py`. Every exploratory answer
+must show its SQL, the rows it left out, and the records behind each figure. See
+`docs/MCP_SERVER.md`, "Controls".
+
 **Extension column (`x_`)**
 A column a provider adds to its FOCUS export beyond the specification, named
 with the prefix `x_` (for example AWS's `x_ServiceCode`). Sunstone keeps them.
@@ -201,6 +243,15 @@ The step that copies a downloaded or prepared FOCUS file into PostgreSQL
 provenance event names the file and the table, and its `inputs` are the
 earlier events that wrote that exact file. Its `sha256` equals the loaded
 batch's `ingestion_batch.source_sha256`. Code: `provenance.record_file_load`.
+
+**Finding (finding ontology)**
+An answer to one question from Sunstone's data, written by an AI model and accepted only when
+it obeys the finding ontology: every number names its unit, record count, evidence class and
+the query it came from; money names its cost type and currency; an effect is claimed only
+from groups assigned at random; and a group under 30 records is "too few to tell". An
+ontology is the set of things in a domain, their allowed values and the rules they obey.
+Code: `finding_ontology.py`, `finding_client.py`; command: `sunstone finding ask`; guide:
+`docs/FINDINGS.md`.
 
 **FOCUS (FinOps Open Cost and Usage Specification)**
 The open standard for cloud billing data: common column names and meanings, so
@@ -242,6 +293,13 @@ BigQuery charges by the bytes a query scans (at least 10 MB for each table a
 query reads). Setting: `maximum_bytes_billed` in `config.toml`, or
 `--maximum-bytes-billed`.
 
+**MCP (Model Context Protocol)**
+The open standard for connecting AI assistants, such as the Claude desktop app, to tools and
+data. An MCP server offers resources (material the app can attach to a conversation), tools
+(actions the model chooses to call) and prompts (request templates the user picks). Sunstone's
+server lets an assistant read the billing data and metrics, never change them. Code:
+`mcp_server.py`; command: `sunstone mcp serve`; setup: `docs/MCP_SERVER.md`.
+
 **Momentum (weekly volume)**
 The tendency of a busy week to follow a busy week. The simulation carries a small random term
 from week to week (a first-order autoregressive term on the log of the volume), so weekly counts
@@ -252,6 +310,13 @@ Shared costs of AI that could not be spread between use cases, because the month
 AI spend to spread them by. They stay in a row of their own, so the use cases and teams still
 add up to the total cost of AI. The example company has none: its training starts with its AI
 use.
+
+**Ontology**
+The things in a domain, their properties, how they relate, their allowed values and the rules
+they obey, written down so software can check them. Sunstone's are written as Pydantic models:
+the finding ontology (`finding_ontology.py`) for answers from its data, and the contract
+ontology (`contract_ontology.py`) for facts from contracts. Their JSON Schema constrains what
+the Claude API returns.
 
 **Open work item (`in_progress`)**
 A task started but not completed when the data was cut off at the end of the last simulated
@@ -286,6 +351,12 @@ per billing period under `data/prepared/aws/`, made by joining the Parquet
 parts. Its metadata file records the row count and cost totals, which must
 match the raw files.
 
+**Price basis (unit price or total price)**
+What one amount in a contract pays for. A unit price is for one pricing unit ("$40 per user per
+month"); a total price covers a whole quantity ("$12,000 a year for 100 users"). Reading a total
+price as a unit price is the most common way to misread a contract. Code:
+`contract_ontology.PriceBasis`.
+
 **Provenance**
 The record of where data came from, when it was retrieved, and what was done to
 it, so any number can be traced back to its source.
@@ -316,6 +387,12 @@ as many pieces of work (or customers, or deals) in each group, some drawn twice 
 all. The dashboard re-runs each comparison 2,000 times, from a fixed seed, so the results are
 the same every time. How often the re-runs agree gives how sure, and their spread the range.
 Code: `value_calculations.resampled_means`.
+
+**Read-only role**
+A PostgreSQL login that may only read Sunstone's tables. The MCP server's
+`run_read_only_query` tool runs SQL that an AI model wrote, so it connects as this role
+(`SUNSTONE_MCP_DATABASE_URL`) rather than as the owner of the tables (`DATABASE_URL`), and
+refuses any role that could change data. Code: `read_only_query.py`.
 
 **Reconciliation**
 Checking that two records of the same money agree: here, that the `BilledCost`
@@ -382,6 +459,12 @@ because the hours saved already subtract it. Code: `total_cost_of_ai.staff_cost_
 Hours saved in dollars, at the hourly cost (pay, benefits and overhead) of each person who did
 the work, so redoing by a more expensive colleague costs more. Code:
 `value_calculations.use_case_savings`.
+
+**Structured outputs**
+A Claude API feature: the request carries a JSON Schema, and the reply is JSON of that shape,
+with the same fields, types and allowed values. Rules that link fields together cannot be
+written in the schema, so Sunstone checks them when the reply arrives and sends any problem
+back. Code: `structured_answers.py`.
 
 **Sub-account (`SubAccountId`)**
 The account a charge belongs to below the billing account: an AWS member
