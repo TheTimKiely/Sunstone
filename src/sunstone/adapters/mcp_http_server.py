@@ -17,16 +17,20 @@ from __future__ import annotations
 
 import functools
 import logging
-from collections.abc import Callable
-from typing import Annotated, Literal, ParamSpec, TypeVar
+import secrets
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Annotated, Any, Literal, ParamSpec, TypeVar
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import FastMCPError, PromptError, ToolError
+from fastmcp.server.middleware import Middleware, MiddlewareContext
 from mcp.types import ToolAnnotations
 from pydantic import Field
 from starlette.applications import Starlette
 
 from sunstone.data_access.sunstone_data import SunstoneData
+from sunstone.logging_setup import MCP_HTTP_LOG_FILE_NAME, log_request_id
 from sunstone.metric_core.holdout_comparison import PieceOfWorkMeasure
 from sunstone.metric_core.metric_catalog import MetricDefinition
 from sunstone.metric_core.results import CostBasis, SunstoneResult
@@ -48,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 SERVER_NAME = "Sunstone"
 MCP_PATH = "/mcp"
-LOG_FILE_HINT = "logs/sunstone.log on the Sunstone server"
+LOG_FILE_HINT = f"logs/{MCP_HTTP_LOG_FILE_NAME} on the Sunstone server"
 READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
 
 # "model" is listed so the reason it is not available reaches the user; the service refuses it.
@@ -93,6 +97,47 @@ def answered_or_explained(
     return call
 
 
+class CallLog(Middleware):
+    """Logs a start line and an end line for every tool call, prompt and resource read, and
+    gives the call a new request ID that every log line it causes carries (logging_setup).
+    One search for the ID then shows the call's lines in order, even when calls overlap."""
+
+    async def on_call_tool(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
+        message = context.message
+        return await logged_call("Tool", message.name, message.arguments, call_next(context))
+
+    async def on_get_prompt(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
+        message = context.message
+        return await logged_call("Prompt", message.name, message.arguments, call_next(context))
+
+    async def on_read_resource(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
+        return await logged_call("Resource", str(context.message.uri), None, call_next(context))
+
+
+async def logged_call(
+    kind: str, name: str, arguments: Mapping[str, Any] | None, call: Awaitable[Any]
+) -> Any:
+    """Awaits call under a new request ID, logging when it starts and how it ended."""
+    with log_request_id(secrets.token_hex(4)):
+        inputs = ", ".join(f"{key}={value!r}" for key, value in (arguments or {}).items())
+        logger.info("%s %s started%s", kind, name, f": {inputs}" if inputs else ".")
+        started = time.perf_counter()
+        try:
+            result = await call
+        except Exception as err:
+            logger.warning(
+                "%s %s failed after %.2f seconds: %s: %s",
+                kind,
+                name,
+                time.perf_counter() - started,
+                type(err).__name__,
+                err,
+            )
+            raise
+        logger.info("%s %s finished in %.2f seconds.", kind, name, time.perf_counter() - started)
+        return result
+
+
 def create_server(data: SunstoneData) -> FastMCP:
     """The MCP server, reading Sunstone's data through data."""
     server = FastMCP(
@@ -100,6 +145,7 @@ def create_server(data: SunstoneData) -> FastMCP:
         instructions=SERVER_INSTRUCTIONS,
         mask_error_details=False,
     )
+    server.add_middleware(CallLog())
 
     # ----------------------------------------------------------------------------------------
     # Guiding the user

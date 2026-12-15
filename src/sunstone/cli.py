@@ -400,18 +400,26 @@ def mcp_serve_http_command(
     """Run the FastMCP server over Streamable HTTP at http://HOST:PORT/mcp.
 
     It answers AI spend and value questions from PostgreSQL (DATABASE_URL), with every
-    session read-only. Logs go to the console and logs/sunstone.log. Needs the optional "mcp"
-    dependencies. README.md shows how to connect Claude to it.
+    session read-only. Logs go to the console and logs/sunstone_mcp_http.log, each line marked
+    with the request ID of the call that caused it. Needs the optional "mcp" dependencies.
+    README.md shows how to connect Claude to it.
     """
     try:
         import uvicorn
 
         from sunstone.adapters.mcp_http_server import MCP_PATH, create_app
-        from sunstone.logging_setup import configure_logging_for_mcp_server
+        from sunstone.logging_setup import (
+            MCP_HTTP_LOG_FILE_NAME,
+            MCP_HTTP_LOG_FORMAT,
+            configure_logging_for_mcp_server,
+        )
 
         settings = Settings.from_env()
-        # Also records other libraries' warnings and errors (FastMCP, uvicorn, psycopg).
-        log_file = configure_logging_for_mcp_server(settings.log_dir)
+        # Its own file, with request IDs; also records other libraries' warnings and errors
+        # (FastMCP, uvicorn, psycopg).
+        log_file = configure_logging_for_mcp_server(
+            settings.log_dir, file_name=MCP_HTTP_LOG_FILE_NAME, log_format=MCP_HTTP_LOG_FORMAT
+        )
         typer.echo(f"Sunstone MCP server: http://{host}:{port}{MCP_PATH} (log: {log_file})")
         uvicorn.run(create_app(), host=host, port=port, log_config=None)
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1

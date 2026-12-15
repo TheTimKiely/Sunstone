@@ -286,11 +286,22 @@ pip install -e ".[mcp]"
 sunstone mcp serve-http
 ```
 
+Read its log. The server writes to its own file, `logs/sunstone_mcp_http.log`. Every tool
+call, prompt and resource read gets a start line ("Tool summarize_spend started: ..."), an end
+line ("finished in 0.89 seconds", or "failed after ..." with the error), and a request ID
+such as `[req=cd66b3c6]` on every line it causes, including the data reads. To list the calls,
+then show one of them:
+
+```powershell
+Select-String -Path logs\sunstone_mcp_http.log -Pattern ' started' | Select-Object -Last 10 | ForEach-Object Line
+Select-String -Path logs\sunstone_mcp_http.log -Pattern 'req=cd66b3c6' | ForEach-Object Line
+```
+
 Test it. The first command runs the server's own tests, through FastMCP's in-memory client;
 the second runs everything:
 
 ```powershell
-pytest tests/test_mcp_http_server.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
 pytest
 ```
 
@@ -370,7 +381,7 @@ Sunstone/
 ├── src/sunstone/
 │   ├── cli.py               # the `sunstone` command
 │   ├── config.py            # settings from .env and config.toml
-│   ├── logging_setup.py     # console and logs/sunstone.log
+│   ├── logging_setup.py     # console, logs/sunstone.log, logs/sunstone_mcp_http.log
 │   ├── provenance.py        # provenance events in data/provenance/events.jsonl
 │   ├── db.py                # PostgreSQL connection and migrations
 │   ├── bulk.py              # bulk COPY and upsert shared by the importers
@@ -419,7 +430,7 @@ Sunstone/
 ├── data/prepared/           # files derived from them for loading
 ├── data/provenance/         # events.jsonl
 ├── data/local/              # audits, workload runs and price evidence
-└── logs/                    # sunstone.log
+└── logs/                    # sunstone.log; sunstone_mcp_http.log (the HTTP MCP server)
 ```
 
 ## Design rules

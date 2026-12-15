@@ -13,14 +13,19 @@ credentials, and Sunstone must never write credentials to a log.
 
 Times are written in UTC, like every other timestamp Sunstone stores.
 
-The MCP server (`sunstone mcp serve`) uses configure_logging_for_mcp_server instead, which
-also records other libraries' warnings and errors, because nobody watches its console.
+The MCP servers use configure_logging_for_mcp_server instead, which also records other
+libraries' warnings and errors, because nobody watches their console. The HTTP MCP server
+(`sunstone mcp serve-http`) writes to its own file, logs/sunstone_mcp_http.log, and puts the
+request ID of the call that caused it on every line, so one search finds one call's lines.
 """
 
 from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -33,11 +38,42 @@ LOG_FILE_BACKUP_COUNT = 5
 # Timestamp, level, logger name (the module path), function name, then the message.
 LOG_FORMAT = "%(asctime)s %(levelname)-8s %(name)s.%(funcName)s: %(message)s"
 LOG_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # ISO 8601; the Z means UTC
+# The HTTP MCP server's own log, kept apart from ingestion and simulation runs. Each line also
+# shows the request ID of the MCP call that caused it ("-" outside any call).
+MCP_HTTP_LOG_FILE_NAME = "sunstone_mcp_http.log"
+MCP_HTTP_LOG_FORMAT = (
+    "%(asctime)s %(levelname)-8s [req=%(request_id)s] %(name)s.%(funcName)s: %(message)s"
+)
+NO_REQUEST_ID = "-"
+
+# The request ID of the MCP call this code is running for. A ContextVar, so calls served at
+# the same time each keep their own, including in the worker threads FastMCP runs tools in.
+_request_id: ContextVar[str] = ContextVar("sunstone_request_id", default=NO_REQUEST_ID)
 
 logger = logging.getLogger(__name__)
 
 
-def configure_logging(log_dir: Path) -> Path:
+@contextmanager
+def log_request_id(request_id: str) -> Iterator[None]:
+    """Stamp request_id on every log line written inside the block."""
+    token = _request_id.set(request_id)
+    try:
+        yield
+    finally:
+        _request_id.reset(token)
+
+
+class _RequestIdFilter(logging.Filter):
+    """Adds the current request ID to each record, for formats that show it."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = _request_id.get()
+        return True
+
+
+def configure_logging(
+    log_dir: Path, *, file_name: str = LOG_FILE_NAME, log_format: str = LOG_FORMAT
+) -> Path:
     """Send Sunstone's log messages to the console (INFO) and to a log file (DEBUG).
 
     Safe to call more than once in one process, as the CLI tests do: handlers
@@ -45,15 +81,16 @@ def configure_logging(log_dir: Path) -> Path:
     Returns the path of the log file.
     """
     log_dir.mkdir(parents=True, exist_ok=True)
-    log_file = log_dir / LOG_FILE_NAME
+    log_file = log_dir / file_name
 
-    formatter = logging.Formatter(LOG_FORMAT, LOG_TIME_FORMAT)
+    formatter = logging.Formatter(log_format, LOG_TIME_FORMAT)
     formatter.converter = time.gmtime  # format times in UTC rather than local time
 
     # Standard error, so results a command prints on standard output stay separate.
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(formatter)
+    console_handler.addFilter(_RequestIdFilter())
 
     file_handler = RotatingFileHandler(
         log_file,
@@ -63,6 +100,7 @@ def configure_logging(log_dir: Path) -> Path:
     )
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(formatter)
+    file_handler.addFilter(_RequestIdFilter())
 
     remove_logging_handlers()
     package_logger = logging.getLogger(PACKAGE_LOGGER_NAME)
@@ -75,7 +113,9 @@ def configure_logging(log_dir: Path) -> Path:
     return log_file
 
 
-def configure_logging_for_mcp_server(log_dir: Path) -> Path:
+def configure_logging_for_mcp_server(
+    log_dir: Path, *, file_name: str = LOG_FILE_NAME, log_format: str = LOG_FORMAT
+) -> Path:
     """Logging for the MCP server, which an AI app starts in the background.
 
     Sunstone's own messages go where configure_logging sends them. In addition, warnings and
@@ -89,8 +129,11 @@ def configure_logging_for_mcp_server(log_dir: Path) -> Path:
 
     Setting up the root logger here also stops the MCP SDK from adding its own console
     handler, which would print every Sunstone message a second time.
+
+    The HTTP server passes MCP_HTTP_LOG_FILE_NAME and MCP_HTTP_LOG_FORMAT; the stdio server
+    keeps the defaults.
     """
-    log_file = configure_logging(log_dir)
+    log_file = configure_logging(log_dir, file_name=file_name, log_format=log_format)
     package_logger = logging.getLogger(PACKAGE_LOGGER_NAME)
     # Sunstone's messages are handled once, by its own handlers, not again through the root.
     package_logger.propagate = False
