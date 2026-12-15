@@ -78,6 +78,17 @@ async def test_a_call_has_a_start_line_an_end_line_and_one_id_on_every_line(mcp_
 
 
 @pytest.mark.anyio
+async def test_the_answer_s_source_line_names_the_request_id_in_the_log(mcp_log_file, server):
+    async with Client(server) as client:
+        result = await client.call_tool("summarize_spend", {"period": "2026-11"})
+        prompt = await client.get_prompt("ai_spend_last_month", {"month": "2026-11"})
+
+    tool_id, prompt_id = lines_by_request(mcp_log_file)  # in the order the calls started
+    assert result.structured_content["source"].endswith(f"; request {tool_id}.")
+    assert f"; request {prompt_id}." in prompt.messages[0].content.text
+
+
+@pytest.mark.anyio
 async def test_calls_at_the_same_time_keep_their_own_ids(mcp_log_file, server):
     async with Client(server) as client:
         await asyncio.gather(

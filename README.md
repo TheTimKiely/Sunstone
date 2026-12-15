@@ -270,7 +270,9 @@ comes in the same envelope: a result ID that `trace_result` follows back to its 
 period, when the data was loaded, the cost basis, the evidence grade, assumptions, caveats,
 and two or three suggested next questions. It also carries a `source` line, such as
 `Source: Sunstone summarize_spend, result …; November 2026; cost basis EffectiveCost; data as of
-2026-12-07 01:39 UTC.` The server's instructions tell Claude to copy it after every figure it
+2026-12-07 01:39 UTC; request cd66b3c6.` The request ID at the end names the call in the server's
+log (see below); it differs on every call, while the result ID stays the same for the same
+question and data. The server's instructions tell Claude to copy it after every figure it
 gives, and to label anything else as its own reasoning.
 
 The server is a thin FastMCP layer (`src/sunstone/adapters/mcp_http_server.py`) over the
@@ -291,7 +293,8 @@ call, prompt and resource read gets a start line ("Tool summarize_spend started:
 line ("finished in 0.89 seconds", or "failed after ..." with the error), and a request ID
 such as `[req=cd66b3c6]` on every line it causes, including the data reads.
 `sunstone mcp calls` reads it back. With nothing after it, it lists the recent calls (when,
-request ID, tool, outcome, time, inputs). Given a request ID from that list, or a result ID
+request ID, tool, outcome, time, inputs). Given a request ID from that list or from the end
+of a source line in Claude, or a result ID
 (whole or in part) copied from a Sunstone source line in Claude, it shows that call's lines:
 
 ```powershell

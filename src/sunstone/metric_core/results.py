@@ -14,6 +14,8 @@ from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sunstone.logging_setup import current_request_id
+
 # An amount of money as exact decimal text, such as "1234.5678": never rounded and never a
 # floating-point number, so an assistant can repeat it exactly.
 DecimalText = Annotated[
@@ -106,7 +108,11 @@ def source_line(
     value_status: ValueStatus | None = None,
 ) -> str:
     """The answer's source in one line: the tool and result ID, then whichever of the period,
-    cost basis, evidence and data time the answer has. as_of is shown in UTC."""
+    cost basis, evidence and data time the answer has. as_of is shown in UTC.
+
+    Inside an MCP call the line ends with the call's request ID, so an answer read in a chat
+    leads straight to the call's lines in the server log (`sunstone mcp calls <id>`). The
+    result ID stays deterministic; only this line differs between two identical calls."""
     parts = [f"Source: Sunstone {tool}, result {result_id}"]
     if period is not None:
         parts.append(period.label)
@@ -119,6 +125,9 @@ def source_line(
         parts.append(evidence)
     if as_of is not None:
         parts.append(f"data as of {as_of.astimezone(UTC):%Y-%m-%d %H:%M} UTC")
+    request_id = current_request_id()
+    if request_id is not None:
+        parts.append(f"request {request_id}")
     return "; ".join(parts) + "."
 
 

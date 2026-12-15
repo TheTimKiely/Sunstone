@@ -80,6 +80,12 @@ def log_request_id(request_id: str) -> Iterator[None]:
         _request_id.reset(token)
 
 
+def current_request_id() -> str | None:
+    """The request ID of the MCP call this code is running for, or None outside any call."""
+    request_id = _request_id.get()
+    return None if request_id == NO_REQUEST_ID else request_id
+
+
 def mcp_server_log_format(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str:
     """The HTTP MCP server's log format from [logging] format: "text" or "json". "text" when
     the setting is absent; ValueError for any other value."""

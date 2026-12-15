@@ -234,6 +234,7 @@ def test_one_call_is_shown_with_short_result_ids_and_its_traceback_indented(log_
 
 def test_the_cli_lists_recent_calls_and_shows_one(log_dir, monkeypatch):
     monkeypatch.setenv("SUNSTONE_LOG_DIR", str(log_dir))
+    monkeypatch.setattr(cli, "mcp_server_log_format", lambda: "text")  # not the real setting
     runner = CliRunner()
 
     listed = runner.invoke(cli.app, ["mcp", "calls", "--last", "2"])

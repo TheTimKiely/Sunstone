@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 
+from sunstone.logging_setup import log_request_id
 from sunstone.metric_core.results import CostBasis, EvidenceGrade, Period, ValueStatus, source_line
 from sunstone.services.getting_started import SERVER_INSTRUCTIONS
 
@@ -44,6 +45,16 @@ def test_reference_answers_name_only_their_tool_and_result():
     line = source_line("get_metric_definition", "get_metric_definition~roi")
 
     assert line == "Source: Sunstone get_metric_definition, result get_metric_definition~roi."
+
+
+def test_inside_an_mcp_call_the_line_ends_with_the_call_s_request_id():
+    with log_request_id("0652787d"):
+        line = source_line("get_metric_definition", "get_metric_definition~roi")
+
+    assert line == (
+        "Source: Sunstone get_metric_definition, result get_metric_definition~roi; "
+        "request 0652787d."
+    )
 
 
 def test_the_instructions_require_a_source_line_after_every_figure():
