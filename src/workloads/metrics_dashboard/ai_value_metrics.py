@@ -21,8 +21,16 @@ from pathlib import Path
 import pandas as pd
 import value_calculations
 
-# Which charges are AI is defined once, with the total cost of AI.
-from total_cost_of_ai import AI_SEAT_SERVICE_NAME, ai_charges
+# Which charges are AI, and which cloud charges support AI, is defined once, with the total cost
+# of AI.
+from total_cost_of_ai import (
+    AI_MODEL_USAGE,
+    AI_SEAT_SERVICE_NAME,
+    AI_SEATS,
+    CLOUD_SUPPORTING_AI,
+    ai_charges,
+    charges_supporting_ai,
+)
 
 from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
 
@@ -197,19 +205,35 @@ def total_by_group(
 # --------------------------------------------------------------------------
 # Panel 1: AI spend
 # --------------------------------------------------------------------------
+OTHER_CLOUD_SPEND = "Other cloud"  # every cloud charge that is neither AI nor supports AI
+# The kind of spend in each contribution column, in the order the Spend page's drill-down shows
+# them. Every charge is exactly one kind, so the kinds add up to a Cloud and AI spend bar.
+KIND_OF_SPEND_BY_CONTRIBUTION = {
+    "ai_seats_usd": AI_SEATS,
+    "ai_usage_usd": AI_MODEL_USAGE,
+    "cloud_supporting_ai_usd": CLOUD_SUPPORTING_AI,
+    "other_cloud_usd": OTHER_CLOUD_SPEND,
+}
+
+
 def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """AI-period charges, split into AI seats, AI usage and cloud."""
+    """AI-period charges, split into AI seats, AI usage, cloud services that support AI, and
+    other cloud (KIND_OF_SPEND_BY_CONTRIBUTION). Billed cost."""
     charges = tables["billing_charges"]
     charges = charges[charges["charge_period_start"] >= value_calculations.ai_period_start(tables)]
     is_ai_charge = ai_charges(charges)
     is_seat_charge = charges["ServiceName"] == AI_SEAT_SERVICE_NAME
+    is_supporting_charge = charges_supporting_ai(charges)
     return pd.DataFrame(
         {
             "division_id": charges["division_id"],
             "project_id": charges["project_id"],
             "ai_seats_usd": charges["BilledCost"].where(is_ai_charge & is_seat_charge, 0.0),
             "ai_usage_usd": charges["BilledCost"].where(is_ai_charge & ~is_seat_charge, 0.0),
-            "cloud_usd": charges["BilledCost"].where(~is_ai_charge, 0.0),
+            "cloud_supporting_ai_usd": charges["BilledCost"].where(is_supporting_charge, 0.0),
+            "other_cloud_usd": charges["BilledCost"].where(
+                ~is_ai_charge & ~is_supporting_charge, 0.0
+            ),
         }
     )
 
@@ -219,7 +243,7 @@ def build_ai_spend_panel(
 ) -> PanelData:
     spend_columns = ["ai_seats_usd", "ai_usage_usd"]
     if spend_scope == SPEND_SCOPE_CLOUD_AND_AI:
-        spend_columns.append("cloud_usd")
+        spend_columns += ["cloud_supporting_ai_usd", "other_cloud_usd"]
     spend = total_by_group(calculate_spend_contributions(tables), spend_columns, group_by, tables)
     spend.insert(1, "amount", spend[spend_columns].sum(axis=1))
     spend.insert(
@@ -235,4 +259,33 @@ def build_ai_spend_panel(
         f"{value_calculations.ai_period_label(tables)}. "
         "AI seats are monthly licences; AI usage is billed per token.",
         amounts_by_group=spend,
+    )
+
+
+def cloud_and_ai_spend_of_group(panel: PanelData, group_name: str) -> pd.Series:
+    """What one bar of the Cloud and AI spend chart is made of: one amount per kind of spend
+    (AI seats, AI model usage, cloud services that support AI, other cloud), billed cost. They
+    add up to the bar, because the bar is their sum (build_ai_spend_panel). This is the Spend
+    page's drill-down when spend includes cloud and AI.
+
+    Raises ValueError when the panel was not built for Cloud and AI, or has no bar named
+    group_name.
+    """
+    bars = panel.amounts_by_group
+    missing = [column for column in KIND_OF_SPEND_BY_CONTRIBUTION if column not in bars.columns]
+    if missing:
+        raise ValueError(
+            f"The {panel.title} chart is missing {', '.join(missing)}, so its bars cannot be "
+            "broken down by kind of spend. Build it with spend scope Cloud and AI."
+        )
+    bar = bars[bars["group"] == group_name]
+    if len(bar) != 1:
+        raise ValueError(
+            f"Expected one bar named {group_name!r} in the {panel.title} chart, found {len(bar)}."
+        )
+    return (
+        bar.iloc[0][list(KIND_OF_SPEND_BY_CONTRIBUTION)]
+        .astype(float)
+        .rename(KIND_OF_SPEND_BY_CONTRIBUTION)
+        .rename(group_name)
     )

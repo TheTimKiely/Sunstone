@@ -1,6 +1,7 @@
 """The AI value explorer's spend on a cost basis: what credits hide, how months add up, and
 which cloud services support AI; and the drill-down that a click on a bar of the AI spend chart
-opens: that division's or project's total cost of AI by cost category."""
+opens: with AI only, that division's or project's total cost of AI by cost category; with cloud
+and AI, what the clicked bar is made of, by kind of spend."""
 
 from __future__ import annotations
 
@@ -230,6 +231,144 @@ def test_the_spend_charts_by_cost_category_draw_upright_columns() -> None:
     # Categories that round to $0 are left out of the drill-down.
     assert list(drill_down_chart.data[0].y) == [50.0, 150.0, 20.0, 300.0]
     assert list(drill_down_chart.data[0].text) == ["$50", "$150", "$20", "$300"]
+
+
+# --- The drill-down in Cloud and AI mode -------------------------------------------------------
+# Sales has one AI-period charge of each kind of spend, plus a cloud charge from May, before the
+# AI period, which no bar counts. Marketing has only a seat. The Compute Engine charge has no
+# division, project or use case, so it is Untagged.
+SPEND_TABLES = {
+    "divisions": ORGANIZATION["divisions"],
+    "projects": ORGANIZATION["projects"],
+    "measurement_periods": pd.DataFrame(
+        {"period_type": ["baseline", "ai"], "period_start": ["2026-05-01", "2026-06-01"]}
+    ),
+    "tasks": pd.DataFrame({"created_at": ["2026-11-20"]}),
+    "billing_charges": pd.DataFrame(
+        {
+            "ServiceCategory": [
+                "AI and Machine Learning",
+                "Other",
+                "Compute",
+                "Storage",
+                "Storage",
+                "AI and Machine Learning",
+                "Compute",
+            ],
+            "ServiceName": [
+                tca.AI_SEAT_SERVICE_NAME,
+                "Amazon Bedrock Service",
+                "AWS Lambda",
+                "Amazon Simple Storage Service",
+                "Amazon Simple Storage Service",
+                tca.AI_SEAT_SERVICE_NAME,
+                "Compute Engine",
+            ],
+            "BilledCost": [20.0, 40.0, 5.0, 100.0, 1_000.0, 20.0, 7.0],
+            "charge_period_start": pd.to_datetime(
+                [
+                    "2026-06-01",
+                    "2026-07-03",
+                    "2026-07-03",
+                    "2026-07-03",
+                    "2026-05-03",
+                    "2026-06-01",
+                    "2026-08-01",
+                ]
+            ),
+            "division_id": [*["DIV-SALES"] * 5, "DIV-MKT", None],
+            "project_id": [*["PRJ-NCA"] * 6, None],
+            "use_case_id": [None, "UC-SALES-01", "UC-SALES-01", None, None, None, None],
+        }
+    ),
+}
+
+
+def spend_panel(
+    group_by: ai_value_metrics.GroupBy, spend_scope: str
+) -> ai_value_metrics.PanelData:
+    return ai_value_metrics.build_ai_spend_panel(SPEND_TABLES, group_by, spend_scope)
+
+
+def bar_amounts(panel: ai_value_metrics.PanelData) -> dict[str, float]:
+    return dict(
+        zip(panel.amounts_by_group["group"], panel.amounts_by_group["amount"], strict=True)
+    )
+
+
+def test_a_cloud_and_ai_bar_breaks_down_into_kinds_of_spend_that_add_up_to_it() -> None:
+    panel = spend_panel(BY_DIVISION, ai_value_metrics.SPEND_SCOPE_CLOUD_AND_AI)
+
+    sales = ai_value_metrics.cloud_and_ai_spend_of_group(panel, "Sales")
+
+    assert sales.to_dict() == {
+        tca.AI_SEATS: 20.0,
+        tca.AI_MODEL_USAGE: 40.0,
+        tca.CLOUD_SUPPORTING_AI: 5.0,  # the Lambda function of a use case
+        ai_value_metrics.OTHER_CLOUD_SPEND: 100.0,  # the S3 bucket with no use case
+    }
+    # May's $1,000 is before the AI period, so neither the bar nor its parts count it.
+    assert bar_amounts(panel)["Sales"] == 165.0
+
+
+def test_the_untagged_bar_breaks_down_too() -> None:
+    panel = spend_panel(BY_DIVISION, ai_value_metrics.SPEND_SCOPE_CLOUD_AND_AI)
+
+    untagged = ai_value_metrics.cloud_and_ai_spend_of_group(panel, ai_value_metrics.UNTAGGED_GROUP)
+
+    assert untagged.to_dict() == {
+        tca.AI_SEATS: 0.0,
+        tca.AI_MODEL_USAGE: 0.0,
+        tca.CLOUD_SUPPORTING_AI: 0.0,
+        ai_value_metrics.OTHER_CLOUD_SPEND: 7.0,
+    }
+
+
+def test_a_shared_projects_cloud_and_ai_bar_holds_the_charges_of_both_divisions() -> None:
+    panel = spend_panel(BY_PROJECT, ai_value_metrics.SPEND_SCOPE_CLOUD_AND_AI)
+
+    new_customer_acquisition = ai_value_metrics.cloud_and_ai_spend_of_group(
+        panel, "New Customer Acquisition"
+    )
+
+    assert new_customer_acquisition[tca.AI_SEATS] == 40.0  # Sales's seat and Marketing's
+    assert new_customer_acquisition.sum() == bar_amounts(panel)["New Customer Acquisition"]
+    assert new_customer_acquisition.sum() == 185.0
+
+
+def test_ai_only_bars_count_ai_seats_and_model_usage_only() -> None:
+    panel = spend_panel(BY_DIVISION, ai_value_metrics.SPEND_SCOPE_AI_ONLY)
+
+    # No Untagged bar: the only untagged charge is cloud, which AI only leaves out.
+    assert bar_amounts(panel) == {"Sales": 60.0, "Marketing": 20.0}
+
+
+def test_only_a_bar_of_the_cloud_and_ai_chart_can_be_broken_down() -> None:
+    cloud_and_ai = spend_panel(BY_DIVISION, ai_value_metrics.SPEND_SCOPE_CLOUD_AND_AI)
+    ai_only = spend_panel(BY_DIVISION, ai_value_metrics.SPEND_SCOPE_AI_ONLY)
+
+    with pytest.raises(ValueError, match="Expected one bar named 'Finance'"):
+        ai_value_metrics.cloud_and_ai_spend_of_group(cloud_and_ai, "Finance")
+    with pytest.raises(ValueError, match="AI spend by division chart is missing cloud_supporting"):
+        ai_value_metrics.cloud_and_ai_spend_of_group(ai_only, "Sales")
+
+
+def test_the_cloud_and_ai_drill_down_draws_one_upright_column_per_kind_of_spend() -> None:
+    panel = spend_panel(BY_DIVISION, ai_value_metrics.SPEND_SCOPE_CLOUD_AND_AI)
+    sales = ai_value_metrics.cloud_and_ai_spend_of_group(panel, "Sales")
+    untagged = ai_value_metrics.cloud_and_ai_spend_of_group(panel, ai_value_metrics.UNTAGGED_GROUP)
+
+    sales_chart = ai_value_charts.build_cloud_and_ai_spend_by_kind_chart(sales, 460)
+    untagged_chart = ai_value_charts.build_cloud_and_ai_spend_by_kind_chart(untagged, 460)
+
+    (sales_columns,) = sales_chart.data
+    assert sales_columns.orientation in (None, "v")
+    assert list(sales_columns.y) == [20.0, 40.0, 5.0, 100.0]
+    assert list(sales_columns.text) == ["$20", "$40", "$5", "$100"]
+    assert sales_columns.marker.color[-1] == ai_value_charts.OTHER_CLOUD_COLOUR
+    assert sales_chart.layout.yaxis.title.text == "Cloud and AI spend (USD)"
+    # Kinds of spend that round to $0 are left out.
+    assert list(untagged_chart.data[0].y) == [7.0]
 
 
 @pytest.mark.parametrize(

@@ -206,7 +206,7 @@ COST_BASIS_HELP = (
 )
 AI_SPEND = "AI"
 CLOUD_SUPPORTING_AI_SPEND = tca.CLOUD_SUPPORTING_AI
-OTHER_CLOUD_SPEND = "Other cloud"
+OTHER_CLOUD_SPEND = metrics.OTHER_CLOUD_SPEND
 # FOCUS ChargeCategory of a credit: a negative charge that pays for usage (free credits).
 CHARGE_CATEGORY_CREDIT = "Credit"
 

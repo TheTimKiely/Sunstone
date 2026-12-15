@@ -172,10 +172,16 @@ Then say what each verdict points to:
 - **Summary:** the five answers. It has no filters: it covers the whole company and every
   provider since AI started in May 2026.
 - **Spend:** question 1 in detail, with filters in the sidebar for months, teams and providers.
-  - AI spend by team or project. Click a bar to drill down: a chart opens beneath it with that
-    team's or project's total cost of AI, one column per cost category. AI seats and AI model
-    usage are the bar you clicked; the other columns (cloud services that support AI, staff
-    time) are the rest of what AI costs it. Click the bar again to close the chart.
+  - AI spend by team or project. Click a bar to drill down: a chart opens beneath it. Click the
+    bar again to close the chart. What it shows depends on "Spend includes":
+    - **AI only:** that team's or project's total cost of AI, one column per cost category. AI
+      seats and AI model usage are the bar you clicked; the other columns (cloud services that
+      support AI, staff time) are the rest of what AI costs it.
+    - **Cloud and AI:** what the bar you clicked is made of, one column per kind of spend: AI
+      seats, AI model usage, cloud services that support AI, and other cloud, all billed cost.
+      The columns add up to the bar. They count only the charges in that bar, with no share of
+      costs that all use cases share, so cloud services that support AI can differ from the
+      total cost of AI. The Untagged bar can be broken down too.
   - The total cost of AI by team and by use case, split into cost categories: a chart and two
     tables.
   - "Group by" team (division) or project.

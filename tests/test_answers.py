@@ -62,6 +62,25 @@ def test_spend_sentence_can_name_the_division_or_project_it_is_for() -> None:
     )
 
 
+def test_cloud_and_ai_spend_sentence_gives_the_bar_and_what_it_is_made_of() -> None:
+    spend_by_kind = pd.Series(
+        {
+            tca.AI_SEATS: 1_000.0,
+            tca.AI_MODEL_USAGE: 2_000.4,
+            tca.CLOUD_SUPPORTING_AI: 99.6,
+            metrics.OTHER_CLOUD_SPEND: 6_000.0,
+        }
+    )
+
+    assert answers.cloud_and_ai_spend_sentence(
+        spend_by_kind, "June to November 2026", "Sales"
+    ) == (
+        "The cloud and AI spend for Sales from June to November 2026 was **$9,100** (billed "
+        "cost): **$3,000** of AI seats and model usage, **$100** of cloud services that support "
+        "AI, and **$6,000** of other cloud."
+    )
+
+
 def test_work_sentence_says_when_the_work_took_longer() -> None:
     assert answers.work_sentence(2_231, 685.4) == (
         "AI helped finish **2,231** pieces of work and saved about **685 hours** of staff time."

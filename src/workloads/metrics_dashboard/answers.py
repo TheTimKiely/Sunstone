@@ -230,6 +230,20 @@ def spend_sentence(
     )
 
 
+def cloud_and_ai_spend_sentence(spend_by_kind: pd.Series, period_label: str, for_whom: str) -> str:
+    """One bar of the Cloud and AI spend chart and what it is made of, billed cost.
+    spend_by_kind: that division's or project's amount per kind of spend
+    (metrics.cloud_and_ai_spend_of_group). for_whom names the division or project."""
+    ai_spend = spend_by_kind[[tca.AI_SEATS, tca.AI_MODEL_USAGE]].sum()
+    return (
+        f"The cloud and AI spend for {for_whom} from {period_label} was "
+        f"**{dollars(spend_by_kind.sum())}** (billed cost): **{dollars(ai_spend)}** of AI seats "
+        f"and model usage, **{dollars(spend_by_kind[tca.CLOUD_SUPPORTING_AI])}** of cloud "
+        "services that support AI, and "
+        f"**{dollars(spend_by_kind[metrics.OTHER_CLOUD_SPEND])}** of other cloud."
+    )
+
+
 def work_sentence(pieces_with_ai: int, hours_saved: float) -> str:
     finished = f"AI helped finish **{pieces_with_ai:,}** pieces of work"
     if hours_saved >= ABOUT_THE_SAME:

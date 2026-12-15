@@ -19,7 +19,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import total_cost_of_ai as tca
 import value_calculations as vc
-from ai_value_metrics import UNTAGGED_GROUP, PanelData, format_amount
+from ai_value_metrics import OTHER_CLOUD_SPEND, UNTAGGED_GROUP, PanelData, format_amount
 
 # --------------------------------------------------------------------------
 # Look and feel: change these to restyle every chart at once
@@ -359,6 +359,16 @@ COLOUR_BY_COST_CATEGORY = {
     tca.STAFF_TIME_LOOKING_AFTER_TOOLS: "#eb6834",
     tca.STAFF_TIME_USE_CASES: "#8a5a2b",
 }
+# Other cloud is not AI, so it is a neutral grey, darker than Untagged's.
+OTHER_CLOUD_COLOUR = "#8f8e88"
+# One colour per kind of spend in a Cloud and AI spend bar: the AI kinds keep their cost
+# category's colour.
+COLOUR_BY_KIND_OF_SPEND = {
+    tca.AI_SEATS: COLOUR_BY_COST_CATEGORY[tca.AI_SEATS],
+    tca.AI_MODEL_USAGE: COLOUR_BY_COST_CATEGORY[tca.AI_MODEL_USAGE],
+    tca.CLOUD_SUPPORTING_AI: COLOUR_BY_COST_CATEGORY[tca.CLOUD_SUPPORTING_AI],
+    OTHER_CLOUD_SPEND: OTHER_CLOUD_COLOUR,
+}
 
 
 def _colour_by_sign(amounts: pd.Series) -> list[str]:
@@ -475,17 +485,51 @@ def build_total_cost_of_ai_by_cost_category_chart(
     amounts: pd.Series, chart_height: int
 ) -> go.Figure:
     """One division's or project's total cost of AI, one column per cost category, each in its
-    category's colour with its amount above it. This is the Spend page's drill-down: the detail
-    behind one bar of the AI spend chart. amounts: one amount per cost category (its name as
-    the index); categories that round to $0 are left out."""
+    category's colour with its amount above it. This is the Spend page's drill-down when spend
+    is AI only: the detail behind one bar of the AI spend chart. amounts: one amount per cost
+    category (its name as the index); categories that round to $0 are left out."""
+    return _labelled_columns_chart(
+        amounts,
+        COLOUR_BY_COST_CATEGORY,
+        tca.COST_TYPE_BY_CATEGORY,
+        "Total cost of AI (USD)",
+        chart_height,
+    )
+
+
+def build_cloud_and_ai_spend_by_kind_chart(amounts: pd.Series, chart_height: int) -> go.Figure:
+    """One bar of the Cloud and AI spend chart, broken down: one column per kind of spend (AI
+    seats, AI model usage, cloud services that support AI, other cloud), billed cost, each with
+    its amount above it. This is the Spend page's drill-down when spend includes cloud and AI.
+    amounts: metrics.cloud_and_ai_spend_of_group; kinds that round to $0 are left out."""
+    every_kind_is_billed_cost = {kind: tca.BILLED_COST for kind in amounts.index}
+    return _labelled_columns_chart(
+        amounts,
+        COLOUR_BY_KIND_OF_SPEND,
+        every_kind_is_billed_cost,
+        "Cloud and AI spend (USD)",
+        chart_height,
+    )
+
+
+def _labelled_columns_chart(
+    amounts: pd.Series,
+    colour_by_name: dict[str, str],
+    cost_type_by_name: dict[str, str],
+    amount_label: str,
+    chart_height: int,
+) -> go.Figure:
+    """One column per amount, in its name's colour with the amount above it; hovering shows the
+    name and its cost type. Amounts that round to $0 are left out. Both of the Spend page's
+    drill-downs are drawn with it."""
     shown = amounts[amounts.abs() >= WHOLE_DOLLAR]
-    cost_types = [tca.COST_TYPE_BY_CATEGORY[category].lower() for category in shown.index]
+    cost_types = [cost_type_by_name[name].lower() for name in shown.index]
     figure = go.Figure(
         go.Bar(
             x=shown.index.map(wrap_group_name),
             y=shown,
             marker={
-                "color": [COLOUR_BY_COST_CATEGORY[category] for category in shown.index],
+                "color": [colour_by_name[name] for name in shown.index],
                 "cornerradius": BAR_CORNER_RADIUS,
             },
             text=[format_amount(amount, is_dollars=True) for amount in shown],
@@ -504,7 +548,7 @@ def build_total_cost_of_ai_by_cost_category_chart(
     figure.update_layout(bargap=0.45)
     figure.update_yaxes(
         tickformat="$,.0f",
-        title="Total cost of AI (USD)",
+        title=amount_label,
         range=[lowest - (headroom if lowest < 0 else 0), highest + headroom],
     )
     return figure
