@@ -25,3 +25,10 @@ logs/
 # Local settings name your AWS bucket and Google Cloud billing table.
 # Only the root file is ignored; config.example.toml is the tracked template.
 /config.toml
+
+# Personal notes, kept out of git: an old copy of CLAUDE.md, the session handoff that
+# /handoff writes, and command notes.
+/CLAUDEv1.md
+/HANDOFF.md
+/scripts/end_process_using_port.txt
+/scripts/run_db_tests.txt
