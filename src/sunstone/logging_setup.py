@@ -17,15 +17,20 @@ The MCP servers use configure_logging_for_mcp_server instead, which also records
 libraries' warnings and errors, because nobody watches their console. The HTTP MCP server
 (`sunstone mcp serve-http`) writes to its own file, logs/sunstone_mcp_http.log, and puts the
 request ID of the call that caused it on every line, so one search finds one call's lines.
+[logging] format in src/sunstone/config/mcp_server.toml switches that file to JSON for Seq:
+logs/sunstone_mcp_http.clef, one CLEF event per line (ClefFormatter). The console stays text.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import time
+import tomllib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -45,6 +50,18 @@ MCP_HTTP_LOG_FORMAT = (
     "%(asctime)s %(levelname)-8s [req=%(request_id)s] %(name)s.%(funcName)s: %(message)s"
 )
 NO_REQUEST_ID = "-"
+# In JSON mode the server writes Seq's Compact Log Event Format (CLEF) to this file instead.
+MCP_HTTP_CLEF_FILE_NAME = "sunstone_mcp_http.clef"
+MCP_SERVER_SETTINGS_PATH = Path(__file__).resolve().parent / "config" / "mcp_server.toml"
+LOG_FORMATS = ("text", "json")
+# Python's level names as Seq names them in CLEF's @l.
+SEQ_LEVELS = {
+    "DEBUG": "Debug",
+    "INFO": "Information",
+    "WARNING": "Warning",
+    "ERROR": "Error",
+    "CRITICAL": "Fatal",
+}
 
 # The request ID of the MCP call this code is running for. A ContextVar, so calls served at
 # the same time each keep their own, including in the worker threads FastMCP runs tools in.
@@ -63,6 +80,45 @@ def log_request_id(request_id: str) -> Iterator[None]:
         _request_id.reset(token)
 
 
+def mcp_server_log_format(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str:
+    """The HTTP MCP server's log format from [logging] format: "text" or "json". "text" when
+    the setting is absent; ValueError for any other value."""
+    settings = tomllib.loads(settings_path.read_text(encoding="utf-8"))
+    log_format = settings.get("logging", {}).get("format", "text")
+    if log_format not in LOG_FORMATS:
+        raise ValueError(
+            f"[logging] format in {settings_path} must be 'text' or 'json'; it is {log_format!r}."
+        )
+    return log_format
+
+
+class ClefFormatter(logging.Formatter):
+    """One log record as one line of Seq's Compact Log Event Format (CLEF): @t the UTC time,
+    @m the message, @l the level, @x the traceback, plus RequestId (inside an MCP call),
+    SourceContext (the logger name) and Function. Seq indexes the extra fields, so it can
+    filter by RequestId."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        moment = datetime.fromtimestamp(record.created, UTC)
+        event: dict[str, str] = {
+            "@t": moment.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "@m": record.getMessage(),
+            "@l": SEQ_LEVELS.get(record.levelname, record.levelname),
+        }
+        if record.exc_info:
+            event["@x"] = self.formatException(record.exc_info)
+        elif record.exc_text:
+            event["@x"] = record.exc_text
+        if record.stack_info:
+            event["@x"] = event.get("@x", "") + self.formatStack(record.stack_info)
+        request_id = getattr(record, "request_id", NO_REQUEST_ID)
+        if request_id != NO_REQUEST_ID:
+            event["RequestId"] = request_id
+        event["SourceContext"] = record.name
+        event["Function"] = record.funcName
+        return json.dumps(event, ensure_ascii=False)
+
+
 class _RequestIdFilter(logging.Filter):
     """Adds the current request ID to each record, for formats that show it."""
 
@@ -72,9 +128,16 @@ class _RequestIdFilter(logging.Filter):
 
 
 def configure_logging(
-    log_dir: Path, *, file_name: str = LOG_FILE_NAME, log_format: str = LOG_FORMAT
+    log_dir: Path,
+    *,
+    file_name: str = LOG_FILE_NAME,
+    log_format: str = LOG_FORMAT,
+    file_formatter: logging.Formatter | None = None,
 ) -> Path:
     """Send Sunstone's log messages to the console (INFO) and to a log file (DEBUG).
+
+    log_format lays out the console's lines, and the file's unless file_formatter is given
+    (ClefFormatter, for Seq).
 
     Safe to call more than once in one process, as the CLI tests do: handlers
     from an earlier call are removed first, so no message is written twice.
@@ -99,7 +162,7 @@ def configure_logging(
         encoding="utf-8",
     )
     file_handler.setLevel(logging.DEBUG)
-    file_handler.setFormatter(formatter)
+    file_handler.setFormatter(file_formatter or formatter)
     file_handler.addFilter(_RequestIdFilter())
 
     remove_logging_handlers()
@@ -114,7 +177,11 @@ def configure_logging(
 
 
 def configure_logging_for_mcp_server(
-    log_dir: Path, *, file_name: str = LOG_FILE_NAME, log_format: str = LOG_FORMAT
+    log_dir: Path,
+    *,
+    file_name: str = LOG_FILE_NAME,
+    log_format: str = LOG_FORMAT,
+    file_formatter: logging.Formatter | None = None,
 ) -> Path:
     """Logging for the MCP server, which an AI app starts in the background.
 
@@ -130,10 +197,12 @@ def configure_logging_for_mcp_server(
     Setting up the root logger here also stops the MCP SDK from adding its own console
     handler, which would print every Sunstone message a second time.
 
-    The HTTP server passes MCP_HTTP_LOG_FILE_NAME and MCP_HTTP_LOG_FORMAT; the stdio server
-    keeps the defaults.
+    The HTTP server passes MCP_HTTP_LOG_FILE_NAME and MCP_HTTP_LOG_FORMAT, or for Seq
+    MCP_HTTP_CLEF_FILE_NAME and a ClefFormatter; the stdio server keeps the defaults.
     """
-    log_file = configure_logging(log_dir, file_name=file_name, log_format=log_format)
+    log_file = configure_logging(
+        log_dir, file_name=file_name, log_format=log_format, file_formatter=file_formatter
+    )
     package_logger = logging.getLogger(PACKAGE_LOGGER_NAME)
     # Sunstone's messages are handled once, by its own handlers, not again through the root.
     package_logger.propagate = False

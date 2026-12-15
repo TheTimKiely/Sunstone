@@ -1,4 +1,5 @@
-"""The HTTP MCP server's calls, read back from its log (logs/sunstone_mcp_http.log).
+"""The HTTP MCP server's calls, read back from its log: logs/sunstone_mcp_http.log, or in
+JSON mode logs/sunstone_mcp_http.clef (Seq's CLEF format).
 
 The server gives each tool call, prompt or resource read a request ID and writes it on every
 line the call causes, with a start line and an end line (adapters/mcp_http_server.CallLog).
@@ -8,6 +9,7 @@ a result ID (the ID Claude shows in a Sunstone source line), and lays them out f
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -17,8 +19,10 @@ from pathlib import Path
 from sunstone.logging_setup import (
     LOG_FILE_BACKUP_COUNT,
     LOG_TIME_FORMAT,
+    MCP_HTTP_CLEF_FILE_NAME,
     MCP_HTTP_LOG_FILE_NAME,
     NO_REQUEST_ID,
+    SEQ_LEVELS,
     human_size,
 )
 
@@ -76,30 +80,36 @@ class McpCall:
     lines: list[LogLine] = field(default_factory=list)
 
 
-def log_files(log_dir: Path) -> list[Path]:
+_LEVEL_NAMES = {seq_level: level for level, seq_level in SEQ_LEVELS.items()}
+
+
+def log_files(log_dir: Path, file_name: str = MCP_HTTP_LOG_FILE_NAME) -> list[Path]:
     """The server's log and its rotated copies, oldest first (.5 is the oldest)."""
-    current = log_dir / MCP_HTTP_LOG_FILE_NAME
-    rotated = [
-        log_dir / f"{MCP_HTTP_LOG_FILE_NAME}.{number}"
-        for number in range(LOG_FILE_BACKUP_COUNT, 0, -1)
-    ]
+    current = log_dir / file_name
+    rotated = [log_dir / f"{file_name}.{number}" for number in range(LOG_FILE_BACKUP_COUNT, 0, -1)]
     return [path for path in [*rotated, current] if path.exists()]
 
 
-def read_log_lines(log_dir: Path) -> list[LogLine]:
-    """Every record in the server's log files, oldest first. Raises FileNotFoundError when
-    the server has not written a log in log_dir."""
-    files = log_files(log_dir)
+def read_log_lines(log_dir: Path, log_format: str = "text") -> list[LogLine]:
+    """Every record in the server's log files, oldest first: the text log, or for
+    log_format "json" the CLEF log. Raises FileNotFoundError when the server has not written
+    that log in log_dir."""
+    file_name = MCP_HTTP_CLEF_FILE_NAME if log_format == "json" else MCP_HTTP_LOG_FILE_NAME
+    files = log_files(log_dir, file_name)
     if not files:
         raise FileNotFoundError(
-            f"No {MCP_HTTP_LOG_FILE_NAME} in {log_dir}: the HTTP MCP server writes it when it "
-            "runs (sunstone mcp serve-http)."
+            f"No {file_name} in {log_dir}: the HTTP MCP server writes it when it runs "
+            "(sunstone mcp serve-http) with the log format set to "
+            f"'{log_format}' in src/sunstone/config/mcp_server.toml."
         )
     lines: list[LogLine] = []
     size_bytes = 0
     for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
         size_bytes += len(text.encode("utf-8"))
+        if log_format == "json":
+            lines += [_clef_line(raw, path) for raw in text.splitlines() if raw.strip()]
+            continue
         for raw in text.splitlines():
             record = _RECORD.match(raw)
             if record:
@@ -126,6 +136,26 @@ def read_log_lines(log_dir: Path) -> list[LogLine]:
         ", ".join(str(path) for path in files),
     )
     return lines
+
+
+def _clef_line(raw: str, path: Path) -> LogLine:
+    """One CLEF event (as ClefFormatter writes it) as a LogLine."""
+    try:
+        event = json.loads(raw)
+        moment = datetime.fromisoformat(event["@t"].replace("Z", "+00:00"))
+    except (json.JSONDecodeError, KeyError, ValueError) as err:
+        raise ValueError(f"{path} has a line that is not a CLEF event: {raw[:80]!r}") from err
+    message = event.get("@m", "")
+    if "@x" in event:
+        message += "\n" + event["@x"].rstrip("\n")
+    level = event.get("@l", "Information")
+    return LogLine(
+        time=moment.replace(microsecond=0),
+        level=_LEVEL_NAMES.get(level, level.upper()),
+        request_id=event.get("RequestId", NO_REQUEST_ID),
+        source=f"{event.get('SourceContext', '?')}.{event.get('Function', '?')}",
+        message=message,
+    )
 
 
 def mcp_calls(lines: list[LogLine]) -> list[McpCall]:

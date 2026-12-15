@@ -300,11 +300,21 @@ sunstone mcp calls cd66b3c6
 sunstone mcp calls b1b82ee26c1d
 ```
 
+For Seq, set `format = "json"` under `[logging]` in `src/sunstone/config/mcp_server.toml` and
+restart the server. It then writes `logs/sunstone_mcp_http.clef` instead: one JSON event per
+line in Seq's Compact Log Event Format (CLEF), with the request ID as a `RequestId` property
+that Seq can filter on. The console stays text, and `sunstone mcp calls` reads the `.clef`
+file. Load it into a running Seq with seqcli, which comes with Seq:
+
+```powershell
+& "C:\Program Files\Seq\Client\seqcli.exe" ingest -i logs\sunstone_mcp_http.clef --json -s http://localhost:5341
+```
+
 Test it. The first command runs the server's own tests, through FastMCP's in-memory client;
 the second runs everything:
 
 ```powershell
-pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
 pytest
 ```
 

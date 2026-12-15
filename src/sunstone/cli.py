@@ -24,7 +24,7 @@ from sunstone.db import connection, initialize_database
 from sunstone.focus import convert_to_focus, focus_converter_path
 from sunstone.focus_dataset import validate_focus_data
 from sunstone.ingestion import ingest_cost, ingest_labor, ingest_usage
-from sunstone.logging_setup import configure_logging, human_size
+from sunstone.logging_setup import configure_logging, human_size, mcp_server_log_format
 from sunstone.provenance import BILLING_PERIOD_PATTERN, ProvenanceRun, record_file_load
 from sunstone.provider_billing import (
     billing_month_snapshot_key,
@@ -401,7 +401,8 @@ def mcp_calls_command(
 ) -> None:
     """List the HTTP MCP server's recent calls, or show one call's log lines.
 
-    Reads logs/sunstone_mcp_http.log (and its rotated copies). With no CALL, lists the most
+    Reads logs/sunstone_mcp_http.log, or logs/sunstone_mcp_http.clef when [logging] format in
+    src/sunstone/config/mcp_server.toml is "json" (and the rotated copies). With no CALL, lists the most
     recent calls, oldest first: when each started (UTC), its request ID, the tool or prompt,
     how it ended and its inputs. With CALL, shows that call's log lines in order.
     """
@@ -415,7 +416,7 @@ def mcp_calls_command(
     )
 
     try:
-        calls = mcp_calls(read_log_lines(Settings.from_env().log_dir))
+        calls = mcp_calls(read_log_lines(Settings.from_env().log_dir, mcp_server_log_format()))
         if call is None:
             typer.echo(format_call_list(calls[-last:]) if calls else "No calls are logged yet.")
             return
@@ -454,16 +455,22 @@ def mcp_serve_http_command(
 
         from sunstone.adapters.mcp_http_server import MCP_PATH, create_app
         from sunstone.logging_setup import (
+            MCP_HTTP_CLEF_FILE_NAME,
             MCP_HTTP_LOG_FILE_NAME,
             MCP_HTTP_LOG_FORMAT,
+            ClefFormatter,
             configure_logging_for_mcp_server,
         )
 
         settings = Settings.from_env()
-        # Its own file, with request IDs; also records other libraries' warnings and errors
-        # (FastMCP, uvicorn, psycopg).
+        # Its own file, with request IDs: text, or Seq's JSON (CLEF) when mcp_server.toml says
+        # so. It also records other libraries' warnings and errors (FastMCP, uvicorn, psycopg).
+        as_json = mcp_server_log_format() == "json"
         log_file = configure_logging_for_mcp_server(
-            settings.log_dir, file_name=MCP_HTTP_LOG_FILE_NAME, log_format=MCP_HTTP_LOG_FORMAT
+            settings.log_dir,
+            file_name=MCP_HTTP_CLEF_FILE_NAME if as_json else MCP_HTTP_LOG_FILE_NAME,
+            log_format=MCP_HTTP_LOG_FORMAT,
+            file_formatter=ClefFormatter() if as_json else None,
         )
         typer.echo(f"Sunstone MCP server: http://{host}:{port}{MCP_PATH} (log: {log_file})")
         typer.echo(
