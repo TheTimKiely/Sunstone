@@ -264,3 +264,25 @@ def test_explain_unknown_use_case(monkeypatch, tables):
     assert "Unknown use case: UNKNOWN" in result.output
     assert len(conn.queries) == 1
     assert conn.queries[0][1] == ("UNKNOWN",)
+
+
+def test_serve_http_stops_within_a_few_seconds_even_with_a_client_connected(
+    monkeypatch, tmp_path
+):
+    """Claude keeps a connection open, so uvicorn's graceful shutdown must not wait forever:
+    Ctrl+C has to stop the server within SHUTDOWN_WAIT_SECONDS, and the console says so."""
+    import uvicorn
+
+    import sunstone.adapters.mcp_http_server as mcp_http_server
+
+    started_with = {}
+    monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path))
+    monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: started_with.update(options))
+
+    result = runner.invoke(cli.app, ["mcp", "serve-http", "--port", "8123"])
+
+    assert result.exit_code == 0, result.output
+    assert started_with["port"] == 8123
+    assert started_with["timeout_graceful_shutdown"] == cli.SHUTDOWN_WAIT_SECONDS == 3
+    assert "Press Ctrl+C to stop" in result.output

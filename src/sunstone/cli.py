@@ -390,6 +390,51 @@ def mcp_serve_command() -> None:
         _fail(exc)
 
 
+@mcp_app.command("calls")
+def mcp_calls_command(
+    call: str | None = typer.Argument(
+        None,
+        help="One call to show: its request ID from the list, or a result ID (or part of one) "
+        "copied from a Sunstone source line in Claude.",
+    ),
+    last: int = typer.Option(20, "--last", min=1, help="How many recent calls to list."),
+) -> None:
+    """List the HTTP MCP server's recent calls, or show one call's log lines.
+
+    Reads logs/sunstone_mcp_http.log (and its rotated copies). With no CALL, lists the most
+    recent calls, oldest first: when each started (UTC), its request ID, the tool or prompt,
+    how it ended and its inputs. With CALL, shows that call's log lines in order.
+    """
+    from sunstone.mcp_call_history import (
+        CallNotFoundError,
+        find_calls,
+        format_call,
+        format_call_list,
+        mcp_calls,
+        read_log_lines,
+    )
+
+    try:
+        calls = mcp_calls(read_log_lines(Settings.from_env().log_dir))
+        if call is None:
+            typer.echo(format_call_list(calls[-last:]) if calls else "No calls are logged yet.")
+            return
+        found = find_calls(calls, call)
+    except (FileNotFoundError, CallNotFoundError) as err:
+        typer.echo(str(err), err=True)
+        raise typer.Exit(1) from err
+    if len(found) > 1:
+        typer.echo(f"{len(found)} calls fit '{call}'. Show one by its request ID:")
+        typer.echo(format_call_list(found))
+        return
+    typer.echo(format_call(found[0]))
+
+
+# How long Ctrl+C waits for open connections before the HTTP MCP server stops anyway. Claude
+# keeps its connection open, so without a limit uvicorn's graceful shutdown waits forever.
+SHUTDOWN_WAIT_SECONDS = 3
+
+
 @mcp_app.command("serve-http")
 def mcp_serve_http_command(
     host: str = typer.Option(
@@ -421,7 +466,17 @@ def mcp_serve_http_command(
             settings.log_dir, file_name=MCP_HTTP_LOG_FILE_NAME, log_format=MCP_HTTP_LOG_FORMAT
         )
         typer.echo(f"Sunstone MCP server: http://{host}:{port}{MCP_PATH} (log: {log_file})")
-        uvicorn.run(create_app(), host=host, port=port, log_config=None)
+        typer.echo(
+            f"Press Ctrl+C to stop. It waits up to {SHUTDOWN_WAIT_SECONDS} seconds for "
+            "connected clients such as Claude, then stops."
+        )
+        uvicorn.run(
+            create_app(),
+            host=host,
+            port=port,
+            log_config=None,
+            timeout_graceful_shutdown=SHUTDOWN_WAIT_SECONDS,
+        )
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 

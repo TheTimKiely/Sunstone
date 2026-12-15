@@ -289,19 +289,22 @@ sunstone mcp serve-http
 Read its log. The server writes to its own file, `logs/sunstone_mcp_http.log`. Every tool
 call, prompt and resource read gets a start line ("Tool summarize_spend started: ..."), an end
 line ("finished in 0.89 seconds", or "failed after ..." with the error), and a request ID
-such as `[req=cd66b3c6]` on every line it causes, including the data reads. To list the calls,
-then show one of them:
+such as `[req=cd66b3c6]` on every line it causes, including the data reads.
+`sunstone mcp calls` reads it back. With nothing after it, it lists the recent calls (when,
+request ID, tool, outcome, time, inputs). Given a request ID from that list, or a result ID
+(whole or in part) copied from a Sunstone source line in Claude, it shows that call's lines:
 
 ```powershell
-Select-String -Path logs\sunstone_mcp_http.log -Pattern ' started' | Select-Object -Last 10 | ForEach-Object Line
-Select-String -Path logs\sunstone_mcp_http.log -Pattern 'req=cd66b3c6' | ForEach-Object Line
+sunstone mcp calls
+sunstone mcp calls cd66b3c6
+sunstone mcp calls b1b82ee26c1d
 ```
 
 Test it. The first command runs the server's own tests, through FastMCP's in-memory client;
 the second runs everything:
 
 ```powershell
-pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
 pytest
 ```
 
