@@ -260,10 +260,18 @@ A second MCP server answers Sunstone's three questions (how much are we paying f
 do we get for it, could we spend less) in plain terms. It has ten read-only tools, from
 `get_started` (the four paths: investigate spend, value creation, value capture, decide) to
 `compare_value_created_to_captured`, four reference documents (the metric catalog, the
-glossary and the data dictionary) and one prompt, `explain_my_ai_bill`. Every answer comes in
-the same envelope: a result ID that `trace_result` follows back to its queries and files, the
+glossary and the data dictionary) and four prompts. Three of them return an answer Sunstone
+writes itself, for Claude to show as written, so the figures never depend on Claude choosing
+a tool: `ai_spend_last_month` (optional month), `value_created_vs_captured` (optional team),
+and `ask_sunstone`, which matches a question in your own words to those answers by fixed
+phrases (src/sunstone/services/question_matching.py) and lists the questions it answers
+when nothing matches. The fourth, `explain_my_ai_bill`, has Claude call the tools. Every answer
+comes in the same envelope: a result ID that `trace_result` follows back to its queries and files, the
 period, when the data was loaded, the cost basis, the evidence grade, assumptions, caveats,
-and two or three suggested next questions.
+and two or three suggested next questions. It also carries a `source` line, such as
+`Source: Sunstone summarize_spend, result …; November 2026; cost basis EffectiveCost; data as of
+2026-12-07 01:39 UTC.` The server's instructions tell Claude to copy it after every figure it
+gives, and to label anything else as its own reasoning.
 
 The server is a thin FastMCP layer (`src/sunstone/adapters/mcp_http_server.py`) over the
 services in `src/sunstone/services/`. These use the dashboard's own calculations in

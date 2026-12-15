@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sunstone.billing_status import PROVISIONAL_STATUSES, ChargeSummary, billing_month_status
 from sunstone.data_access.sunstone_data import SunstoneData
 from sunstone.metric_core.metric_catalog import MetricDefinition, metric_catalog
-from sunstone.metric_core.results import SunstoneResult
+from sunstone.metric_core.results import SunstoneResult, source_line
 from sunstone.services.everyday_names import KnownName, NameChoice, NameKind, resolve_name
 from sunstone.services.input_errors import InputNotUnderstoodError
 from sunstone.services.lineage import LINEAGE, REFERENCE_SERVICES
@@ -373,6 +373,7 @@ def get_metric_definition(name: str) -> SunstoneResult[MetricDefinition | NameCh
     result_id = result_id_for("get_metric_definition", {"name": metric.name}, REFERENCE_SNAPSHOT)
     return SunstoneResult[MetricDefinition](
         result_id=result_id,
+        source=source_line("get_metric_definition", result_id),
         answer=metric,
         unit="definition",
         period=None,
@@ -396,6 +397,7 @@ def get_reference_document(uri: str) -> SunstoneResult[ReferenceDocumentText]:
     result_id = result_id_for("get_reference_document", {"uri": document.uri}, REFERENCE_SNAPSHOT)
     return SunstoneResult[ReferenceDocumentText](
         result_id=result_id,
+        source=source_line("get_reference_document", result_id),
         answer=ReferenceDocumentText(
             uri=document.uri, mime_type=document.mime_type, text=document.text
         ),

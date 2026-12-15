@@ -16,6 +16,7 @@ from sunstone.metric_core.results import (
     Period,
     SunstoneResult,
     ValueStatus,
+    source_line,
 )
 from sunstone.services.everyday_names import NameChoice, NameOptions, name_choice
 from sunstone.services.lineage import LINEAGE
@@ -43,13 +44,23 @@ def result_of(
     steps from the rules, given what the result shows."""
     result_id = result_id_for(service, inputs, snapshot.version)
     kinds = LINEAGE[service].data_kinds or tuple(loads.kind for loads in snapshot.loads)
+    as_of = snapshot.last_loaded_at(kinds)
     # Parametrized with the answer's own class, so the envelope validates and serializes it.
     return SunstoneResult[type(answer)](
         result_id=result_id,
+        source=source_line(
+            service,
+            result_id,
+            period=period,
+            as_of=as_of,
+            cost_basis=cost_basis,
+            evidence_grade=evidence_grade,
+            value_status=value_status,
+        ),
         answer=answer,
         unit=unit,
         period=period,
-        as_of=snapshot.last_loaded_at(kinds),
+        as_of=as_of,
         cost_basis=cost_basis,
         evidence_grade=evidence_grade,
         value_status=value_status,
@@ -85,6 +96,7 @@ def did_you_mean_result(
     )
     return SunstoneResult[NameChoice](
         result_id=result_id,
+        source=source_line(service, result_id),
         answer=name_choice(options, team_names),
         unit="options",
         period=None,

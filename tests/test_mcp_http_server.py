@@ -11,6 +11,7 @@ from metric_core_baseline import EXAMPLE_COMPANY_DIRECTORY
 
 from sunstone.adapters.mcp_http_server import LOG_FILE_HINT, create_server
 from sunstone.data_access.in_memory_data import InMemorySunstoneData
+from sunstone.services.fixed_answers import SHOW_AS_WRITTEN
 from sunstone.services.getting_started import SERVER_INSTRUCTIONS
 from sunstone.services.next_steps import TOOLS_SUGGESTED
 
@@ -67,6 +68,7 @@ async def call(server, tool, arguments=None):
 async def test_the_instructions_are_set(server):
     async with Client(server) as client:
         assert client.instructions == SERVER_INSTRUCTIONS
+        assert "source line" in client.instructions
 
 
 async def test_every_tool_in_scope_is_listed_and_read_only(server):
@@ -114,6 +116,7 @@ async def test_every_tool_returns_the_envelope_with_next_steps(server, tool, arg
     assert 2 <= len(result["next_steps"]) <= 3
     for step in result["next_steps"]:
         assert step["tool"] in TOOLS and step["question"]
+    assert result["source"].startswith(f"Source: Sunstone {tool}, result {result['result_id']}")
 
 
 async def test_trace_result_follows_another_tools_result_id(server):
@@ -187,3 +190,93 @@ async def test_the_prompt_walks_through_a_months_ai_bill(server):
     text = prompt.messages[0].content.text
     assert "summarize_spend" in text and "get_spend_trend" in text
     assert "November 2026" in text and "BilledCost" in text
+    assert "source line" in text
+
+
+@pytest.mark.parametrize("audience", ["team_lead", "Team Lead", "team-lead"])
+async def test_the_prompt_takes_team_lead_however_it_is_written(server, audience):
+    async with Client(server) as client:
+        prompt = await client.get_prompt("explain_my_ai_bill", {"audience": audience})
+
+    text = prompt.messages[0].content.text
+    assert "a team lead" in text and "group_by division" in text
+
+
+async def test_the_prompt_refuses_an_unknown_audience_in_plain_words(server):
+    async with Client(server) as client:
+        with pytest.raises(Exception) as refused:
+            await client.get_prompt("explain_my_ai_bill", {"month": "What", "audience": "can"})
+
+    message = str(refused.value)
+    assert "'can'" in message
+    assert "executive, finance or team_lead" in message
+    assert "validation error" not in message and "json" not in message.lower()
+
+
+async def test_ask_sunstone_is_offered_with_one_question_input(server):
+    async with Client(server) as client:
+        prompts = {prompt.name: prompt for prompt in await client.list_prompts()}
+
+    arguments = prompts["ask_sunstone"].arguments
+    assert [argument.name for argument in arguments] == ["question"]
+    assert arguments[0].required
+
+
+async def test_ask_sunstone_answers_a_matched_question_itself_to_show_as_written(server):
+    async with Client(server) as client:
+        prompt = await client.get_prompt(
+            "ask_sunstone", {"question": "Are the savings real, and is the data up to date?"}
+        )
+
+    text = prompt.messages[0].content.text
+    assert text.startswith(SHOW_AS_WRITTEN)
+    assert "Source: Sunstone compare_value_created_to_captured" in text
+    assert "Source: Sunstone check_data_freshness" in text
+
+
+async def test_ask_sunstone_lists_what_it_answers_for_a_question_it_cannot_match(server):
+    question = "Which of our vendors has the best support contract?"
+    async with Client(server) as client:
+        prompt = await client.get_prompt("ask_sunstone", {"question": question})
+
+    text = prompt.messages[0].content.text
+    assert question in text and "Sunstone answers questions like these" in text
+
+
+async def test_the_fixed_prompts_take_one_optional_input_each(server):
+    async with Client(server) as client:
+        prompts = {prompt.name: prompt for prompt in await client.list_prompts()}
+
+    for name, input_name in [
+        ("ai_spend_last_month", "month"),
+        ("value_created_vs_captured", "team"),
+    ]:
+        assert [(a.name, a.required) for a in prompts[name].arguments] == [(input_name, False)]
+
+
+async def test_the_fixed_prompts_give_sunstones_own_answer(server):
+    async with Client(server) as client:
+        spend = await client.get_prompt("ai_spend_last_month", {"month": "2026-11"})
+        captured = await client.get_prompt("value_created_vs_captured", {"team": "Sales"})
+
+    spend_text = spend.messages[0].content.text
+    captured_text = captured.messages[0].content.text
+    assert spend_text.startswith(SHOW_AS_WRITTEN) and "**AI spend, November 2026**" in spend_text
+    assert captured_text.startswith(SHOW_AS_WRITTEN) and "| Sales |" in captured_text
+    assert "| Engineering |" not in captured_text
+
+
+async def test_a_fixed_prompt_refuses_a_month_it_cannot_read_in_plain_words(server):
+    async with Client(server) as client:
+        with pytest.raises(Exception) as refused:
+            await client.get_prompt("ai_spend_last_month", {"month": "whenever"})
+
+    assert "whenever" in str(refused.value) and "last month" in str(refused.value)
+
+
+async def test_ask_sunstone_refuses_an_empty_question_in_plain_words(server):
+    async with Client(server) as client:
+        with pytest.raises(Exception) as refused:
+            await client.get_prompt("ask_sunstone", {"question": "   "})
+
+    assert "Type the question after the command" in str(refused.value)

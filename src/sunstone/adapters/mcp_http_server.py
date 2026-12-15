@@ -21,7 +21,7 @@ from collections.abc import Callable
 from typing import Annotated, Literal, ParamSpec, TypeVar
 
 from fastmcp import FastMCP
-from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import FastMCPError, PromptError, ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 from starlette.applications import Starlette
@@ -31,7 +31,14 @@ from sunstone.metric_core.holdout_comparison import PieceOfWorkMeasure
 from sunstone.metric_core.metric_catalog import MetricDefinition
 from sunstone.metric_core.results import CostBasis, SunstoneResult
 from sunstone.metric_core.spend import Granularity, SpendScope
-from sunstone.services import data_trust, getting_started, reference_documents, spend, value
+from sunstone.services import (
+    data_trust,
+    fixed_answers,
+    getting_started,
+    reference_documents,
+    spend,
+    value,
+)
 from sunstone.services.everyday_names import NameChoice
 from sunstone.services.getting_started import SERVER_INSTRUCTIONS, GettingStarted
 from sunstone.services.input_errors import InputNotUnderstoodError
@@ -46,7 +53,6 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_worl
 
 # "model" is listed so the reason it is not available reaches the user; the service refuses it.
 SpendGroupBy = Literal["provider", "service", "model", "division", "project", "use_case"]
-Audience = Literal["executive", "finance", "team lead"]
 
 PERIOD_HELP = (
     f"Plain words or dates, in UTC. Examples: {PERIOD_EXAMPLES}. Empty means the default."
@@ -64,19 +70,21 @@ ResultT = TypeVar("ResultT")
 
 def answered_or_explained(
     service: Callable[Params, ResultT],
+    error_type: type[FastMCPError] = ToolError,
 ) -> Callable[Params, ResultT]:
-    """Calls a service and turns its errors into ToolErrors: an InputNotUnderstoodError keeps its
-    message; anything else is logged with its traceback and reported briefly."""
+    """Calls a service and turns its errors into error_type (ToolError for tools, PromptError
+    for prompts): an InputNotUnderstoodError keeps its message; anything else is logged with
+    its traceback and reported briefly."""
 
     @functools.wraps(service)
     def call(*args: Params.args, **kwargs: Params.kwargs) -> ResultT:
         try:
             return service(*args, **kwargs)
         except InputNotUnderstoodError as err:
-            raise ToolError(str(err)) from err
+            raise error_type(str(err)) from err
         except Exception as err:
-            logger.exception("Sunstone tool %s failed.", service.__name__)
-            raise ToolError(
+            logger.exception("Sunstone %s failed.", service.__name__)
+            raise error_type(
                 f"Sunstone could not answer because of an unexpected {type(err).__name__}. "
                 f"The full error is in {LOG_FILE_HINT}. Try again, or call "
                 "check_data_freshness to see whether the data is reachable."
@@ -343,9 +351,52 @@ def create_server(data: SunstoneData) -> FastMCP:
             str,
             Field(description="The month, such as 'last month', 'November 2026' or '2026-11'."),
         ] = "last month",
-        audience: Audience = "executive",
+        audience: Annotated[
+            str,
+            Field(description="Who will read it: executive, finance or team_lead."),
+        ] = "executive",
     ) -> str:
-        return explain_my_ai_bill_text(month, audience)
+        return explain_my_ai_bill_text(month, audience_named(audience))
+
+    @server.prompt(
+        description="Ask Sunstone a question in your own words. Sunstone matches it to the "
+        "answers it gives and writes them itself, with every figure cited; when nothing "
+        "matches, it lists the questions it answers."
+    )
+    def ask_sunstone(
+        question: Annotated[str, Field(description="The question, in your own words.")],
+    ) -> str:
+        return answered_or_explained(fixed_answers.ask_sunstone_answer, PromptError)(
+            question, data=data
+        )
+
+    @server.prompt(
+        description="Last month's AI spend by provider (EffectiveCost, exact amounts), "
+        "written by Sunstone itself."
+    )
+    def ai_spend_last_month(
+        month: Annotated[
+            str,
+            Field(description="Another month instead, such as '2026-10' or 'October 2026'."),
+        ] = "",
+    ) -> str:
+        return answered_or_explained(fixed_answers.ai_spend_answer, PromptError)(
+            month or None, data=data
+        )
+
+    @server.prompt(
+        description="Value created against value captured since AI started, by team, "
+        "written by Sunstone itself."
+    )
+    def value_created_vs_captured(
+        team: Annotated[
+            str,
+            Field(description="One team instead of all, such as 'help desk' or 'Sales'."),
+        ] = "",
+    ) -> str:
+        return answered_or_explained(fixed_answers.value_created_vs_captured_answer, PromptError)(
+            team or None, data=data
+        )
 
     return server
 
@@ -353,22 +404,39 @@ def create_server(data: SunstoneData) -> FastMCP:
 AUDIENCE_READER = {
     "executive": "an executive",
     "finance": "someone in finance",
-    "team lead": "a team lead",
+    "team_lead": "a team lead",
 }
+AUDIENCES = "executive, finance or team_lead"
 AUDIENCE_FOCUS = {
     "executive": "Lead with the total and whether it is going up or down, in two sentences. "
     "Skip cost-column names unless asked; say 'after discounts' instead.",
     "finance": "Name the cost basis of every figure (EffectiveCost, BilledCost). Say which "
     "months are provisional, and give the BilledCost total for reconciling with invoices.",
-    "team lead": "Focus on your team's and your use cases' share: use group_by division and "
+    "team_lead": "Focus on your team's and your use cases' share: use group_by division and "
     "use_case, and point out Untagged spend that may belong to the team.",
 }
 
 
+def audience_named(words: str) -> str:
+    """The audience the words name, however they are written ("Team Lead", "team-lead").
+
+    Prompt inputs arrive as typed text, so an unknown audience is refused in plain words
+    rather than with a validation error.
+    """
+    audience = "_".join(words.strip().lower().replace("-", " ").split())
+    if audience not in AUDIENCE_READER:
+        raise PromptError(
+            f"Sunstone does not know the audience {words!r}. It writes for {AUDIENCES}. "
+            "Prompt inputs are read in order, month first: for example "
+            "'explain_my_ai_bill 2026-11 finance'."
+        )
+    return audience
+
+
 def explain_my_ai_bill_text(month: str, audience: str) -> str:
-    """The prompt's instructions for the model."""
-    focus = AUDIENCE_FOCUS.get(audience, AUDIENCE_FOCUS["executive"])
-    reader = AUDIENCE_READER.get(audience, AUDIENCE_READER["executive"])
+    """The prompt's instructions for the model. audience is a key of AUDIENCE_READER."""
+    focus = AUDIENCE_FOCUS[audience]
+    reader = AUDIENCE_READER[audience]
     return f"""\
 Explain our AI bill for {month} to {reader} who is not technical.
 
@@ -384,7 +452,8 @@ Explain our AI bill for {month} to {reader} who is not technical.
 4. {focus}
 5. Every amount is in the result's currency; never round in a way that changes the story.
    Quote the cost basis the result names.
-6. End by offering two of the results' next_steps as questions the reader could ask next.
+6. Follow every figure with the source line of the result it came from, as written.
+7. End by offering two of the results' next_steps as questions the reader could ask next.
 """
 
 

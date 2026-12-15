@@ -7,7 +7,7 @@ to ask next (next_steps). result_id lets trace_result rebuild its lineage on dem
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Generic, TypeVar
@@ -95,12 +95,43 @@ class NextStep(BaseModel):
 AnswerT = TypeVar("AnswerT")
 
 
+def source_line(
+    tool: str,
+    result_id: str,
+    *,
+    period: Period | None = None,
+    as_of: datetime | None = None,
+    cost_basis: CostBasis | None = None,
+    evidence_grade: EvidenceGrade | None = None,
+    value_status: ValueStatus | None = None,
+) -> str:
+    """The answer's source in one line: the tool and result ID, then whichever of the period,
+    cost basis, evidence and data time the answer has. as_of is shown in UTC."""
+    parts = [f"Source: Sunstone {tool}, result {result_id}"]
+    if period is not None:
+        parts.append(period.label)
+    if cost_basis is not None:
+        parts.append(f"cost basis {cost_basis.value}")
+    if evidence_grade is not None:
+        evidence = f"evidence {evidence_grade.value}"
+        if value_status is not None:
+            evidence += f", {value_status.value}"
+        parts.append(evidence)
+    if as_of is not None:
+        parts.append(f"data as of {as_of.astimezone(UTC):%Y-%m-%d %H:%M} UTC")
+    return "; ".join(parts) + "."
+
+
 class SunstoneResult(BaseModel, Generic[AnswerT]):  # noqa: UP046 - Python 3.11 has no `class X[T]`
     """The envelope around every answer. answer holds the figures or rows."""
 
     result_id: str = Field(
         description="Pass it to trace_result to see the sources, queries and formulas behind "
         "this answer."
+    )
+    source: str = Field(
+        description="Where the answer came from, in one line: copy it after every figure "
+        "taken from this answer."
     )
     answer: AnswerT
     unit: str = Field(description="The unit of the figures, such as USD, hours or percent.")

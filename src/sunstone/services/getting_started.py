@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
-from sunstone.metric_core.results import NextStep, SunstoneResult
+from sunstone.metric_core.results import NextStep, SunstoneResult, source_line
 from sunstone.services.everyday_names import normalize
 from sunstone.services.next_steps import MAXIMUM_STEPS
 from sunstone.services.result_ids import REFERENCE_SNAPSHOT, result_id_for
@@ -25,7 +25,11 @@ When the user's goal is unclear, call get_started and offer the four paths.
 Treat "ROI", "is it worth it" and "payback" as value creation questions.
 Treat "are the savings real" and "did it hit the budget" as value capture questions.
 Ask one short clarifying question when a word could mean two things.
-After each answer, offer the next_steps from the result."""
+After each answer, offer the next_steps from the result.
+Cite every figure: whenever you give a figure from a Sunstone result, follow it with the
+result's source line, copied as written. Label anything that did not come from a Sunstone
+result as your own reasoning, and never state an AI spend or value figure that did not come
+from one."""
 
 
 @dataclass(frozen=True)
@@ -247,10 +251,12 @@ def get_started(goal: str | None = None) -> SunstoneResult[GettingStarted]:
             "The goal did not match one path, so all four are offered in their usual order: "
             "ask the user which fits."
         )
+    result_id = result_id_for(
+        "get_started", {"goal": normalize(goal) if goal else None}, REFERENCE_SNAPSHOT
+    )
     return SunstoneResult[GettingStarted](
-        result_id=result_id_for(
-            "get_started", {"goal": normalize(goal) if goal else None}, REFERENCE_SNAPSHOT
-        ),
+        result_id=result_id,
+        source=source_line("get_started", result_id),
         answer=GettingStarted(goal=goal, goal_matched_a_path=matched_a_path, rows=rows),
         unit="paths",
         period=None,
