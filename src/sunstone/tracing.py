@@ -1,0 +1,117 @@
+"""OpenTelemetry tracing for the HTTP MCP server (`sunstone mcp serve-http`).
+
+FastMCP opens one span per MCP request, such as "tools/call summarize_spend". Sunstone adds
+its own steps under it: "service <name>" for the service call (its inputs, result ID and the
+size of the answer) and "read <source>" for each database query (its SQL, rows and bytes).
+Reads that are not a timed query, such as data held in memory, are events on the service
+step. A trace viewer such as Jaeger then lists one trace per request and shows its steps.
+
+Tracing is off unless [tracing] endpoint in src/sunstone/config/mcp_server.toml names an
+OTLP/HTTP receiver, such as http://localhost:4318. Sending traces needs the optional
+"tracing" packages. The steps below use only the OpenTelemetry API, which does nothing
+until start_tracing sets up the SDK, so they cost almost nothing when tracing is off.
+"""
+
+from __future__ import annotations
+
+import logging
+import tomllib
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from sunstone.logging_setup import MCP_SERVER_SETTINGS_PATH
+
+try:
+    from opentelemetry import trace
+except ImportError:  # the OpenTelemetry API comes with the optional "mcp" packages
+    trace = None  # type: ignore[assignment]
+
+if TYPE_CHECKING:
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.trace import Span
+    from opentelemetry.util.types import AttributeValue
+
+logger = logging.getLogger(__name__)
+
+SERVICE_NAME = "sunstone-mcp"
+TRACES_PATH = "/v1/traces"  # where an OTLP/HTTP receiver takes traces
+INSTRUMENTATION_NAME = "sunstone"
+INSTALL_COMMAND = 'pip install -e ".[tracing]"'
+
+
+class TracingPackagesMissingError(RuntimeError):
+    """[tracing] endpoint is set, but the packages that send traces are not installed."""
+
+
+def tracing_endpoint(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str | None:
+    """The OTLP/HTTP receiver from [tracing] endpoint, or None when tracing is off (the
+    setting is absent or empty). ValueError when it is not an http:// or https:// address."""
+    settings = tomllib.loads(settings_path.read_text(encoding="utf-8"))
+    endpoint = str(settings.get("tracing", {}).get("endpoint", "")).strip()
+    if not endpoint:
+        return None
+    if not endpoint.startswith(("http://", "https://")):
+        raise ValueError(
+            f"[tracing] endpoint in {settings_path} must start with http:// or https://, "
+            f"such as http://localhost:4318; it is {endpoint!r}."
+        )
+    return endpoint.rstrip("/")
+
+
+def traces_url(endpoint: str) -> str:
+    """Where traces are sent for an endpoint such as http://localhost:4318."""
+    return endpoint.rstrip("/") + TRACES_PATH
+
+
+def start_tracing(endpoint: str) -> TracerProvider:
+    """Send every span from now on to the OTLP/HTTP receiver at endpoint, in batches.
+
+    Returns the tracer provider: call its shutdown() before the process ends, so spans not
+    yet sent are sent. OpenTelemetry allows this once per process.
+    """
+    try:
+        from opentelemetry import trace as trace_api
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    except ImportError as err:
+        raise TracingPackagesMissingError(
+            "[tracing] endpoint is set in src/sunstone/config/mcp_server.toml, but the "
+            f"packages that send traces are not installed. Install them with {INSTALL_COMMAND}, "
+            "or empty the setting to turn tracing off."
+        ) from err
+    provider = TracerProvider(resource=Resource.create({"service.name": SERVICE_NAME}))
+    provider.add_span_processor(
+        BatchSpanProcessor(OTLPSpanExporter(endpoint=traces_url(endpoint)))
+    )
+    trace_api.set_tracer_provider(provider)
+    logger.info("Sending traces to %s as service %s.", traces_url(endpoint), SERVICE_NAME)
+    return provider
+
+
+@contextmanager
+def traced_step(name: str, attributes: Mapping[str, AttributeValue]) -> Iterator[Span | None]:
+    """A span named name under the current one, for the duration of the block. An exception
+    leaving the block is recorded on the span, which is marked as an error. Yields None when
+    the OpenTelemetry API is not installed."""
+    if trace is None:
+        yield None
+        return
+    tracer = trace.get_tracer(INSTRUMENTATION_NAME)
+    with tracer.start_as_current_span(name, attributes=dict(attributes)) as span:
+        yield span
+
+
+def note_on_current_step(name: str, attributes: Mapping[str, AttributeValue]) -> None:
+    """Record an event, such as a data read, on the current span, if there is one."""
+    if trace is not None:
+        trace.get_current_span().add_event(name, attributes=dict(attributes))
+
+
+def label_current_step(key: str, value: AttributeValue) -> None:
+    """Set an attribute on the current span, if there is one."""
+    if trace is not None:
+        trace.get_current_span().set_attribute(key, value)

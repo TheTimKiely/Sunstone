@@ -18,6 +18,7 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
 from sunstone.data_access.source_reads import SourceRead, record_source_read
+from sunstone.tracing import traced_step
 
 logger = logging.getLogger(__name__)
 
@@ -59,10 +60,17 @@ def read_frame(
     source names the tables or views the query reads, for the log and the call's lineage.
     Values come back as psycopg gives them: numeric as Decimal, timestamptz as UTC datetimes.
     """
-    cursor = conn.execute(sql, params)
-    columns = [column.name for column in cursor.description]
-    rows = cursor.fetchall()
-    size_bytes = len(json.dumps(rows, default=str).encode("utf-8"))
+    # A timed trace step for the query. Its SQL has placeholders only; the values are not kept.
+    with traced_step(
+        f"read {source}", {"db.system.name": "postgresql", "db.query.text": sql}
+    ) as step:
+        cursor = conn.execute(sql, params)
+        columns = [column.name for column in cursor.description]
+        rows = cursor.fetchall()
+        size_bytes = len(json.dumps(rows, default=str).encode("utf-8"))
+        if step is not None:
+            step.set_attributes({"sunstone.rows": len(rows), "sunstone.bytes": size_bytes})
+    # Outside the query's step, so the read is noted on the service's step with the others.
     record_source_read(
         SourceRead(source=source, rows=len(rows), size_bytes=size_bytes), DESTINATION
     )

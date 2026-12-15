@@ -448,11 +448,13 @@ def mcp_serve_http_command(
     It answers AI spend and value questions from PostgreSQL (DATABASE_URL), with every
     session read-only. Logs go to the console and logs/sunstone_mcp_http.log, each line marked
     with the request ID of the call that caused it. Needs the optional "mcp" dependencies.
-    README.md shows how to connect Claude to it.
+    With [tracing] endpoint set in mcp_server.toml it also sends OpenTelemetry traces there,
+    which needs the optional "tracing" dependencies. README.md shows how to connect Claude.
     """
     try:
         import uvicorn
 
+        from sunstone import tracing
         from sunstone.adapters.mcp_http_server import MCP_PATH, create_app
         from sunstone.logging_setup import (
             MCP_HTTP_CLEF_FILE_NAME,
@@ -473,17 +475,26 @@ def mcp_serve_http_command(
             file_formatter=ClefFormatter() if as_json else None,
         )
         typer.echo(f"Sunstone MCP server: http://{host}:{port}{MCP_PATH} (log: {log_file})")
+        # OpenTelemetry traces, when [tracing] endpoint in mcp_server.toml names a receiver.
+        endpoint = tracing.tracing_endpoint()
+        tracer_provider = tracing.start_tracing(endpoint) if endpoint else None
+        if endpoint:
+            typer.echo(f"Traces: {tracing.traces_url(endpoint)}")
         typer.echo(
             f"Press Ctrl+C to stop. It waits up to {SHUTDOWN_WAIT_SECONDS} seconds for "
             "connected clients such as Claude, then stops."
         )
-        uvicorn.run(
-            create_app(),
-            host=host,
-            port=port,
-            log_config=None,
-            timeout_graceful_shutdown=SHUTDOWN_WAIT_SECONDS,
-        )
+        try:
+            uvicorn.run(
+                create_app(),
+                host=host,
+                port=port,
+                log_config=None,
+                timeout_graceful_shutdown=SHUTDOWN_WAIT_SECONDS,
+            )
+        finally:
+            if tracer_provider is not None:
+                tracer_provider.shutdown()  # sends the traces not yet sent
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 

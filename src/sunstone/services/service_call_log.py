@@ -4,6 +4,9 @@ For each call it logs one INFO line: the service, its inputs, the sources it rea
 files, with rows and bytes, recorded by the data access layer), the rows and bytes it returned,
 and how long it took. A call that fails logs a WARNING line with the same detail and re-raises
 the exception unchanged; the adapter logs the traceback.
+
+The call is also a trace step, "service <name>", with the same inputs and the answer's result
+ID, rows and bytes (sunstone.tracing). It costs almost nothing when tracing is off.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from pydantic import BaseModel
 
 from sunstone.data_access.source_reads import SourceRead, recording_source_reads
 from sunstone.logging_setup import human_size
+from sunstone.tracing import label_current_step, traced_step
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +36,15 @@ NOT_LOGGED_AS_INPUTS = frozenset({"data"})
 def _loggable(value: Any) -> str:
     if isinstance(value, Enum):
         return repr(value.value)
+    return repr(value)
+
+
+def _attribute_value(value: Any) -> str | bool | int | float:
+    """An input as a trace attribute: an enum's value, a plain value as it is, else its repr."""
+    if isinstance(value, Enum):
+        value = value.value
+    if isinstance(value, str | bool | int | float):
+        return value
     return repr(value)
 
 
@@ -68,8 +81,16 @@ def logged_service_call(service: Callable[P, ResultT]) -> Callable[P, ResultT]:
             for name, value in bound.arguments.items()
             if name not in NOT_LOGGED_AS_INPUTS
         )
+        input_attributes = {
+            f"sunstone.input.{name}": _attribute_value(value)
+            for name, value in bound.arguments.items()
+            if name not in NOT_LOGGED_AS_INPUTS and value is not None
+        }
         started = time.perf_counter()
-        with recording_source_reads() as reads:
+        with (
+            traced_step(f"service {service.__name__}", input_attributes),
+            recording_source_reads() as reads,
+        ):
             try:
                 result = service(*args, **kwargs)
             except Exception:
@@ -81,14 +102,20 @@ def logged_service_call(service: Callable[P, ResultT]) -> Callable[P, ResultT]:
                     describe_reads(reads),
                 )
                 raise
+            size_bytes = len(result.model_dump_json().encode("utf-8"))
+            result_id = getattr(result, "result_id", None)
+            label_current_step("sunstone.rows_returned", rows_returned(result))
+            label_current_step("sunstone.bytes_returned", size_bytes)
+            if result_id is not None:
+                label_current_step("sunstone.result_id", result_id)
         logger.info(
             "Service %s(%s): read %s; returned %d rows, %s, as result %s, in %.2f seconds.",
             service.__name__,
             inputs,
             describe_reads(reads),
             rows_returned(result),
-            human_size(len(result.model_dump_json().encode("utf-8"))),
-            getattr(result, "result_id", "(no result ID)"),
+            human_size(size_bytes),
+            result_id or "(no result ID)",
             time.perf_counter() - started,
         )
         return result

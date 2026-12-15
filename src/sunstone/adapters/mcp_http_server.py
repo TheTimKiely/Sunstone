@@ -47,6 +47,7 @@ from sunstone.services.everyday_names import NameChoice
 from sunstone.services.getting_started import SERVER_INSTRUCTIONS, GettingStarted
 from sunstone.services.input_errors import InputNotUnderstoodError
 from sunstone.services.periods import PERIOD_EXAMPLES
+from sunstone.tracing import label_current_step
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +119,10 @@ async def logged_call(
     kind: str, name: str, arguments: Mapping[str, Any] | None, call: Awaitable[Any]
 ) -> Any:
     """Awaits call under a new request ID, logging when it starts and how it ended."""
-    with log_request_id(secrets.token_hex(4)):
+    request_id = secrets.token_hex(4)
+    with log_request_id(request_id):
+        # On FastMCP's span for this request, so a trace leads to the log, and back.
+        label_current_step("sunstone.request_id", request_id)
         inputs = ", ".join(f"{key}={value!r}" for key, value in (arguments or {}).items())
         logger.info("%s %s started%s", kind, name, f": {inputs}" if inputs else ".")
         started = time.perf_counter()

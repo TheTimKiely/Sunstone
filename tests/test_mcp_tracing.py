@@ -1,0 +1,231 @@
+"""OpenTelemetry tracing for the HTTP MCP server: each MCP request is one trace, with
+Sunstone's service call and data reads as steps under FastMCP's span for the request."""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import sys
+from pathlib import Path
+
+import pytest
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
+from metric_core_baseline import EXAMPLE_COMPANY_DIRECTORY
+from opentelemetry import trace
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import SpanKind, StatusCode
+from typer.testing import CliRunner
+
+from sunstone import cli, tracing
+from sunstone.adapters.mcp_http_server import create_server
+from sunstone.data_access.in_memory_data import InMemorySunstoneData
+from sunstone.data_access.read_only_database import read_frame
+from sunstone.logging_setup import (
+    MCP_HTTP_LOG_FILE_NAME,
+    MCP_HTTP_LOG_FORMAT,
+    ClefFormatter,
+    configure_logging_for_mcp_server,
+    remove_logging_handlers,
+)
+
+_EXPORTER = InMemorySpanExporter()
+
+
+@pytest.fixture
+def finished_spans():
+    """The spans finished during the test. OpenTelemetry's tracer provider can be set only
+    once per process, so the first use sets one that keeps spans in memory."""
+    if not isinstance(trace.get_tracer_provider(), TracerProvider):
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(_EXPORTER))
+        trace.set_tracer_provider(provider)
+    _EXPORTER.clear()
+    yield _EXPORTER.get_finished_spans
+    _EXPORTER.clear()
+
+
+@pytest.fixture(scope="module")
+def server():
+    return create_server(InMemorySunstoneData.from_company_files(EXAMPLE_COMPANY_DIRECTORY))
+
+
+def named(spans: tuple[ReadableSpan, ...], name: str) -> ReadableSpan:
+    """The one span of that name. The test client records its own CLIENT span for each call
+    too, so for a request this is the server's span."""
+    (span,) = [span for span in spans if span.name == name and span.kind is not SpanKind.CLIENT]
+    return span
+
+
+def settings_file(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "mcp_server.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('[tracing]\nendpoint = "http://localhost:4318"\n', "http://localhost:4318"),
+        ('[tracing]\nendpoint = ""\n', None),
+        ("[logging]\nformat = 'text'\n", None),
+    ],
+)
+def test_the_endpoint_setting_turns_tracing_on_only_when_it_names_an_address(
+    tmp_path, text, expected
+):
+    assert tracing.tracing_endpoint(settings_file(tmp_path, text)) == expected
+
+
+def test_an_endpoint_that_is_not_a_web_address_is_refused(tmp_path):
+    path = settings_file(tmp_path, '[tracing]\nendpoint = "localhost:4318"\n')
+
+    with pytest.raises(ValueError, match=r"\[tracing\] endpoint .* must start with http"):
+        tracing.tracing_endpoint(path)
+
+
+@pytest.mark.anyio
+async def test_a_tool_call_is_one_trace_with_the_service_and_its_reads_under_it(
+    finished_spans, server, tmp_path
+):
+    log_file = configure_logging_for_mcp_server(
+        tmp_path, file_name=MCP_HTTP_LOG_FILE_NAME, log_format=MCP_HTTP_LOG_FORMAT
+    )
+    async with Client(server) as client:
+        result = await client.call_tool("summarize_spend", {"period": "2026-11"})
+    remove_logging_handlers()
+
+    spans = finished_spans()
+    request = named(spans, "tools/call summarize_spend")
+    service = named(spans, "service summarize_spend")
+    (request_id,) = set(re.findall(r"\[req=([0-9a-f]{8})\]", log_file.read_text("utf-8")))
+    assert request.kind is SpanKind.SERVER
+    assert request.attributes["sunstone.request_id"] == request_id
+    assert service.parent.span_id == request.context.span_id
+    assert service.context.trace_id == request.context.trace_id
+    assert service.attributes["sunstone.input.period"] == "2026-11"
+    assert service.attributes["sunstone.input.group_by"] == "provider"
+    assert "sunstone.input.data" not in service.attributes  # where data comes from, not asked
+    assert service.attributes["sunstone.result_id"] == result.structured_content["result_id"]
+    assert service.attributes["sunstone.rows_returned"] >= 1
+    reads = [event for event in service.events if event.name.startswith("read ")]
+    assert reads and all(event.attributes["sunstone.rows"] >= 0 for event in reads)
+
+
+@pytest.mark.anyio
+async def test_a_failed_call_marks_its_steps_as_errors(finished_spans, server):
+    async with Client(server) as client:
+        with pytest.raises(ToolError):
+            await client.call_tool("summarize_spend", {"period": "whenever"})
+
+    spans = finished_spans()
+    assert named(spans, "service summarize_spend").status.status_code is StatusCode.ERROR
+    assert named(spans, "tools/call summarize_spend").status.status_code is StatusCode.ERROR
+
+
+class FakeCursor:
+    description = [type("Column", (), {"name": "amount"})()]
+
+    def fetchall(self):
+        return [("1.5",), ("2.5",)]
+
+
+class FakeConnection:
+    def execute(self, sql, params=None):
+        return FakeCursor()
+
+
+def test_a_database_query_is_a_timed_step_with_its_sql_and_size(finished_spans):
+    sql = "SELECT amount FROM sunstone.fact_cost WHERE period = %s"
+
+    with tracing.traced_step("service example", {}):
+        frame = read_frame(FakeConnection(), "sunstone.fact_cost", sql, ("2026-11",))
+
+    spans = finished_spans()
+    read = named(spans, "read sunstone.fact_cost")
+    service = named(spans, "service example")
+    assert len(frame) == 2
+    assert read.parent.span_id == service.context.span_id
+    assert read.attributes["db.query.text"] == sql  # placeholders only, never the values
+    assert read.attributes["db.system.name"] == "postgresql"
+    assert read.attributes["sunstone.rows"] == 2
+    assert read.attributes["sunstone.bytes"] > 0
+    assert [event.name for event in service.events] == ["read sunstone.fact_cost"]
+
+
+def test_seq_events_carry_the_trace_and_span_they_were_logged_in(finished_spans):
+    record = logging.LogRecord("sunstone.example", logging.INFO, __file__, 1, "Inside.", (), None)
+    outside = json.loads(ClefFormatter().format(record))
+
+    with tracing.traced_step("service example", {}) as span:
+        inside = json.loads(ClefFormatter().format(record))
+
+    assert "@tr" not in outside and "@sp" not in outside
+    assert inside["@tr"] == format(span.get_span_context().trace_id, "032x")
+    assert inside["@sp"] == format(span.get_span_context().span_id, "016x")
+
+
+class FakeProvider:
+    def __init__(self) -> None:
+        self.shut_down = False
+
+    def shutdown(self) -> None:
+        self.shut_down = True
+
+
+@pytest.fixture
+def serve_http_without_serving(monkeypatch, tmp_path):
+    """Runs `sunstone mcp serve-http` with no server and no real tracing; records calls."""
+    import uvicorn
+
+    import sunstone.adapters.mcp_http_server as mcp_http_server
+
+    calls: dict[str, object] = {}
+    provider = FakeProvider()
+    monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path))
+    monkeypatch.setattr(cli, "mcp_server_log_format", lambda: "text")
+    monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: calls.update(served=True))
+
+    def start_tracing(endpoint: str) -> FakeProvider:
+        calls["tracing_to"] = endpoint
+        return provider
+
+    monkeypatch.setattr(tracing, "start_tracing", start_tracing)
+    yield calls, provider
+    remove_logging_handlers()
+
+
+def test_serve_http_sends_traces_when_an_endpoint_is_set(serve_http_without_serving, monkeypatch):
+    calls, provider = serve_http_without_serving
+    monkeypatch.setattr(tracing, "tracing_endpoint", lambda: "http://localhost:4318")
+
+    result = CliRunner().invoke(cli.app, ["mcp", "serve-http"])
+
+    assert result.exit_code == 0, result.output
+    assert calls == {"tracing_to": "http://localhost:4318", "served": True}
+    assert provider.shut_down  # unsent traces are sent before the server stops
+    assert "Traces: http://localhost:4318/v1/traces" in result.output
+
+
+def test_serve_http_does_not_trace_without_an_endpoint(serve_http_without_serving, monkeypatch):
+    calls, _ = serve_http_without_serving
+    monkeypatch.setattr(tracing, "tracing_endpoint", lambda: None)
+
+    result = CliRunner().invoke(cli.app, ["mcp", "serve-http"])
+
+    assert result.exit_code == 0, result.output
+    assert calls == {"served": True}
+    assert "Traces:" not in result.output
+
+
+def test_tracing_without_its_packages_says_how_to_install_them(monkeypatch):
+    monkeypatch.setitem(sys.modules, "opentelemetry.exporter.otlp.proto.http.trace_exporter", None)
+
+    with pytest.raises(
+        tracing.TracingPackagesMissingError, match=r'pip install -e "\.\[tracing\]"'
+    ):
+        tracing.start_tracing("http://localhost:4318")

@@ -313,11 +313,26 @@ file. Load it into a running Seq with seqcli, which comes with Seq:
 & "C:\Program Files\Seq\Client\seqcli.exe" ingest -i logs\sunstone_mcp_http.clef --json -s http://localhost:5341
 ```
 
+Trace it. With OpenTelemetry tracing on, each MCP request is one trace in a viewer such as
+Jaeger: FastMCP's span for the request (`tools/call summarize_spend`, with
+`sunstone.request_id`), Sunstone's `service summarize_spend` step under it (inputs, result ID,
+rows and bytes returned, and an event for each source read), and a timed `read <source>` step
+for each PostgreSQL query (its SQL, with placeholders only, and rows and bytes). Install the
+tracing packages, start Jaeger (`jaeger.exe` from the jaegertracing GitHub releases), set
+`endpoint = "http://localhost:4318"` under `[tracing]` in `src/sunstone/config/mcp_server.toml`,
+and restart the server; the traces are at `http://localhost:16686`, under the service
+`sunstone-mcp`. In the JSON log, each event inside a request also carries its trace and span
+(`@tr`, `@sp`). An empty endpoint, the default, turns tracing off.
+
+```powershell
+pip install -e ".[tracing]"
+```
+
 Test it. The first command runs the server's own tests, through FastMCP's in-memory client;
 the second runs everything:
 
 ```powershell
-pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_mcp_tracing.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
 pytest
 ```
 

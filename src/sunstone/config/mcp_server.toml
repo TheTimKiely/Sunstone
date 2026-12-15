@@ -11,3 +11,9 @@ spend_rise_threshold = 0.10
 # "json": logs/sunstone_mcp_http.clef, one JSON event per line in Seq's format (CLEF), for
 #         loading into Seq. The console stays text either way.
 format = "text"
+
+[tracing]
+# Where the HTTP MCP server sends OpenTelemetry traces (OTLP over HTTP), such as
+# "http://localhost:4318" for Jaeger. Empty turns tracing off. Restart the server after a
+# change. Needs the optional packages: pip install -e ".[tracing]".
+endpoint = ""

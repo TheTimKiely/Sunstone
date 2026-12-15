@@ -100,9 +100,9 @@ def mcp_server_log_format(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str
 
 class ClefFormatter(logging.Formatter):
     """One log record as one line of Seq's Compact Log Event Format (CLEF): @t the UTC time,
-    @m the message, @l the level, @x the traceback, plus RequestId (inside an MCP call),
-    SourceContext (the logger name) and Function. Seq indexes the extra fields, so it can
-    filter by RequestId."""
+    @m the message, @l the level, @x the traceback, @tr and @sp the trace and span (when
+    tracing is on), plus RequestId (inside an MCP call), SourceContext (the logger name) and
+    Function. Seq indexes the extra fields, so it can filter by RequestId."""
 
     def format(self, record: logging.LogRecord) -> str:
         moment = datetime.fromtimestamp(record.created, UTC)
@@ -120,9 +120,24 @@ class ClefFormatter(logging.Formatter):
         request_id = getattr(record, "request_id", NO_REQUEST_ID)
         if request_id != NO_REQUEST_ID:
             event["RequestId"] = request_id
+        event.update(_trace_fields())
         event["SourceContext"] = record.name
         event["Function"] = record.funcName
         return json.dumps(event, ensure_ascii=False)
+
+
+def _trace_fields() -> dict[str, str]:
+    """CLEF's @tr and @sp: the OpenTelemetry trace and span the message was logged in, as
+    hex, so Seq can link the event to its trace. Empty outside a recorded span, and when the
+    OpenTelemetry API is not installed."""
+    try:
+        from opentelemetry import trace
+    except ImportError:
+        return {}
+    context = trace.get_current_span().get_span_context()
+    if not context.is_valid:
+        return {}
+    return {"@tr": format(context.trace_id, "032x"), "@sp": format(context.span_id, "016x")}
 
 
 class _RequestIdFilter(logging.Filter):

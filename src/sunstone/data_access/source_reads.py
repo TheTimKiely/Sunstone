@@ -14,6 +14,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 from sunstone.logging_setup import human_size
+from sunstone.tracing import note_on_current_step
 
 logger = logging.getLogger(__name__)
 
@@ -44,13 +45,17 @@ def recording_source_reads() -> Iterator[list[SourceRead]]:
 
 
 def record_source_read(read: SourceRead, destination: str) -> None:
-    """Log one read and add it to the current call's record, if one is open."""
+    """Log one read, note it on the current trace step, and add it to the current call's
+    record, if one is open."""
     logger.info(
         "Read %s into %s: %d rows, %s.",
         read.source,
         destination,
         read.rows,
         human_size(read.size_bytes),
+    )
+    note_on_current_step(
+        f"read {read.source}", {"sunstone.rows": read.rows, "sunstone.bytes": read.size_bytes}
     )
     reads = _reads_of_this_call.get()
     if reads is not None:
