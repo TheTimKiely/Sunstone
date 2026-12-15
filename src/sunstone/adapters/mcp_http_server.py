@@ -1,0 +1,406 @@
+"""Sunstone's MCP server over Streamable HTTP, at /mcp: a thin FastMCP adapter.
+
+Each tool passes its inputs to a service in sunstone.services and returns the service's
+result envelope as it is. The services hold the rules; this module holds only the MCP
+surface: tool names, input schemas, descriptions, resources, the prompt and error handling.
+
+Every tool is read-only. Errors in what the caller asked for (InputNotUnderstoodError) reach the
+client with their own message, which says what was wrong and gives an example. Any other
+error is logged here with its full traceback, and the client gets a short message saying
+where to look. FastMCP's mask_error_details stays off, as the build brief asks during
+development.
+
+Run it with `sunstone mcp serve-http`, or serve create_app() with any ASGI server.
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+from collections.abc import Callable
+from typing import Annotated, Literal, ParamSpec, TypeVar
+
+from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import Field
+from starlette.applications import Starlette
+
+from sunstone.data_access.sunstone_data import SunstoneData
+from sunstone.metric_core.holdout_comparison import PieceOfWorkMeasure
+from sunstone.metric_core.metric_catalog import MetricDefinition
+from sunstone.metric_core.results import CostBasis, SunstoneResult
+from sunstone.metric_core.spend import Granularity, SpendScope
+from sunstone.services import data_trust, getting_started, reference_documents, spend, value
+from sunstone.services.everyday_names import NameChoice
+from sunstone.services.getting_started import SERVER_INSTRUCTIONS, GettingStarted
+from sunstone.services.input_errors import InputNotUnderstoodError
+from sunstone.services.periods import PERIOD_EXAMPLES
+
+logger = logging.getLogger(__name__)
+
+SERVER_NAME = "Sunstone"
+MCP_PATH = "/mcp"
+LOG_FILE_HINT = "logs/sunstone.log on the Sunstone server"
+READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
+
+# "model" is listed so the reason it is not available reaches the user; the service refuses it.
+SpendGroupBy = Literal["provider", "service", "model", "division", "project", "use_case"]
+Audience = Literal["executive", "finance", "team lead"]
+
+PERIOD_HELP = (
+    f"Plain words or dates, in UTC. Examples: {PERIOD_EXAMPLES}. Empty means the default."
+)
+WORD_MAPPINGS = (
+    '"ROI", "is it worth it" and "payback" are value creation questions (quantify_value). '
+    '"Are the savings real" and "did it hit the budget" are value capture questions '
+    "(compare_value_created_to_captured). A team is a division. If a word could mean two "
+    "things, ask the user one short question. After answering, offer the result's next_steps."
+)
+
+Params = ParamSpec("Params")
+ResultT = TypeVar("ResultT")
+
+
+def answered_or_explained(
+    service: Callable[Params, ResultT],
+) -> Callable[Params, ResultT]:
+    """Calls a service and turns its errors into ToolErrors: an InputNotUnderstoodError keeps its
+    message; anything else is logged with its traceback and reported briefly."""
+
+    @functools.wraps(service)
+    def call(*args: Params.args, **kwargs: Params.kwargs) -> ResultT:
+        try:
+            return service(*args, **kwargs)
+        except InputNotUnderstoodError as err:
+            raise ToolError(str(err)) from err
+        except Exception as err:
+            logger.exception("Sunstone tool %s failed.", service.__name__)
+            raise ToolError(
+                f"Sunstone could not answer because of an unexpected {type(err).__name__}. "
+                f"The full error is in {LOG_FILE_HINT}. Try again, or call "
+                "check_data_freshness to see whether the data is reachable."
+            ) from err
+
+    return call
+
+
+def create_server(data: SunstoneData) -> FastMCP:
+    """The MCP server, reading Sunstone's data through data."""
+    server = FastMCP(
+        SERVER_NAME,
+        instructions=SERVER_INSTRUCTIONS,
+        mask_error_details=False,
+    )
+
+    # ----------------------------------------------------------------------------------------
+    # Guiding the user
+    # ----------------------------------------------------------------------------------------
+    @server.tool(
+        annotations=READ_ONLY,
+        description="What Sunstone can help with: four paths (Investigate spend, Value "
+        "creation, Value capture, Decide), each with example questions and the tools that "
+        "answer them. Call it when the user's goal is unclear, then offer the paths. Given a "
+        "goal in the user's words, it puts the best-matching path first. " + WORD_MAPPINGS,
+    )
+    def get_started(
+        goal: Annotated[
+            str | None,
+            Field(description="The user's goal in their own words, if they gave one."),
+        ] = None,
+    ) -> SunstoneResult[GettingStarted]:
+        return answered_or_explained(getting_started.get_started)(goal)
+
+    # ----------------------------------------------------------------------------------------
+    # Investigate spend
+    # ----------------------------------------------------------------------------------------
+    @server.tool(
+        annotations=READ_ONLY,
+        description="What did we spend, and where: spend for a period grouped by provider, "
+        "service, team (division), project or use case, with each group's share and the "
+        "change against the previous period of the same length. Untagged spend is its own "
+        "row. Amounts are exact decimal text in the billing currency. Defaults: the last "
+        "full month, by provider, EffectiveCost, AI services only. "
+        "Cost basis: EffectiveCost (after discounts, commitments spread over their term; for "
+        "trends), BilledCost (what the invoice shows; for reconciling), ListCost (public "
+        "price), ContractedCost (negotiated price). Scope: ai (AI seats and model usage), "
+        "ai_and_supporting_cloud (plus cloud services tagged to an AI use case), all_cloud "
+        "(every charge). " + WORD_MAPPINGS,
+    )
+    def summarize_spend(
+        period: Annotated[str | None, Field(description=PERIOD_HELP)] = None,
+        group_by: Annotated[
+            SpendGroupBy,
+            Field(
+                description="provider, service, division (team), project or use_case. "
+                "model is not available: providers bill AI per service."
+            ),
+        ] = "provider",
+        cost_basis: CostBasis = CostBasis.EFFECTIVE_COST,
+        scope: SpendScope = SpendScope.AI,
+    ) -> SunstoneResult[spend.SpendSummary]:
+        return answered_or_explained(spend.summarize_spend)(
+            period, group_by, cost_basis, scope, data=data
+        )
+
+    @server.tool(
+        annotations=READ_ONLY,
+        description="How is spend moving: one amount per day, week (ISO, from Monday) or "
+        "month over a period, and the change against the previous period of the same "
+        "length. A day, week or month with no charges loaded is shown as missing, not zero. "
+        "Defaults: the last 6 full months, monthly, EffectiveCost, AI services only. Cost "
+        "basis and scope mean the same as in summarize_spend. " + WORD_MAPPINGS,
+    )
+    def get_spend_trend(
+        period: Annotated[str | None, Field(description=PERIOD_HELP)] = None,
+        granularity: Granularity = Granularity.MONTH,
+        cost_basis: CostBasis = CostBasis.EFFECTIVE_COST,
+        scope: SpendScope = SpendScope.AI,
+    ) -> SunstoneResult[spend.SpendTrend]:
+        return answered_or_explained(spend.get_spend_trend)(
+            period, granularity, cost_basis, scope, data=data
+        )
+
+    # ----------------------------------------------------------------------------------------
+    # Value creation and value capture (the example company, synthetic)
+    # ----------------------------------------------------------------------------------------
+    @server.tool(
+        annotations=READ_ONLY,
+        description="Is AI actually making a difference for one use case: a measure per "
+        "piece of work with AI against the comparison group (holdout: the 20% of tasks done "
+        "without AI in the same months), the lift (with minus without), its range over "
+        "re-runs, how sure we are, and the sample sizes. Measures: hours_per_piece (hands-on "
+        "hours), staff_cost_per_piece (USD), other_savings_per_piece (USD, such as payment "
+        "errors caught). Use everyday names: 'support triage', 'code review'. A team name "
+        "returns its use cases to choose from. Default period: the whole AI period. "
+        + WORD_MAPPINGS,
+    )
+    def compare_to_holdout(
+        use_case: Annotated[
+            str,
+            Field(description="The use case, in everyday words or its official name."),
+        ],
+        measure: PieceOfWorkMeasure = PieceOfWorkMeasure.HOURS,
+        period: Annotated[str | None, Field(description=PERIOD_HELP)] = None,
+    ) -> SunstoneResult[value.HoldoutComparisonAnswer | NameChoice]:
+        return answered_or_explained(value.compare_to_holdout)(
+            use_case, measure, period, data=data
+        )
+
+    @server.tool(
+        annotations=READ_ONLY,
+        description="What the difference is worth in dollars (value created), per use case: "
+        "hours saved, staff time saved, other savings, the total cost of AI, savings minus "
+        "that cost, and the verdict (Pays for itself, Costs more than it saves, Too early to "
+        "tell), each measured against the comparison group. This answers ROI, 'is it worth "
+        "it' and payback. Filter by use_case or team (division), or leave both empty for "
+        "every use case. Covers the whole AI period. " + WORD_MAPPINGS,
+    )
+    def quantify_value(
+        use_case: Annotated[
+            str | None, Field(description="A use case in everyday words; empty for all.")
+        ] = None,
+        team: Annotated[
+            str | None,
+            Field(description="A team (division) in everyday words, such as 'support'."),
+        ] = None,
+        period: Annotated[
+            str | None,
+            Field(description="Leave empty: the whole AI period ('since launch')."),
+        ] = None,
+    ) -> SunstoneResult[value.ValueQuantified | NameChoice]:
+        return answered_or_explained(value.quantify_value)(use_case, team, period, data=data)
+
+    @server.tool(
+        annotations=READ_ONLY,
+        description="Did the improvement turn into money: per team (division), value created "
+        "(staff time saved plus other savings) against value captured (overtime and "
+        "contractor spend below the months before AI, plus planned hires not needed), the "
+        "gap (created minus captured) and the capture rate (captured over created), with "
+        "each use case's value created listed under its team and a plain sentence on where "
+        "the chain stopped. Deal and renewal margin are shown beside it, never added. This "
+        "answers 'are the savings real' and 'did it hit the budget'. Covers the whole AI "
+        "period. " + WORD_MAPPINGS,
+    )
+    def compare_value_created_to_captured(
+        team: Annotated[
+            str | None,
+            Field(description="A team (division) in everyday words; empty for every team."),
+        ] = None,
+        period: Annotated[
+            str | None,
+            Field(description="Leave empty: the whole AI period ('since launch')."),
+        ] = None,
+    ) -> SunstoneResult[value.CreatedAgainstCaptured | NameChoice]:
+        return answered_or_explained(value.compare_value_created_to_captured)(
+            team, period, data=data
+        )
+
+    # ----------------------------------------------------------------------------------------
+    # Trust: freshness, lineage, definitions and documents
+    # ----------------------------------------------------------------------------------------
+    @server.tool(
+        annotations=READ_ONLY,
+        description="How current is the data: when each kind of data was last loaded, the "
+        "latest API calls, downloads and loads per provider from the provenance log, and "
+        "whether each recent billing month is final (Invoiced) or provisional (Open or "
+        "Awaiting invoice). Call it before relying on recent figures.",
+    )
+    def check_data_freshness() -> SunstoneResult[data_trust.DataFreshness]:
+        return answered_or_explained(data_trust.check_data_freshness)(data=data)
+
+    @server.tool(
+        annotations=READ_ONLY,
+        description="Where did this number come from: given any result's result_id, the "
+        "service and inputs behind it, whether data has changed since, the SQL queries it "
+        "runs, the files loaded into those tables (with times, row counts and checksums), "
+        "the API calls and downloads they came from, and each metric's formula.",
+    )
+    def trace_result(
+        result_id: Annotated[
+            str, Field(description="The result_id from any Sunstone result, unchanged.")
+        ],
+    ) -> SunstoneResult[data_trust.ResultLineage]:
+        return answered_or_explained(data_trust.trace_result)(result_id, data=data)
+
+    @server.tool(
+        annotations=READ_ONLY,
+        description="What exactly a metric means: its plain meaning, formula, unit, cost "
+        "basis, evidence grade, owner and version, from the metric catalog. Everyday words "
+        "work: 'ROI', 'time saved', 'capture rate'. If they fit several metrics, the "
+        "options come back to choose from.",
+    )
+    def get_metric_definition(
+        name: Annotated[str, Field(description="The metric in everyday words or its name.")],
+    ) -> SunstoneResult[MetricDefinition | NameChoice]:
+        return answered_or_explained(data_trust.get_metric_definition)(name)
+
+    @server.tool(
+        annotations=READ_ONLY,
+        description="Any of Sunstone's reference documents by URI, for chat apps that only "
+        "use tools: sunstone://metrics (the metric catalog), sunstone://metrics/<name> (one "
+        "metric), sunstone://glossary (terms in plain English), sunstone://data-dictionary "
+        "(the FOCUS columns used and Sunstone's custom columns).",
+    )
+    def get_reference_document(
+        uri: Annotated[
+            str, Field(description="Such as sunstone://glossary or sunstone://metrics/lift.")
+        ],
+    ) -> SunstoneResult[data_trust.ReferenceDocumentText]:
+        return answered_or_explained(data_trust.get_reference_document)(uri)
+
+    # ----------------------------------------------------------------------------------------
+    # Resources
+    # ----------------------------------------------------------------------------------------
+    @server.resource(
+        reference_documents.METRICS_URI,
+        name="metric_catalog",
+        description="Every metric's plain meaning, formula, unit, owner and version.",
+        mime_type=reference_documents.JSON,
+    )
+    def metrics() -> str:
+        return reference_documents.metrics_document().text
+
+    @server.resource(
+        reference_documents.METRIC_URI_TEMPLATE,
+        name="metric",
+        description="One metric from the catalog, by its name, such as value_created.",
+        mime_type=reference_documents.JSON,
+    )
+    def metric(name: str) -> str:
+        try:
+            return reference_documents.metric_document(name).text
+        except InputNotUnderstoodError as err:
+            raise ValueError(str(err)) from err
+
+    @server.resource(
+        reference_documents.GLOSSARY_URI,
+        name="glossary",
+        description="FinOps and AI value terms in plain English.",
+        mime_type=reference_documents.MARKDOWN,
+    )
+    def glossary() -> str:
+        return reference_documents.glossary_document().text
+
+    @server.resource(
+        reference_documents.DATA_DICTIONARY_URI,
+        name="data_dictionary",
+        description="The FOCUS 1.2 columns Sunstone uses, and its x_ custom columns.",
+        mime_type=reference_documents.MARKDOWN,
+    )
+    def data_dictionary() -> str:
+        return reference_documents.data_dictionary_document().text
+
+    # ----------------------------------------------------------------------------------------
+    # Prompts
+    # ----------------------------------------------------------------------------------------
+    @server.prompt(
+        description="Walk through one month's AI spend in plain English for a non-technical "
+        "reader, using summarize_spend and get_spend_trend."
+    )
+    def explain_my_ai_bill(
+        month: Annotated[
+            str,
+            Field(description="The month, such as 'last month', 'November 2026' or '2026-11'."),
+        ] = "last month",
+        audience: Audience = "executive",
+    ) -> str:
+        return explain_my_ai_bill_text(month, audience)
+
+    return server
+
+
+AUDIENCE_READER = {
+    "executive": "an executive",
+    "finance": "someone in finance",
+    "team lead": "a team lead",
+}
+AUDIENCE_FOCUS = {
+    "executive": "Lead with the total and whether it is going up or down, in two sentences. "
+    "Skip cost-column names unless asked; say 'after discounts' instead.",
+    "finance": "Name the cost basis of every figure (EffectiveCost, BilledCost). Say which "
+    "months are provisional, and give the BilledCost total for reconciling with invoices.",
+    "team lead": "Focus on your team's and your use cases' share: use group_by division and "
+    "use_case, and point out Untagged spend that may belong to the team.",
+}
+
+
+def explain_my_ai_bill_text(month: str, audience: str) -> str:
+    """The prompt's instructions for the model."""
+    focus = AUDIENCE_FOCUS.get(audience, AUDIENCE_FOCUS["executive"])
+    reader = AUDIENCE_READER.get(audience, AUDIENCE_READER["executive"])
+    return f"""\
+Explain our AI bill for {month} to {reader} who is not technical.
+
+1. Call summarize_spend with period "{month}" and group_by "provider", then again with
+   group_by "service" and with group_by "use_case".
+2. Call get_spend_trend with granularity "month" for the six months up to and including
+   {month}, to show whether spend is rising or falling.
+3. Write the explanation in plain English, short sentences, no jargon:
+   - What we spent on AI in {month} and how that compares with the month before.
+   - Where the money went: the two or three biggest providers, services and use cases.
+   - Anything unusual: a jump, a new service, or spend nobody has claimed (Untagged).
+   - What is not final yet: repeat the result's caveats about provisional months.
+4. {focus}
+5. Every amount is in the result's currency; never round in a way that changes the story.
+   Quote the cost basis the result names.
+6. End by offering two of the results' next_steps as questions the reader could ask next.
+"""
+
+
+def create_app(data: SunstoneData | None = None) -> Starlette:
+    """The ASGI app serving the MCP server at /mcp. With no data given, it reads PostgreSQL
+    (DATABASE_URL), every session read-only."""
+    if data is None:
+        data = postgres_data()
+    return create_server(data).http_app(path=MCP_PATH)
+
+
+def postgres_data() -> SunstoneData:
+    """Sunstone's PostgreSQL database from DATABASE_URL, read-only."""
+    from sunstone.config import Settings
+    from sunstone.data_access.read_only_database import describe_connection
+    from sunstone.data_access.sunstone_data import PostgresSunstoneData
+
+    database_url = Settings.from_env().require_database_url()
+    return PostgresSunstoneData(database_url, describe_connection(database_url))

@@ -1,0 +1,301 @@
+# Sunstone's metric catalog: the single source of truth for what each metric means.
+#
+# metric_catalog.py reads this file and checks every entry against the MetricDefinition model
+# when it loads, so a missing or misspelled field stops the server from starting. The MCP
+# resources sunstone://metrics and sunstone://metrics/{name}, the get_metric_definition tool and
+# trace_result all read these entries; nothing else defines a metric.
+#
+# Fields:
+#   title, plain_meaning, formula, unit, owner, version  required
+#   cost_basis      the FOCUS cost column, for spend metrics ("chosen" = the caller's choice)
+#   evidence_grade  measured, estimated or assumed, for value metrics
+#   value_status    realized or projected, for value metrics
+#   code            where the formula is implemented
+#   aliases         everyday words a user might say for it
+#
+# Change a metric's meaning only by raising its version.
+
+[metrics.ai_spend]
+title = "AI spend"
+plain_meaning = "What the company pays for AI services: AI assistant seats and AI model usage."
+formula = """Sum of the chosen FOCUS cost column over charges for AI services: ServiceCategory \
+"AI and Machine Learning", or a ServiceName containing Amazon Bedrock or Vertex AI."""
+unit = "USD (BillingCurrency)"
+cost_basis = "chosen"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.ai_services.is_ai_service; sunstone.metric_core.total_cost_of_ai.ai_charges"
+aliases = ["ai cost", "ai bill", "what we pay for ai", "ai charges"]
+
+[metrics.cloud_supporting_ai_spend]
+title = "Cloud services that support AI"
+plain_meaning = """Cloud charges allocated to an AI use case that are not AI services \
+themselves: the functions that call the model, and the storage, queues and logs around it."""
+formula = """Sum of the chosen FOCUS cost column over charges that have a use case (by tag or \
+allocation rule) and are not AI services."""
+unit = "USD (BillingCurrency)"
+cost_basis = "chosen"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.total_cost_of_ai.charges_supporting_ai"
+aliases = ["supporting cloud", "infrastructure for ai"]
+
+[metrics.all_cloud_spend]
+title = "All cloud spend"
+plain_meaning = "Every charge on the bills Sunstone has loaded, AI or not."
+formula = "Sum of the chosen FOCUS cost column over every charge."
+unit = "USD (BillingCurrency)"
+cost_basis = "chosen"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.spend"
+aliases = ["total spend", "whole bill", "cloud bill"]
+
+[metrics.share_of_spend]
+title = "Share of spend"
+plain_meaning = "How much of the period's spend one group (provider, service, team, project or use case) accounts for."
+formula = "Group's spend divided by the total spend in scope, times 100. None when the total is zero or missing."
+unit = "percent"
+cost_basis = "chosen"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.spend.spend_by_group"
+
+[metrics.spend_change]
+title = "Change in spend"
+plain_meaning = "How much spend moved against the previous period of the same length."
+formula = """(Spend in the period minus spend in the previous period of the same length) \
+divided by the previous period's spend. None when the previous period's spend is zero or missing."""
+unit = "percent"
+cost_basis = "chosen"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.spend.change_against_previous_period"
+aliases = ["bill jump", "spend increase", "spike", "growth"]
+
+[metrics.pieces_of_work]
+title = "Pieces of work"
+plain_meaning = """Tasks of a use case that were finished and met the quality bar, first time \
+or after rework. Abandoned work is not a piece, but its hours still count."""
+formula = "Count of AI-period tasks with quality_status first_time or after_rework, redoing folded into the original task."
+unit = "pieces of work"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.pieces_of_work"
+aliases = ["tasks", "units of work", "volume"]
+
+[metrics.hours_per_piece_of_work]
+title = "Hands-on hours per piece of work"
+plain_meaning = "The staff hours one finished piece of work takes, including redoing and work that was abandoned."
+formula = "Hands-on hours of all the group's work divided by its pieces of work."
+unit = "hours"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations._per_piece"
+aliases = ["time per task", "minutes per task", "handling time"]
+
+[metrics.staff_cost_per_piece_of_work]
+title = "Staff cost per piece of work"
+plain_meaning = "What one finished piece of work costs in staff time, at each person's loaded hourly cost."
+formula = "Sum of hours times each person's loaded hourly cost, divided by the group's pieces of work."
+unit = "USD"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations._per_piece"
+aliases = ["labor cost per task", "cost per task"]
+
+[metrics.other_savings_per_piece_of_work]
+title = "Other savings per piece of work"
+plain_meaning = """Money a use case catches per piece of work beyond staff time: payment errors \
+caught on invoice checks, or the rework a code review avoids. Zero for use cases without one."""
+formula = "Payment errors caught (USD), or rework hours avoided times the team's average hourly cost, divided by pieces of work."
+unit = "USD"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations._caught_by_task"
+aliases = ["errors caught", "rework avoided"]
+
+[metrics.lift]
+title = "Lift"
+plain_meaning = "The difference AI makes on one measure: AI-supported work against the comparison group (holdout) in the same period."
+formula = "Measure per piece of work with AI minus the same measure per piece without AI."
+unit = "the measure's unit (hours or USD) per piece of work"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.holdout_comparison.compare_to_holdout"
+aliases = ["difference", "uplift", "improvement", "is ai helping", "with and without ai"]
+
+[metrics.how_sure]
+title = "How sure"
+plain_meaning = """Whether the answer would hold if the work had come out a little differently: \
+clear, likely, or too early to tell."""
+formula = """Re-run the comparison 2,000 times with the work drawn at random (a bootstrap, fixed \
+seed 20261123). Clear when at least 19 in 20 re-runs agree on the sign, likely at 3 in 4, \
+otherwise too early to tell."""
+unit = "label"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.how_sure"
+aliases = ["confidence", "certainty", "significance"]
+
+[metrics.hours_saved]
+title = "Hours saved"
+plain_meaning = "Staff hours AI saved over the AI period, measured against the comparison group."
+formula = "(Hours per piece without AI minus hours per piece with AI) times the pieces done with AI."
+unit = "hours"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.amount_saved"
+aliases = ["time saved", "time savings", "productivity"]
+
+[metrics.staff_time_saved]
+title = "Staff time saved"
+plain_meaning = "The hours saved converted to dollars at each person's loaded hourly cost."
+formula = "(Staff cost per piece without AI minus staff cost per piece with AI) times the pieces done with AI."
+unit = "USD"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.amount_saved"
+aliases = ["labor savings", "labour savings", "time saved in dollars"]
+
+[metrics.other_savings]
+title = "Other savings"
+plain_meaning = "Money caught beyond staff time over the AI period, such as payment errors caught."
+formula = "(Other savings per piece with AI minus without AI) times the pieces done with AI."
+unit = "USD"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.extra_amount_caught"
+
+[metrics.value_created]
+title = "Value created"
+plain_meaning = "The operational improvement AI produced, converted to dollars."
+formula = "Staff time saved plus other savings, measured against the comparison group."
+unit = "USD"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_capture.value_created_by_use_case"
+aliases = ["value", "benefit", "gains", "what we get"]
+
+[metrics.total_cost_of_ai]
+title = "Total cost of AI"
+plain_meaning = """Everything the company pays to use AI: AI seats and model usage, the cloud \
+services that support AI, and staff time spent on AI (training, looking after the tools, \
+building use cases)."""
+formula = """AI seats + AI model usage + cloud services that support AI (BilledCost) + staff time \
+on AI (hours times loaded hourly cost). Shared costs are spread by each use case's share of AI \
+spend."""
+unit = "USD"
+cost_basis = "BilledCost and staff cost"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.total_cost_of_ai.total_cost_of_ai"
+aliases = ["tca", "full cost of ai", "all in cost"]
+
+[metrics.savings_minus_total_cost_of_ai]
+title = "Savings minus the total cost of AI"
+plain_meaning = "Whether a use case pays for itself: the value it created minus everything its AI cost."
+formula = "Staff time saved plus other savings, minus the total cost of AI."
+unit = "USD"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations._savings_of_use_case"
+aliases = ["roi", "return", "net value", "payback", "is it worth it", "pays for itself", "net benefit"]
+
+[metrics.verdict]
+title = "Verdict"
+plain_meaning = "Pays for itself, costs more than it saves, or too early to tell."
+formula = """Pays for itself when savings minus the total cost of AI is above zero, costs more \
+than it saves when not; too early to tell when how sure is too early to tell."""
+unit = "label"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.verdict"
+
+[metrics.value_captured]
+title = "Value captured (cash saved)"
+plain_meaning = """The part of value created that shows up in a team's spending: overtime and \
+contractor spend below the team's average month before AI, plus planned hires not needed. By \
+team, because each team has one overtime and contractor budget."""
+formula = """For each AI-period month: the team's average monthly overtime and contractor spend \
+before AI minus that month's, plus (planned headcount minus actual, if positive) times the \
+planned hire's annual cost divided by 12. Summed over the AI period."""
+unit = "USD"
+evidence_grade = "estimated"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.cash_saved"
+aliases = ["cash saved", "savings in the budget", "budget impact", "hit the budget", "real savings", "bottom line"]
+
+[metrics.value_gap]
+title = "Value gap"
+plain_meaning = "Value created that has not shown up in the team's spending."
+formula = "Value created minus value captured, per team."
+unit = "USD"
+evidence_grade = "estimated"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_capture.compare_created_to_captured"
+aliases = ["gap", "leakage", "value leaking"]
+
+[metrics.capture_rate]
+title = "Capture rate"
+plain_meaning = "How much of the value created shows up in the team's spending."
+formula = "Value captured divided by value created, per team. None when value created is zero or less."
+unit = "percent"
+evidence_grade = "estimated"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_capture.capture_rate"
+aliases = ["realization rate", "conversion"]
+
+[metrics.margin_of_extra_deals_won]
+title = "Margin of extra deals won"
+plain_meaning = """The margin of the deals won with AI tools beyond what the no-AI win rate \
+predicts, shared between the sales use cases that fed them."""
+formula = """(Deals won with AI tools minus the no-AI win rate times the deals worked with AI \
+tools) times the mean margin of a won deal. Shared between use cases by Shapley values."""
+unit = "USD"
+evidence_grade = "measured"
+value_status = "realized"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.effect_on_deals"
+aliases = ["sales margin", "extra deals", "win rate", "sales volume"]
+
+[metrics.margin_of_extra_customers_renewed]
+title = "Margin of extra customers renewed"
+plain_meaning = """A year of margin from the customers kept beyond the comparison group's \
+renewal rate. Projected, because it counts margin the customers will bring over the next year."""
+formula = """(Renewal rate with AI minus without AI) times the customers with AI, times their \
+mean annual margin. Shared equally between the support use cases."""
+unit = "USD"
+evidence_grade = "measured"
+value_status = "projected"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.value_calculations.effect_on_renewals"
+aliases = ["retention", "renewals", "churn", "customer retention"]

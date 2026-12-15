@@ -16,8 +16,9 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from ai_value_metrics import prepare_input_tables
-from value_calculations import use_case_savings, verdicts_meet_the_rule
+
+from sunstone.company_tables import prepare_input_tables
+from sunstone.metric_core.value_calculations import use_case_savings, verdicts_meet_the_rule
 
 logger = logging.getLogger("synthetic_data_validator")
 

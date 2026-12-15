@@ -16,7 +16,6 @@ import dashboard_data
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-import value_calculations
 from ai_value_charts import (
     WHOLE_DOLLAR,
     build_cloud_and_ai_spend_by_kind_chart,
@@ -28,6 +27,9 @@ from page_sections import (
     SINGLE_PANEL_CHART_HEIGHT,
     render_panel,
 )
+
+from sunstone import company_tables
+from sunstone.metric_core import value_calculations
 
 
 def choose_filters_in_sidebar(tables: dict[str, pd.DataFrame]) -> dashboard_data.Filters:
@@ -43,7 +45,7 @@ def choose_filters_in_sidebar(tables: dict[str, pd.DataFrame]) -> dashboard_data
         persist_state="session",
         help="Limits spend and usage.",
     )
-    last_task_month = dashboard_data.months_with_tasks(tables)[-1]
+    last_task_month = company_tables.months_with_tasks(tables)[-1]
     if last_month > last_task_month:
         st.sidebar.caption(
             f"Months after {last_task_month:%B %Y} hold billing data only: the company's "

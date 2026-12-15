@@ -12,6 +12,7 @@ import pytest
 
 from sunstone import metrics
 from sunstone.config import REPO_ROOT
+from sunstone.metric_core import total_cost_of_ai as tca
 
 # The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
 sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
@@ -19,7 +20,6 @@ import ai_value_charts  # noqa: E402
 import ai_value_metrics  # noqa: E402
 import dashboard_data  # noqa: E402
 import page_sections  # noqa: E402
-import total_cost_of_ai as tca  # noqa: E402
 
 # Shaped like the real November 2026 bills: Bedrock filed under "Other" with a credit
 # cancelling it, and a Google Cloud free-tier discount as a negative Usage row.

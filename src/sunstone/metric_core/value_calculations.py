@@ -29,13 +29,13 @@ from itertools import permutations, product
 
 import numpy as np
 import pandas as pd
-import total_cost_of_ai as tca
 
 from sunstone.company_simulation.use_cases import (
     CUSTOMER_RENEWAL_GROUP,
     PAYMENT_ERRORS_CAUGHT,
     REWORK_AVOIDED,
 )
+from sunstone.metric_core import total_cost_of_ai as tca
 
 logger = logging.getLogger("value_calculations")
 

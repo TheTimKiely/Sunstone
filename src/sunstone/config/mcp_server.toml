@@ -1,0 +1,6 @@
+# Settings for the answers Sunstone's services give, whichever adapter shows them.
+
+[next_steps]
+# Suggest finding out why spend changed when it rose by more than this share against the
+# previous period of the same length: 0.10 is 10%.
+spend_rise_threshold = 0.10

@@ -1,0 +1,2906 @@
+{
+ "ai_period_label": "May to November 2026",
+ "ai_period_start": "2026-05-01T00:00:00",
+ "cash_saved": [
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -4075.420000000002,
+   "division_id": "DIV-ENG",
+   "overtime_and_contractor_saving_usd": -4075.420000000002
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -7373.700000000001,
+   "division_id": "DIV-FINOPS",
+   "overtime_and_contractor_saving_usd": -7373.700000000001
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 9586.349999999995,
+   "division_id": "DIV-MKT",
+   "overtime_and_contractor_saving_usd": 9586.349999999995
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 3596.000000000001,
+   "division_id": "DIV-SALES",
+   "overtime_and_contractor_saving_usd": 3596.000000000001
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 1693.2099999999991,
+   "division_id": "DIV-SUPPORT",
+   "overtime_and_contractor_saving_usd": 1693.2099999999991
+  }
+ ],
+ "cash_saved_by_month": [
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -1034.173333333334,
+   "division_id": "DIV-ENG",
+   "month_start_date": "2026-05-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -1034.173333333334
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -265.873333333333,
+   "division_id": "DIV-ENG",
+   "month_start_date": "2026-06-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -265.873333333333
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -240.30333333333328,
+   "division_id": "DIV-ENG",
+   "month_start_date": "2026-07-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -240.30333333333328
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -1509.0733333333337,
+   "division_id": "DIV-ENG",
+   "month_start_date": "2026-08-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -1509.0733333333337
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -837.1533333333336,
+   "division_id": "DIV-ENG",
+   "month_start_date": "2026-09-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -837.1533333333336
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -188.84333333333416,
+   "division_id": "DIV-ENG",
+   "month_start_date": "2026-10-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -188.84333333333416
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -804.1999999999998,
+   "division_id": "DIV-FINOPS",
+   "month_start_date": "2026-05-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -804.1999999999998
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -2060.3,
+   "division_id": "DIV-FINOPS",
+   "month_start_date": "2026-06-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -2060.3
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -1322.6000000000004,
+   "division_id": "DIV-FINOPS",
+   "month_start_date": "2026-07-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -1322.6000000000004
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -701.0,
+   "division_id": "DIV-FINOPS",
+   "month_start_date": "2026-08-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -701.0
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -1869.8000000000002,
+   "division_id": "DIV-FINOPS",
+   "month_start_date": "2026-09-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -1869.8000000000002
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -615.8000000000002,
+   "division_id": "DIV-FINOPS",
+   "month_start_date": "2026-10-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -615.8000000000002
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 576.2249999999995,
+   "division_id": "DIV-MKT",
+   "month_start_date": "2026-05-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 576.2249999999995
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 2376.2249999999995,
+   "division_id": "DIV-MKT",
+   "month_start_date": "2026-06-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 2376.2249999999995
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 2079.2249999999995,
+   "division_id": "DIV-MKT",
+   "month_start_date": "2026-07-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 2079.2249999999995
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 1143.2249999999995,
+   "division_id": "DIV-MKT",
+   "month_start_date": "2026-08-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 1143.2249999999995
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 1665.2249999999995,
+   "division_id": "DIV-MKT",
+   "month_start_date": "2026-09-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 1665.2249999999995
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 1746.2249999999995,
+   "division_id": "DIV-MKT",
+   "month_start_date": "2026-10-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 1746.2249999999995
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 777.8333333333335,
+   "division_id": "DIV-SALES",
+   "month_start_date": "2026-05-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 777.8333333333335
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 109.33333333333348,
+   "division_id": "DIV-SALES",
+   "month_start_date": "2026-06-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 109.33333333333348
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 528.3333333333335,
+   "division_id": "DIV-SALES",
+   "month_start_date": "2026-07-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 528.3333333333335
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 827.8333333333335,
+   "division_id": "DIV-SALES",
+   "month_start_date": "2026-08-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 827.8333333333335
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 692.3333333333335,
+   "division_id": "DIV-SALES",
+   "month_start_date": "2026-09-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 692.3333333333335
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 660.3333333333335,
+   "division_id": "DIV-SALES",
+   "month_start_date": "2026-10-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 660.3333333333335
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 75.88500000000022,
+   "division_id": "DIV-SUPPORT",
+   "month_start_date": "2026-05-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 75.88500000000022
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 1061.9650000000001,
+   "division_id": "DIV-SUPPORT",
+   "month_start_date": "2026-06-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 1061.9650000000001
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 780.6049999999996,
+   "division_id": "DIV-SUPPORT",
+   "month_start_date": "2026-07-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 780.6049999999996
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": 850.7849999999999,
+   "division_id": "DIV-SUPPORT",
+   "month_start_date": "2026-08-01T00:00:00",
+   "overtime_and_contractor_saving_usd": 850.7849999999999
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -268.28499999999985,
+   "division_id": "DIV-SUPPORT",
+   "month_start_date": "2026-09-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -268.28499999999985
+  },
+  {
+   "avoided_hire_saving_usd": 0.0,
+   "cash_saved_usd": -807.7450000000008,
+   "division_id": "DIV-SUPPORT",
+   "month_start_date": "2026-10-01T00:00:00",
+   "overtime_and_contractor_saving_usd": -807.7450000000008
+  }
+ ],
+ "cost_per_piece_by_month": [
+  {
+   "ai_spend_usd": 402.76074502702704,
+   "cost_per_piece_usd": 628.1772636126126,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 18,
+   "staff_cost_usd": 10904.43,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 870.765,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 3483.06,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 562.1603073570082,
+   "cost_per_piece_usd": 701.5921872763917,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 23,
+   "staff_cost_usd": 15574.460000000001,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 694.2971428571428,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 7,
+   "staff_cost_usd": 4860.08,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 650.9779323333333,
+   "cost_per_piece_usd": 852.1065977444446,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 30,
+   "staff_cost_usd": 24912.22,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 819.3571428571429,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 7,
+   "staff_cost_usd": 5735.5,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 626.5348712337662,
+   "cost_per_piece_usd": 719.7934957077922,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 30,
+   "staff_cost_usd": 20967.27,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 739.058,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 3695.29,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 609.6933951242236,
+   "cost_per_piece_usd": 691.3222641115793,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 28,
+   "staff_cost_usd": 18747.329999999998,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 670.954,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 3354.77,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 442.2630172156863,
+   "cost_per_piece_usd": 647.5644790093777,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 23,
+   "staff_cost_usd": 14451.720000000001,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 720.6750000000001,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 6,
+   "staff_cost_usd": 4324.05,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 502.48682678947375,
+   "cost_per_piece_usd": 632.6715780464397,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 17,
+   "staff_cost_usd": 10252.93,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 726.5733333333334,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 2179.7200000000003,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_spend_usd": 87.92020297297297,
+   "cost_per_piece_usd": 123.35918358108107,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 12,
+   "staff_cost_usd": 1392.3899999999999,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 110.26,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 330.78000000000003,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 43.83732964299183,
+   "cost_per_piece_usd": 132.15521178572655,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 11,
+   "staff_cost_usd": 1409.8700000000001,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 151.05,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 1,
+   "staff_cost_usd": 151.05,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 81.10259466666668,
+   "cost_per_piece_usd": 153.59025946666665,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 10,
+   "staff_cost_usd": 1454.8,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 188.32000000000002,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 1,
+   "staff_cost_usd": 188.32000000000002,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 78.06133676623377,
+   "cost_per_piece_usd": 141.86348186291488,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 9,
+   "staff_cost_usd": 1198.71,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 148.39600000000002,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 741.98,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 106.0640818757764,
+   "cost_per_piece_usd": 144.2640074432524,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 11,
+   "staff_cost_usd": 1480.8400000000001,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 113.81333333333335,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 341.44000000000005,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 78.74838078431372,
+   "cost_per_piece_usd": 114.44910621417799,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 13,
+   "staff_cost_usd": 1409.0900000000001,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 209.0,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 2,
+   "staff_cost_usd": 418.0,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 16.967707210526314,
+   "cost_per_piece_usd": 133.03885360526317,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 2,
+   "staff_cost_usd": 249.11,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 115.235,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 2,
+   "staff_cost_usd": 230.47,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_spend_usd": 80.26633994813741,
+   "cost_per_piece_usd": 32.159673203379974,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 103,
+   "staff_cost_usd": 3232.18,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 28.25692307692308,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 26,
+   "staff_cost_usd": 734.6800000000001,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 84.87911575080165,
+   "cost_per_piece_usd": 30.951476393572296,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 101,
+   "staff_cost_usd": 3041.2200000000003,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 30.52857142857143,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 28,
+   "staff_cost_usd": 854.8,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 82.49529366271409,
+   "cost_per_piece_usd": 32.13638450132288,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 123,
+   "staff_cost_usd": 3870.28,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 35.49037037037037,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 27,
+   "staff_cost_usd": 958.24,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 92.2408746532896,
+   "cost_per_piece_usd": 31.765291961809208,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 140,
+   "staff_cost_usd": 4354.9,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 34.531,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 40,
+   "staff_cost_usd": 1381.24,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 88.74386488206387,
+   "cost_per_piece_usd": 33.23020573174193,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 116,
+   "staff_cost_usd": 3765.96,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 31.654814814814813,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 27,
+   "staff_cost_usd": 854.68,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 84.74608405254091,
+   "cost_per_piece_usd": 32.806418945932194,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 110,
+   "staff_cost_usd": 3523.96,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 30.354074074074077,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 27,
+   "staff_cost_usd": 819.5600000000001,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 77.65572908819817,
+   "cost_per_piece_usd": 30.652609480491822,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 98,
+   "staff_cost_usd": 2926.3,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 28.12285714285714,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 21,
+   "staff_cost_usd": 590.5799999999999,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_spend_usd": 43.32675805186257,
+   "cost_per_piece_usd": 240.4069884786601,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 21,
+   "staff_cost_usd": 5005.22,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 228.67333333333332,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 6,
+   "staff_cost_usd": 1372.04,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 53.522533249198354,
+   "cost_per_piece_usd": 245.24712666245992,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 20,
+   "staff_cost_usd": 4851.42,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 195.008,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 975.0400000000001,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 64.5798313372859,
+   "cost_per_piece_usd": 246.2518105153312,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 22,
+   "staff_cost_usd": 5352.96,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 225.5,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 1127.5,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 63.6288663467104,
+   "cost_per_piece_usd": 251.9351681020309,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 23,
+   "staff_cost_usd": 5730.88,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 200.4333333333333,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 6,
+   "staff_cost_usd": 1202.6,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 48.35769811793612,
+   "cost_per_piece_usd": 228.80320545099644,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 18,
+   "staff_cost_usd": 4070.1,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 206.61599999999999,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 1033.08,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 59.50552494745909,
+   "cost_per_piece_usd": 300.75091323220346,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 17,
+   "staff_cost_usd": 5053.26,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 191.4,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 765.6,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 46.99454991180184,
+   "cost_per_piece_usd": 285.56438528892954,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 17,
+   "staff_cost_usd": 4807.6,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 213.64000000000001,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 854.5600000000001,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_spend_usd": 230.5433559414423,
+   "cost_per_piece_usd": 194.0805806931062,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 23,
+   "staff_cost_usd": 4233.31,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 316.258,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 1581.29,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 327.63448733484165,
+   "cost_per_piece_usd": 266.50238841980894,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 27,
+   "staff_cost_usd": 6867.93,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 292.55428571428575,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 7,
+   "staff_cost_usd": 2047.88,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 243.3851884376214,
+   "cost_per_piece_usd": 206.0202470684582,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 21,
+   "staff_cost_usd": 4083.04,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 268.95799999999997,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 1344.79,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 264.491737085444,
+   "cost_per_piece_usd": 223.43058685427218,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 20,
+   "staff_cost_usd": 4204.12,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 392.3066666666667,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 1176.92,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 390.76829293706294,
+   "cost_per_piece_usd": 198.32427643123543,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 30,
+   "staff_cost_usd": 5558.96,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 289.9577777777778,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 9,
+   "staff_cost_usd": 2609.62,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 276.1951266892655,
+   "cost_per_piece_usd": 226.0122563344633,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 20,
+   "staff_cost_usd": 4244.05,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 290.67833333333334,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 6,
+   "staff_cost_usd": 1744.07,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 228.12631693051082,
+   "cost_per_piece_usd": 245.89860687826535,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 17,
+   "staff_cost_usd": 3952.15,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 296.49666666666667,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 889.49,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_spend_usd": 52.37801905855771,
+   "cost_per_piece_usd": 209.22450476463942,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 784.52,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": null,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 0,
+   "staff_cost_usd": 408.42,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 49.05178766515837,
+   "cost_per_piece_usd": 233.3529469162896,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 884.36,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 107.33399999999999,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 536.67,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 59.99344956237861,
+   "cost_per_piece_usd": 229.0978165207929,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 627.3000000000001,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 152.466,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 762.33,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 55.440146914556,
+   "cost_per_piece_usd": 158.6940293829112,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 738.03,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 136.792,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 683.96,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 40.70337906293707,
+   "cost_per_piece_usd": 382.28668953146854,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 2,
+   "staff_cost_usd": 723.87,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 289.98,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 2,
+   "staff_cost_usd": 579.96,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 41.49607831073446,
+   "cost_per_piece_usd": 80.70372547296206,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 7,
+   "staff_cost_usd": 523.43,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 83.3076923076923,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 13,
+   "staff_cost_usd": 1083.0,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 36.92714706948918,
+   "cost_per_piece_usd": 57.5124495813556,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 7,
+   "staff_cost_usd": 365.65999999999997,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 34.733333333333334,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 12,
+   "staff_cost_usd": 416.8,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_spend_usd": 817.6230339679145,
+   "cost_per_piece_usd": 586.186387228301,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 13,
+   "staff_cost_usd": 6802.799999999999,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 2497.08,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 1,
+   "staff_cost_usd": 2497.08,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 567.0411134039781,
+   "cost_per_piece_usd": 422.4251391754973,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 8,
+   "staff_cost_usd": 2812.36,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 747.52,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 9,
+   "staff_cost_usd": 6727.68,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 660.7186340300751,
+   "cost_per_piece_usd": 420.7032195025063,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 12,
+   "staff_cost_usd": 4387.72,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 501.72727272727275,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 11,
+   "staff_cost_usd": 5519.0,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 629.0815264619883,
+   "cost_per_piece_usd": 650.0859323517126,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 7,
+   "staff_cost_usd": 3921.52,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 438.8186666666667,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 15,
+   "staff_cost_usd": 6582.28,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 636.9893600106913,
+   "cost_per_piece_usd": 1303.717340002673,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 4577.88,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 749.1422222222222,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 9,
+   "staff_cost_usd": 6742.28,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 996.2919850685089,
+   "cost_per_piece_usd": 405.6608560763221,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 14,
+   "staff_cost_usd": 4682.96,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 331.1093333333334,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 15,
+   "staff_cost_usd": 4966.64,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 354.21978621906464,
+   "cost_per_piece_usd": 151.06999028268476,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 22,
+   "staff_cost_usd": 2969.3199999999997,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 279.4977777777778,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 9,
+   "staff_cost_usd": 2515.48,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_spend_usd": 76.68907003208557,
+   "cost_per_piece_usd": 238.45408916934048,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 12,
+   "staff_cost_usd": 2784.76,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 336.78,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 1347.12,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 124.53832759602189,
+   "cost_per_piece_usd": 163.8693133880013,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 17,
+   "staff_cost_usd": 2661.2400000000002,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 248.90285714285713,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 7,
+   "staff_cost_usd": 1742.32,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 151.76898196992482,
+   "cost_per_piece_usd": 102.80033266555277,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 27,
+   "staff_cost_usd": 2623.84,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": null,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 0,
+   "staff_cost_usd": 2142.0,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 191.8498095380117,
+   "cost_per_piece_usd": 162.305900433546,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 22,
+   "staff_cost_usd": 3378.88,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 222.07999999999998,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 13,
+   "staff_cost_usd": 2887.04,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 170.76451298930874,
+   "cost_per_piece_usd": 250.20050144325654,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 9,
+   "staff_cost_usd": 2081.04,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 247.82666666666668,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 9,
+   "staff_cost_usd": 2230.44,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 139.82217193149108,
+   "cost_per_piece_usd": 184.81851432762426,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 12,
+   "staff_cost_usd": 2078.0,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 77.94,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 20,
+   "staff_cost_usd": 1558.8,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 111.37111978093535,
+   "cost_per_piece_usd": 96.9807942700668,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 14,
+   "staff_cost_usd": 1246.36,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 70.65565217391304,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 23,
+   "staff_cost_usd": 1625.08,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_spend_usd": 667.7139335210084,
+   "cost_per_piece_usd": 41.97369333554128,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 85,
+   "staff_cost_usd": 2900.05,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 60.42153846153846,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 13,
+   "staff_cost_usd": 785.48,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 930.2550860157598,
+   "cost_per_piece_usd": 48.84948961381545,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 88,
+   "staff_cost_usd": 3368.5,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 52.765,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 16,
+   "staff_cost_usd": 844.24,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 863.1682350749145,
+   "cost_per_piece_usd": 47.278816686917615,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 86,
+   "staff_cost_usd": 3202.81,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 43.448181818181816,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 22,
+   "staff_cost_usd": 955.86,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 534.5174277602174,
+   "cost_per_piece_usd": 44.75753468228882,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 70,
+   "staff_cost_usd": 2598.51,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 41.20368421052632,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 19,
+   "staff_cost_usd": 782.87,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 746.9295563073904,
+   "cost_per_piece_usd": 47.946546624222876,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 87,
+   "staff_cost_usd": 3424.42,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 34.301875,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 16,
+   "staff_cost_usd": 548.83,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 471.7092706271186,
+   "cost_per_piece_usd": 38.02012875870998,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 72,
+   "staff_cost_usd": 2265.74,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 52.037142857142854,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 14,
+   "staff_cost_usd": 728.52,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 421.19759686213786,
+   "cost_per_piece_usd": 44.83739567791782,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 47,
+   "staff_cost_usd": 1686.1599999999999,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 53.977500000000006,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 215.91000000000003,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_spend_usd": 17.734824478991595,
+   "cost_per_piece_usd": 114.7662353732493,
+   "group": "With AI",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 12,
+   "staff_cost_usd": 1359.46,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 73.6725,
+   "group": "Without AI (comparison group)",
+   "month": "2026-05-01T00:00:00",
+   "pieces": 4,
+   "staff_cost_usd": 294.69,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 15.758383984240263,
+   "cost_per_piece_usd": 85.32526030648002,
+   "group": "With AI",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 13,
+   "staff_cost_usd": 1093.47,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 50.48333333333334,
+   "group": "Without AI (comparison group)",
+   "month": "2026-06-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 151.45000000000002,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 24.213164925085433,
+   "cost_per_piece_usd": 102.2884214661815,
+   "group": "With AI",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 17,
+   "staff_cost_usd": 1714.69,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 96.83,
+   "group": "Without AI (comparison group)",
+   "month": "2026-07-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 290.49,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 26.09528423978266,
+   "cost_per_piece_usd": 88.31720526498641,
+   "group": "With AI",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 16,
+   "staff_cost_usd": 1386.98,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 82.41499999999999,
+   "group": "Without AI (comparison group)",
+   "month": "2026-08-01T00:00:00",
+   "pieces": 2,
+   "staff_cost_usd": 164.82999999999998,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 32.313006692609626,
+   "cost_per_piece_usd": 105.85605921721233,
+   "group": "With AI",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 17,
+   "staff_cost_usd": 1767.24,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 96.298,
+   "group": "Without AI (comparison group)",
+   "month": "2026-09-01T00:00:00",
+   "pieces": 5,
+   "staff_cost_usd": 481.49,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 23.908503372881356,
+   "cost_per_piece_usd": 96.09622757935286,
+   "group": "With AI",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 11,
+   "staff_cost_usd": 1033.15,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 52.75333333333333,
+   "group": "Without AI (comparison group)",
+   "month": "2026-10-01T00:00:00",
+   "pieces": 3,
+   "staff_cost_usd": 158.26,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 23.701157137862136,
+   "cost_per_piece_usd": 86.72470439522016,
+   "group": "With AI",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 13,
+   "staff_cost_usd": 1103.72,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_spend_usd": 0.0,
+   "cost_per_piece_usd": 47.47,
+   "group": "Without AI (comparison group)",
+   "month": "2026-11-01T00:00:00",
+   "pieces": 1,
+   "staff_cost_usd": 47.47,
+   "use_case_id": "UC-SUPPORT-02"
+  }
+ ],
+ "effect_on_deals": {
+  "deals_with_ai_tools": 131,
+  "deals_with_no_ai_tool": 19,
+  "extra_deals_won": -5.368421052631575,
+  "how_sure": "Too early to tell",
+  "margin_of_extra_deals_usd": -33941.998045112756,
+  "margin_per_won_deal_usd": 6322.529047619047,
+  "reruns_extra_deals_won": {
+   "high": 19.210526315789473,
+   "low": -30.052631578947366,
+   "mean": -4.928605263157893
+  },
+  "share_of_reruns_agreeing": 0.6095,
+  "win_rate_with_ai_tools": 0.2748091603053435,
+  "win_rate_with_no_ai_tool": 0.3157894736842105
+ },
+ "effect_on_renewals": {
+  "customers_with_ai": 186,
+  "customers_without_ai": 48,
+  "extra_customers_renewed": 16.750000000000007,
+  "how_sure": "Likely",
+  "margin_of_extra_customers_usd": 122197.13411290327,
+  "pending_renewals": 88,
+  "renewal_rate_with_ai": 0.8817204301075269,
+  "renewal_rate_without_ai": 0.7916666666666666,
+  "reruns_extra_customers_renewed": {
+   "high": 35.249999999999986,
+   "low": -2.625000000000008,
+   "mean": 15.845375
+  },
+  "reruns_margin_of_extra_customers_usd": {
+   "high": 257065.49924932787,
+   "low": -19588.08105712371,
+   "mean": 115271.4262608266
+  },
+  "share_of_reruns_agreeing": 0.919
+ },
+ "how_outcomes_are_shared": [
+  {
+   "extra": 8.375000000000004,
+   "margin_usd": 61098.56705645163,
+   "outcome": "Customers renewed",
+   "shared": "shared equally",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "extra": 8.375000000000004,
+   "margin_usd": 61098.56705645163,
+   "outcome": "Customers renewed",
+   "shared": "shared equally",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "extra": -0.5413011695906425,
+   "margin_usd": -3422.392368247001,
+   "outcome": "Deals won",
+   "shared": "shared by Shapley values",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "extra": -7.291301169590642,
+   "margin_usd": -46099.463439675565,
+   "outcome": "Deals won",
+   "shared": "shared by Shapley values",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "extra": 2.464181286549709,
+   "margin_usd": 15579.857762809808,
+   "outcome": "Deals won",
+   "shared": "shared by Shapley values",
+   "use_case_id": "UC-SALES-02"
+  }
+ ],
+ "pieces_of_work_by_use_case_and_group": [
+  {
+   "ai_usage_cost_usd": 3130.513681,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 1266.4,
+   "pieces": 169,
+   "rows": 175,
+   "staff_cost_usd": 115810.36,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 301.36,
+   "pieces": 37,
+   "rows": 40,
+   "staff_cost_usd": 27632.47,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "ai_usage_cost_usd": 319.065048,
+   "assignment_group": "ai_supported",
+   "caught_usd": 11245.35,
+   "hands_on_hours": 93.87,
+   "pieces": 68,
+   "rows": 71,
+   "staff_cost_usd": 8594.81,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 4181.55,
+   "hands_on_hours": 26.51,
+   "pieces": 17,
+   "rows": 17,
+   "staff_cost_usd": 2402.04,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "ai_usage_cost_usd": 137.790838,
+   "assignment_group": "ai_supported",
+   "caught_usd": 18962.0,
+   "hands_on_hours": 386.82,
+   "pieces": 791,
+   "rows": 811,
+   "staff_cost_usd": 24714.8,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 2016.09,
+   "hands_on_hours": 96.77,
+   "pieces": 196,
+   "rows": 203,
+   "staff_cost_usd": 6193.78,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "ai_usage_cost_usd": 274.352477,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 544.08,
+   "pieces": 138,
+   "rows": 141,
+   "staff_cost_usd": 34871.44,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 115.31,
+   "pieces": 35,
+   "rows": 36,
+   "staff_cost_usd": 7330.42,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "ai_usage_cost_usd": 1759.9830259999999,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 556.36,
+   "pieces": 158,
+   "rows": 170,
+   "staff_cost_usd": 33143.56,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 192.24,
+   "pieces": 38,
+   "rows": 43,
+   "staff_cost_usd": 11394.06,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "ai_usage_cost_usd": 23.462006,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 78.29,
+   "pieces": 32,
+   "rows": 138,
+   "staff_cost_usd": 4647.17,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 75.39,
+   "pieces": 42,
+   "rows": 147,
+   "staff_cost_usd": 4471.14,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "ai_usage_cost_usd": 4436.078758,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 429.42,
+   "pieces": 80,
+   "rows": 243,
+   "staff_cost_usd": 30154.56,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 506.13,
+   "pieces": 69,
+   "rows": 220,
+   "staff_cost_usd": 35550.44,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "ai_usage_cost_usd": 670.158029,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 240.24,
+   "pieces": 113,
+   "rows": 303,
+   "staff_cost_usd": 16854.12,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 193.1,
+   "pieces": 76,
+   "rows": 252,
+   "staff_cost_usd": 13532.800000000001,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "ai_usage_cost_usd": 4205.792795,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 426.92,
+   "pieces": 535,
+   "rows": 557,
+   "staff_cost_usd": 19446.19,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 106.95,
+   "pieces": 104,
+   "rows": 118,
+   "staff_cost_usd": 4861.71,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "ai_usage_cost_usd": 33.422636,
+   "assignment_group": "ai_supported",
+   "caught_usd": 0.0,
+   "hands_on_hours": 208.55,
+   "pieces": 99,
+   "rows": 104,
+   "staff_cost_usd": 9458.71,
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "ai_usage_cost_usd": 0.0,
+   "assignment_group": "holdout",
+   "caught_usd": 0.0,
+   "hands_on_hours": 34.83,
+   "pieces": 21,
+   "rows": 22,
+   "staff_cost_usd": 1588.68,
+   "use_case_id": "UC-SUPPORT-02"
+  }
+ ],
+ "seat_cost_by_use_case": [
+  {
+   "by_ai_requests_usd": 666.3634140805184,
+   "equal_split_usd": 420.0,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "by_ai_requests_usd": 173.63658591948166,
+   "equal_split_usd": 420.0,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "by_ai_requests_usd": 454.0529690377457,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "by_ai_requests_usd": 105.94703096225427,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "by_ai_requests_usd": 246.97857935618862,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "by_ai_requests_usd": 313.0214206438114,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "by_ai_requests_usd": 263.3540351622209,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "by_ai_requests_usd": 296.6459648377791,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "by_ai_requests_usd": 429.6983111685469,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "by_ai_requests_usd": 130.30168883145308,
+   "equal_split_usd": 280.0,
+   "use_case_id": "UC-SUPPORT-02"
+  }
+ ],
+ "total_cost_of_ai": [
+  {
+   "amount_usd": 7.6483,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 7.5912,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 997.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 7.9748,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 7.4336,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 475.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 7.6302,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 7.4632000000000005,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 7.7931,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 7.9502999999999995,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 85.2518,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 8.0979,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 1893.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 2012.76046,
+   "cost_category": "AI model usage",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "AI seats",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 198.0,
+   "cost_category": "Staff time: looking after the AI tools",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 3305.0,
+   "cost_category": "Staff time: training",
+   "month": "2026-05-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 8.1115,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 7.6611,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 660.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 7.3466000000000005,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 570.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 7.5600000000000005,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 607.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 7.3553,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 772.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 7.7242,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 475.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 7.7839,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 7.8766,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 142.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 82.4352,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 836.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 7.7085,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 2493.942339,
+   "cost_category": "AI model usage",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "AI seats",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 363.0,
+   "cost_category": "Staff time: looking after the AI tools",
+   "month": "2026-06-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 8.0826,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 7.7915,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 7.8983,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 332.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 7.9016,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 95.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 7.9092,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 220.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 8.1797,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 176.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 7.7698,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 264.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 7.5945,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 237.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 85.0501,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 7.4412,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 2282.13764,
+   "cost_category": "AI model usage",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "AI seats",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 165.0,
+   "cost_category": "Staff time: looking after the AI tools",
+   "month": "2026-07-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 8.169599999999999,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 176.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 7.6303,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 7.7851,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 190.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 7.8381,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 135.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 8.17,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 132.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 7.5562000000000005,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 88.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 7.8136,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 285.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 7.8446,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 85.4301,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 95.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 7.6225,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 44.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 2134.283976,
+   "cost_category": "AI model usage",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "AI seats",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 330.0,
+   "cost_category": "Staff time: looking after the AI tools",
+   "month": "2026-08-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 7.5357,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 7.5165999999999995,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 7.1589,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 7.7216000000000005,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 190.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 7.6488,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 132.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 7.8015,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 454.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 7.3484,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 88.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 7.6353,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 82.5807,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 7.5509,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 285.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 2440.434072,
+   "cost_category": "AI model usage",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "AI seats",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 264.0,
+   "cost_category": "Staff time: looking after the AI tools",
+   "month": "2026-09-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 8.244299999999999,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 132.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 7.7722,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 7.8292,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 47.5,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 7.6768,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 7.9453000000000005,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 176.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 7.9412,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 176.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 7.8051,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 7.5299,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 85.39620000000001,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 322.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 7.8802,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 190.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 2034.494995,
+   "cost_category": "AI model usage",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "AI seats",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 231.0,
+   "cost_category": "Staff time: looking after the AI tools",
+   "month": "2026-10-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 5.4742,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "amount_usd": 5.5409,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "amount_usd": 5.665,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 132.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "amount_usd": 5.7665999999999995,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "amount_usd": 5.5076,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "amount_usd": 5.3723,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 285.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "amount_usd": 5.3976,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 366.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "amount_usd": 5.672499999999999,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "amount_usd": 60.4948,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 132.0,
+   "cost_category": "Staff time: building and looking after use cases",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "amount_usd": 5.6759,
+   "cost_category": "Cloud services that support AI",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": "UC-SUPPORT-02"
+  },
+  {
+   "amount_usd": 1592.565812,
+   "cost_category": "AI model usage",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 440.0,
+   "cost_category": "AI seats",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": null
+  },
+  {
+   "amount_usd": 165.0,
+   "cost_category": "Staff time: looking after the AI tools",
+   "month": "2026-11-01T00:00:00",
+   "use_case_id": null
+  }
+ ],
+ "total_cost_of_ai_by_use_case": [
+  {
+   "AI model usage": 3130.513681,
+   "AI seats": 666.3634140805184,
+   "Cloud services that support AI": 53.2662,
+   "Staff time: building and looking after use cases": 308.0,
+   "Staff time: looking after the AI tools": 360.55438882061424,
+   "Staff time: training": 694.4243910560198,
+   "use_case_id": "UC-ENG-01"
+  },
+  {
+   "AI model usage": 319.065048,
+   "AI seats": 173.63658591948166,
+   "Cloud services that support AI": 51.5038,
+   "Staff time: building and looking after use cases": 1657.5,
+   "Staff time: looking after the AI tools": 46.78732864935927,
+   "Staff time: training": 90.11195873317737,
+   "use_case_id": "UC-ENG-02"
+  },
+  {
+   "AI model usage": 137.790838,
+   "AI seats": 454.0529690377457,
+   "Cloud services that support AI": 51.6579,
+   "Staff time: building and looking after use cases": 1272.0,
+   "Staff time: looking after the AI tools": 56.20194617314434,
+   "Staff time: training": 108.24442430200585,
+   "use_case_id": "UC-FIN-01"
+  },
+  {
+   "AI model usage": 274.352477,
+   "AI seats": 105.94703096225427,
+   "Cloud services that support AI": 51.8983,
+   "Staff time: building and looking after use cases": 1502.5,
+   "Staff time: looking after the AI tools": 36.11353573697995,
+   "Staff time: training": 69.55433310647945,
+   "use_case_id": "UC-FIN-02"
+  },
+  {
+   "AI model usage": 1759.9830259999999,
+   "AI seats": 246.97857935618862,
+   "Cloud services that support AI": 52.1664,
+   "Staff time: building and looking after use cases": 1432.5,
+   "Staff time: looking after the AI tools": 190.58262800847757,
+   "Staff time: training": 367.06036455012725,
+   "use_case_id": "UC-MKT-01"
+  },
+  {
+   "AI model usage": 23.462006,
+   "AI seats": 313.0214206438114,
+   "Cloud services that support AI": 52.0383,
+   "Staff time: building and looking after use cases": 1654.0,
+   "Staff time: looking after the AI tools": 31.952726728767765,
+   "Staff time: training": 61.54065375208477,
+   "use_case_id": "UC-MKT-02"
+  },
+  {
+   "AI model usage": 4436.078758,
+   "AI seats": 263.3540351622209,
+   "Cloud services that support AI": 51.7115,
+   "Staff time: building and looking after use cases": 1003.0,
+   "Staff time: looking after the AI tools": 446.2617767474046,
+   "Staff time: training": 859.4960210665339,
+   "use_case_id": "UC-SALES-01"
+  },
+  {
+   "AI model usage": 670.158029,
+   "AI seats": 296.6459648377791,
+   "Cloud services that support AI": 52.103699999999996,
+   "Staff time: building and looking after use cases": 380.0,
+   "Staff time: looking after the AI tools": 91.80845583839398,
+   "Staff time: training": 176.82222992184856,
+   "use_case_id": "UC-SALES-02"
+  },
+  {
+   "AI model usage": 4205.792795,
+   "AI seats": 429.6983111685469,
+   "Cloud services that support AI": 566.6389,
+   "Staff time: building and looking after use cases": 1825.0,
+   "Staff time: looking after the AI tools": 440.189824641282,
+   "Staff time: training": 847.8014979250798,
+   "use_case_id": "UC-SUPPORT-01"
+  },
+  {
+   "AI model usage": 33.422636,
+   "AI seats": 130.30168883145308,
+   "Cloud services that support AI": 51.9771,
+   "Staff time: building and looking after use cases": 2412.5,
+   "Staff time: looking after the AI tools": 15.547388655576283,
+   "Staff time: training": 29.944125586643132,
+   "use_case_id": "UC-SUPPORT-02"
+  }
+ ],
+ "use_case_savings": [
+  {
+   "ai_spend_usd": 4635.491106168547,
+   "division_id": "DIV-SUPPORT",
+   "hours_per_piece_with_ai": 0.797981308411215,
+   "hours_per_piece_without_ai": 1.0283653846153844,
+   "hours_saved": 123.25548076923066,
+   "how_sure": "Likely",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 535,
+   "pieces_without_ai": 104,
+   "savings_minus_ai_cost_usd": -2751.5531556579836,
+   "share_of_reruns_agreeing": 0.941,
+   "staff_time_saved_usd": 5563.568173076926,
+   "total_cost_of_ai_usd": 8315.12132873491,
+   "use_case_id": "UC-SUPPORT-01",
+   "verdict": "Costs more than it saves"
+  },
+  {
+   "ai_spend_usd": 163.7243248314531,
+   "division_id": "DIV-SUPPORT",
+   "hours_per_piece_with_ai": 2.1065656565656568,
+   "hours_per_piece_without_ai": 1.6585714285714286,
+   "hours_saved": -44.35142857142859,
+   "how_sure": "Clear",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 99,
+   "pieces_without_ai": 21,
+   "savings_minus_ai_cost_usd": -4642.911510502243,
+   "share_of_reruns_agreeing": 1.0,
+   "staff_time_saved_usd": -1969.2185714285704,
+   "total_cost_of_ai_usd": 2673.6929390736723,
+   "use_case_id": "UC-SUPPORT-02",
+   "verdict": "Costs more than it saves"
+  },
+  {
+   "ai_spend_usd": 4699.43279316222,
+   "division_id": "DIV-SALES",
+   "hours_per_piece_with_ai": 5.367749999999999,
+   "hours_per_piece_without_ai": 7.335217391304348,
+   "hours_saved": 157.39739130434793,
+   "how_sure": "Likely",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 80,
+   "pieces_without_ai": 69,
+   "savings_minus_ai_cost_usd": 4003.4393582992025,
+   "share_of_reruns_agreeing": 0.7845,
+   "staff_time_saved_usd": 11063.341449275362,
+   "total_cost_of_ai_usd": 7059.902090976159,
+   "use_case_id": "UC-SALES-01",
+   "verdict": "Pays for itself"
+  },
+  {
+   "ai_spend_usd": 966.8039938377792,
+   "division_id": "DIV-SALES",
+   "hours_per_piece_with_ai": 2.126017699115044,
+   "hours_per_piece_without_ai": 2.5407894736842107,
+   "hours_saved": 46.869210526315825,
+   "how_sure": "Likely",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 113,
+   "pieces_without_ai": 76,
+   "savings_minus_ai_cost_usd": 1599.4784625072414,
+   "share_of_reruns_agreeing": 0.765,
+   "staff_time_saved_usd": 3267.016842105263,
+   "total_cost_of_ai_usd": 1667.5383795980217,
+   "use_case_id": "UC-SALES-02",
+   "verdict": "Pays for itself"
+  },
+  {
+   "ai_spend_usd": 2006.9616053561886,
+   "division_id": "DIV-MKT",
+   "hours_per_piece_with_ai": 3.52126582278481,
+   "hours_per_piece_without_ai": 5.058947368421053,
+   "hours_saved": 242.95368421052632,
+   "how_sure": "Clear",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 158,
+   "pieces_without_ai": 38,
+   "savings_minus_ai_cost_usd": 10182.471107348369,
+   "share_of_reruns_agreeing": 1.0,
+   "staff_time_saved_usd": 14231.742105263162,
+   "total_cost_of_ai_usd": 4049.2709979147935,
+   "use_case_id": "UC-MKT-01",
+   "verdict": "Pays for itself"
+  },
+  {
+   "ai_spend_usd": 336.48342664381136,
+   "division_id": "DIV-MKT",
+   "hours_per_piece_with_ai": 2.4465624999999998,
+   "hours_per_piece_without_ai": 1.7949999999999997,
+   "hours_saved": -20.85,
+   "how_sure": "Clear",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 32,
+   "pieces_without_ai": 42,
+   "savings_minus_ai_cost_usd": -3376.6022499818073,
+   "share_of_reruns_agreeing": 1.0,
+   "staff_time_saved_usd": -1240.5871428571436,
+   "total_cost_of_ai_usd": 2136.0151071246637,
+   "use_case_id": "UC-MKT-02",
+   "verdict": "Costs more than it saves"
+  },
+  {
+   "ai_spend_usd": 3796.8770950805183,
+   "division_id": "DIV-ENG",
+   "hours_per_piece_with_ai": 7.4934911242603555,
+   "hours_per_piece_without_ai": 8.144864864864864,
+   "hours_saved": 110.08216216216199,
+   "how_sure": "Too early to tell",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 169,
+   "pieces_without_ai": 37,
+   "savings_minus_ai_cost_usd": 5189.691708826641,
+   "share_of_reruns_agreeing": 0.609,
+   "staff_time_saved_usd": 10402.813783783793,
+   "total_cost_of_ai_usd": 5213.122074957152,
+   "use_case_id": "UC-ENG-01",
+   "verdict": "Too early to tell"
+  },
+  {
+   "ai_spend_usd": 492.70163391948165,
+   "division_id": "DIV-ENG",
+   "hours_per_piece_with_ai": 1.3804411764705886,
+   "hours_per_piece_without_ai": 1.5594117647058825,
+   "hours_saved": 12.169999999999984,
+   "how_sure": "Too early to tell",
+   "other_savings_kind": "rework_avoided",
+   "other_savings_usd": -5480.850000000001,
+   "pieces_with_ai": 68,
+   "pieces_without_ai": 17,
+   "savings_minus_ai_cost_usd": -6806.104721302018,
+   "share_of_reruns_agreeing": 0.727,
+   "staff_time_saved_usd": 1013.3500000000013,
+   "total_cost_of_ai_usd": 2338.6047213020183,
+   "use_case_id": "UC-ENG-02",
+   "verdict": "Too early to tell"
+  },
+  {
+   "ai_spend_usd": 591.8438070377457,
+   "division_id": "DIV-FINOPS",
+   "hours_per_piece_with_ai": 0.48902654867256645,
+   "hours_per_piece_without_ai": 0.4937244897959183,
+   "hours_saved": 3.716071428571327,
+   "how_sure": "Likely",
+   "other_savings_kind": "payment_errors_caught",
+   "other_savings_usd": 10825.636785714285,
+   "pieces_with_ai": 791,
+   "pieces_without_ai": 196,
+   "savings_minus_ai_cost_usd": 9027.215136772817,
+   "share_of_reruns_agreeing": 0.9435,
+   "staff_time_saved_usd": 281.5264285714282,
+   "total_cost_of_ai_usd": 2079.948077512896,
+   "use_case_id": "UC-FIN-01",
+   "verdict": "Pays for itself"
+  },
+  {
+   "ai_spend_usd": 380.2995079622543,
+   "division_id": "DIV-FINOPS",
+   "hours_per_piece_with_ai": 3.9426086956521744,
+   "hours_per_piece_without_ai": 3.294571428571428,
+   "hours_saved": -89.429142857143,
+   "how_sure": "Clear",
+   "other_savings_kind": "none",
+   "other_savings_usd": 0.0,
+   "pieces_with_ai": 138,
+   "pieces_without_ai": 35,
+   "savings_minus_ai_cost_usd": -8009.006819662859,
+   "share_of_reruns_agreeing": 1.0,
+   "staff_time_saved_usd": -5968.6411428571455,
+   "total_cost_of_ai_usd": 2040.3656768057137,
+   "use_case_id": "UC-FIN-02",
+   "verdict": "Costs more than it saves"
+  }
+ ]
+}

@@ -14,16 +14,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from sunstone import company_tables
 from sunstone.config import REPO_ROOT
+from sunstone.metric_core import total_cost_of_ai as tca
+from sunstone.metric_core import value_calculations as vc
 
 # The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
 sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
 
 import ai_value_metrics as metrics  # noqa: E402
 import answers  # noqa: E402
-import dashboard_data  # noqa: E402
-import total_cost_of_ai as tca  # noqa: E402
-import value_calculations as vc  # noqa: E402
 
 EXAMPLE_COMPANY = REPO_ROOT / "tests" / "data" / "example_company"
 
@@ -258,12 +258,12 @@ def test_each_groups_size_and_rate() -> None:
 # --- The figures, on the example company ------------------------------------------------------
 @pytest.fixture(scope="module")
 def five_answers() -> answers.FiveAnswers:
-    tables = metrics.load_input_tables(EXAMPLE_COMPANY)
-    return answers.five_answers(dashboard_data.in_ai_period(tables))
+    tables = company_tables.load_input_tables(EXAMPLE_COMPANY)
+    return answers.five_answers(company_tables.in_ai_period(tables))
 
 
 def test_ai_spend_is_the_billed_cost_of_ai_charges_in_the_ai_period(five_answers) -> None:
-    tables = dashboard_data.in_ai_period(metrics.load_input_tables(EXAMPLE_COMPANY))
+    tables = company_tables.in_ai_period(company_tables.load_input_tables(EXAMPLE_COMPANY))
     charges = tables["billing_charges"]
 
     assert five_answers.ai_spend_usd == pytest.approx(
@@ -283,7 +283,7 @@ def test_every_dollar_of_ai_spend_is_in_a_use_case(five_answers) -> None:
 def test_the_total_cost_of_ai_adds_supporting_cloud_and_staff_time_to_ai_spend(
     five_answers,
 ) -> None:
-    tables = dashboard_data.in_ai_period(metrics.load_input_tables(EXAMPLE_COMPANY))
+    tables = company_tables.in_ai_period(company_tables.load_input_tables(EXAMPLE_COMPANY))
     hourly_cost = tables["employees"].set_index("employee_id")["loaded_hourly_rate_usd"]
     timesheets = tables["timesheet_entries"]
     on_ai = timesheets[timesheets["project_id"].isin(["PRJ-AI-01", "PRJ-AI-02"])]

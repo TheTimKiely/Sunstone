@@ -1,0 +1,105 @@
+# The data dictionary served as sunstone://data-dictionary: the FOCUS columns Sunstone's
+# answers use, and Sunstone's own custom columns.
+#
+# Every provider's charges in Sunstone are FOCUS 1.2 (dataset: cost_and_usage). Each FOCUS
+# column's type and feature level come from the bundled catalog, src/sunstone/schemas/
+# focus_catalog.json, derived from the FOCUS specification (CC BY 4.0); the plain meaning is
+# written here. "stored_as" is the column in PostgreSQL (snake case).
+
+focus_version = "1.2"
+focus_dataset = "cost_and_usage"
+
+[[focus_columns]]
+name = "ProviderName"
+stored_as = "provider_name"
+meaning = "Who provides the service: AWS, Google Cloud, or the example company's AI vendor. FOCUS 1.3 renames it ServiceProviderName, which Sunstone's tables use as the column label."
+
+[[focus_columns]]
+name = "ServiceCategory"
+stored_as = "service_category"
+meaning = "The kind of service, from a fixed list. \"AI and Machine Learning\" marks AI services."
+
+[[focus_columns]]
+name = "ServiceName"
+stored_as = "service_name"
+meaning = "The service as the provider names it, such as Amazon Bedrock or Vertex AI."
+
+[[focus_columns]]
+name = "ChargeCategory"
+stored_as = "charge_category"
+meaning = "Usage, Purchase, Credit, Tax or Adjustment. Credits are negative and stay negative."
+
+[[focus_columns]]
+name = "ChargePeriodStart"
+stored_as = "charge_period_start"
+meaning = "When the charged usage started, in UTC. Periods include their start and exclude their end."
+
+[[focus_columns]]
+name = "ChargePeriodEnd"
+stored_as = "charge_period_end"
+meaning = "When the charged usage ended (excluded), in UTC."
+
+[[focus_columns]]
+name = "BillingPeriodStart"
+stored_as = "billing_period_start"
+meaning = "The first moment of the billing month the charge is invoiced in, in UTC."
+
+[[focus_columns]]
+name = "BillingPeriodEnd"
+stored_as = "billing_period_end"
+meaning = "The end of the billing month (excluded). Until it passes the month is Open."
+
+[[focus_columns]]
+name = "BilledCost"
+stored_as = "billed_cost"
+meaning = "What the invoice shows for the charge, after credits. Use it to reconcile with invoices."
+
+[[focus_columns]]
+name = "EffectiveCost"
+stored_as = "effective_cost"
+meaning = "The cost after discounts, with commitment purchases spread over their term. Sunstone's default for trends."
+
+[[focus_columns]]
+name = "ListCost"
+stored_as = "list_cost"
+meaning = "The public price with no discounts. ListCost minus ContractedCost is negotiated savings."
+
+[[focus_columns]]
+name = "ContractedCost"
+stored_as = "contracted_cost (fact_cost only)"
+meaning = "The negotiated price before commitment discounts. ContractedCost minus EffectiveCost is commitment savings; leave out amortized purchases before summing savings, or they count twice."
+
+[[focus_columns]]
+name = "BillingCurrency"
+stored_as = "billing_currency"
+meaning = "The currency of the cost columns. Sunstone never adds amounts in different currencies; all loaded charges are USD."
+
+[[focus_columns]]
+name = "InvoiceId"
+stored_as = "invoice_id"
+meaning = "The invoice a charge is on. A month whose charges all have one is Invoiced; until then its figures are provisional."
+
+[[focus_columns]]
+name = "Tags"
+stored_as = "tags"
+meaning = "The provider's key-value labels on the resource. Sunstone reads division, project and use_case tags to allocate charges."
+
+[[custom_columns]]
+name = "x_Division"
+stored_as = "division_id (sunstone.v_cost_allocated)"
+meaning = "The team (division) a charge belongs to: its own division tag, otherwise the first matching allocation rule. Empty means Untagged, reported as its own line."
+
+[[custom_columns]]
+name = "x_Project"
+stored_as = "project_id (sunstone.v_cost_allocated)"
+meaning = "The project a charge belongs to, decided the same way as x_Division."
+
+[[custom_columns]]
+name = "x_UseCase"
+stored_as = "use_case_id (sunstone.v_cost_allocated)"
+meaning = "The AI use case a charge belongs to. A cloud charge with a use case that is not an AI service is a cloud service that supports AI."
+
+[[custom_columns]]
+name = "x_AllocationMethod"
+stored_as = "allocation_method (sunstone.v_cost_allocated)"
+meaning = "How the allocation was decided: tag, rule or untagged."

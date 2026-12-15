@@ -22,8 +22,10 @@ dev = [
   "ruff>=0.17,<0.18",
 ]
 dashboard = ["streamlit>=1.67,<2"]
-# For `sunstone mcp serve`: the MCP server that lets AI assistants read Sunstone's data.
-mcp = ["mcp>=2.3,<3"]
+# For `sunstone mcp serve` (the standard input/output server) and `sunstone mcp serve-http`
+# (the FastMCP server over HTTP at /mcp, whose metric core needs pandas and NumPy).
+# FastMCP is pinned exactly: the adapter was written and tested against 4.2.9.
+mcp = ["mcp>=2.3,<3", "fastmcp==4.2.9", "pandas>=3,<4", "numpy>=2,<3"]
 # For `sunstone finding ask` and `sunstone contract extract`: answers from the Claude API,
 # checked against src/sunstone/finding_ontology.py and src/sunstone/contract_ontology.py.
 ai = ["anthropic>=2.18,<3"]
@@ -54,12 +56,18 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-sunstone = ["schemas/*.json", "config/*.json", "config/*.toml", "company_simulation/*.toml"]
+sunstone = [
+  "schemas/*.json",
+  "config/*.json",
+  "config/*.toml",
+  "company_simulation/*.toml",
+  "metric_core/*.toml",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-ra -v"
 
 # Ruff formats and lints the code: `ruff format .` and `ruff check .`
 [tool.ruff]

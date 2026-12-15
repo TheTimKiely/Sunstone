@@ -27,6 +27,14 @@ its cost type and BillingCurrency; times are UTC.
 Code: `src/sunstone/mcp_server.py` (the server) and `src/sunstone/read_only_query.py` (the
 guards on model-written SQL).
 
+**There are now two Sunstone MCP servers.** This guide covers the first: `sunstone mcp
+serve`, over standard input and output, with the metric tools above and model-written SQL.
+The second, `sunstone mcp serve-http`, serves Streamable HTTP at `/mcp`. It answers AI spend
+and value questions in plain terms, through services that use the dashboard's own
+calculations, and it runs no model-written SQL. See "Over HTTP: AI spend and value answers"
+in the README for how to run it, test it, and connect Claude to it. Code:
+`src/sunstone/adapters/mcp_http_server.py` and `src/sunstone/services/`.
+
 ## 1. Install
 
 In Sunstone's Python environment:

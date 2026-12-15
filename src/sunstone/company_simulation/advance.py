@@ -23,7 +23,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import sys
 import tempfile
 import time
 from dataclasses import asdict, dataclass
@@ -33,6 +32,7 @@ from typing import Any
 
 import pandas as pd
 
+from sunstone import company_tables
 from sunstone.company_simulation import value_driver_settings as settings
 from sunstone.company_simulation.ai_effects import DECLINING, IMPROVING, UseCaseDrivers
 from sunstone.company_simulation.assembly import COMPANY_TABLE_NAMES, assemble_company
@@ -62,12 +62,12 @@ from sunstone.company_simulation.week import (
     simulate_week,
     start_simulation,
 )
+from sunstone.metric_core import value_calculations
 from sunstone.provenance import ProvenanceRun, events_that_wrote_files, record_file_generation
 
 logger = logging.getLogger(__name__)
 
 PACKAGE_DIRECTORY = Path(__file__).resolve().parent
-DASHBOARD_DIRECTORY = PACKAGE_DIRECTORY.parents[1] / "workloads" / "metrics_dashboard"
 SIMULATION_NAME = "sunstone.company_simulation"
 GENERATION_SUMMARY_FILE_NAME = "generation_summary.json"
 ASSEMBLY_TIME_FORMAT = "%Y%m%dT%H%M%SZ"
@@ -156,7 +156,6 @@ def choose_company_seed(
     target: Week, parameters: Parameters
 ) -> tuple[dict[str, Any], list[tuple[WeekResult, SimulationState, str]]]:
     """The first seed whose history meets the verdict rule, and that history's weeks."""
-    calculations = _value_calculations()
     seeds_tried = []
     for seed in range(
         settings.FIRST_RANDOM_SEED, settings.FIRST_RANDOM_SEED + settings.MAXIMUM_SEEDS_TRIED
@@ -177,7 +176,7 @@ def choose_company_seed(
         )
         savings = _use_case_savings(tables)
         divisions_per_verdict = savings.groupby("verdict")["division_id"].nunique().to_dict()
-        meets_rule = calculations.verdicts_meet_the_rule(savings)
+        meets_rule = value_calculations.verdicts_meet_the_rule(savings)
         logger.info(
             "Seed %d %s the verdict rule (divisions per verdict: %s), %d weeks in %.1f seconds.",
             seed,
@@ -229,26 +228,14 @@ def _drivers(state: SimulationState) -> dict[str, UseCaseDrivers]:
     }
 
 
-def _value_calculations() -> Any:
-    """The dashboard's value calculations, which import their neighbours by bare name."""
-    if str(DASHBOARD_DIRECTORY) not in sys.path:
-        sys.path.insert(0, str(DASHBOARD_DIRECTORY))
-    import value_calculations  # noqa: PLC0415 - only importable once its folder is on the path
-
-    return value_calculations
-
-
 def _use_case_savings(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Each use case's savings minus AI cost, how sure, and verdict, by the dashboard's
     calculations, read from the tables as the dashboard reads its files."""
-    calculations = _value_calculations()
-    import ai_value_metrics  # noqa: PLC0415 - needs the dashboard folder on the path
-
     with tempfile.TemporaryDirectory() as directory:
         for name, table in tables.items():
             write_table(table, Path(directory) / f"{name}.csv")
-        company = ai_value_metrics.load_input_tables(Path(directory))
-    return calculations.use_case_savings(company)
+        company = company_tables.load_input_tables(Path(directory))
+    return value_calculations.use_case_savings(company)
 
 
 # --- Writing weeks ---------------------------------------------------------------------------

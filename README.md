@@ -254,6 +254,53 @@ definitions as the dashboard, and it can only read: SQL the model writes runs as
 role that may only read. Install it with `pip install -e ".[mcp]"` and see
 [the MCP server guide](docs/MCP_SERVER.md) for the setup.
 
+### Over HTTP: AI spend and value answers (`sunstone mcp serve-http`)
+
+A second MCP server answers Sunstone's three questions (how much are we paying for AI, what
+do we get for it, could we spend less) in plain terms. It has ten read-only tools, from
+`get_started` (the four paths: investigate spend, value creation, value capture, decide) to
+`compare_value_created_to_captured`, four reference documents (the metric catalog, the
+glossary and the data dictionary) and one prompt, `explain_my_ai_bill`. Every answer comes in
+the same envelope: a result ID that `trace_result` follows back to its queries and files, the
+period, when the data was loaded, the cost basis, the evidence grade, assumptions, caveats,
+and two or three suggested next questions.
+
+The server is a thin FastMCP layer (`src/sunstone/adapters/mcp_http_server.py`) over the
+services in `src/sunstone/services/`. These use the dashboard's own calculations in
+`src/sunstone/metric_core/`, so both give the same figures. The value tools read the example
+company, which is synthetic.
+
+Run it locally. It serves `http://127.0.0.1:8000/mcp` (change it with `--host` and `--port`)
+and reads PostgreSQL from `DATABASE_URL`, with every session read-only:
+
+```powershell
+pip install -e ".[mcp]"
+sunstone mcp serve-http
+```
+
+Test it. The first command runs the server's own tests, through FastMCP's in-memory client;
+the second runs everything:
+
+```powershell
+pytest tests/test_mcp_http_server.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest
+```
+
+Connect Claude to it:
+
+- **Claude Code**, on the same computer, can reach localhost:
+  `claude mcp add --transport http sunstone http://localhost:8000/mcp`
+- **claude.ai or the Claude desktop app, as a custom connector.** Claude connects from
+  Anthropic's cloud, not from your computer, so localhost won't work. It needs a public
+  HTTPS address on port 443. Deploy the `Dockerfile` (for example to Google Cloud Run), then
+  go to claude.ai/customize/connectors, choose **Add**, then **Add custom connector**, and
+  enter `https://<your-service>/mcp`. The server has no sign-in of its own yet, so anyone
+  with the address can read what it serves. Point a public deployment at a database that
+  holds the synthetic example company only, never your real bills.
+
+`docs/mcp_test_questions.md` lists 30 questions a CFO or team lead might ask, each with the
+tool it should lead to, for checking the model's tool choices by hand.
+
 ## FOCUS conversion
 
 For complete provider billing imports, schema validation, Google FOCUS exports,
@@ -336,6 +383,10 @@ Sunstone/
 │   ├── example_company.py   # loads the example company's tables into PostgreSQL
 │   ├── company_simulation/  # the example company, simulated a week at a time
 │   ├── company_tables.py    # the company's tables, as the value calculations read them
+│   ├── metric_core/         # the value and spend rules, shared by the dashboard and MCP
+│   ├── data_access/         # read-only data for `mcp serve-http`
+│   ├── services/            # `mcp serve-http`'s answers, each with a result ID
+│   ├── adapters/            # `mcp serve-http`: the FastMCP server over the services
 │   ├── pricing.py           # dated public price catalogs
 │   ├── estimates.py         # on-demand estimates from those prices
 │   ├── gcp_telemetry.py     # Cloud Monitoring metrics
@@ -346,7 +397,7 @@ Sunstone/
 │   ├── config/              # GCP project, allocation rules and token meter settings
 │   └── schemas/             # bundled FOCUS column catalog
 ├── src/workloads/           # the real AWS and GCP workloads, and the AI spend dashboard
-│   └── metrics_dashboard/   # the explorer, its value calculations and the generator
+│   └── metrics_dashboard/   # the explorer, its spend panels and the generator
 ├── scripts/                 # helper scripts (dashboard, workload, data refresh)
 ├── provision/               # Terraform for the lab cloud environments
 ├── data/sample/             # small sample files for local development

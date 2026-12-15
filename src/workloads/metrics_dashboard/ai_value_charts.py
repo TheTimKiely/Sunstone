@@ -17,9 +17,10 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-import total_cost_of_ai as tca
-import value_calculations as vc
 from ai_value_metrics import OTHER_CLOUD_SPEND, UNTAGGED_GROUP, PanelData, format_amount
+
+from sunstone.metric_core import total_cost_of_ai as tca
+from sunstone.metric_core import value_calculations as vc
 
 # --------------------------------------------------------------------------
 # Look and feel: change these to restyle every chart at once

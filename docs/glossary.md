@@ -80,6 +80,13 @@ The month an invoice covers, written `YYYY-MM` in Sunstone (for example
 closes, and can be restated after that. FOCUS columns: `BillingPeriodStart`,
 `BillingPeriodEnd`.
 
+**Capture rate**
+Value captured divided by value created, for a team over the AI period: how much of what AI
+produced shows up in the budget. There is no rate when nothing was created (zero or less), or
+when the team has no overtime, contractor or headcount data. It can be negative: spending rose
+although AI saved time. Estimated, like value captured. Code:
+`metric_core.value_capture.capture_rate`.
+
 **Cash saved**
 The dashboard's question 4: a team's overtime and contractor spend below its average month
 before AI, plus planned hires that were not needed (a month of the hire's annual cost for each
@@ -194,6 +201,12 @@ event's `inputs` lists the events it was produced from, so a prepared file can
 be traced back to the exact files downloaded, and loaded rows back to the file
 they came from.
 
+**Data snapshot**
+Which version of the loaded data an answer was computed from: a short hash of how many loads
+of each kind of data there are, when each was last loaded, and the provenance log's size. Any
+new load changes it. It is part of every result ID, so `trace_result` can say whether data has
+been loaded since an answer was given. Code: `data_access.data_snapshot`.
+
 **Download record**
 The JSON file written last into each AWS download folder
 (`..._download.json`). It lists every file downloaded, with its S3 key, ETag,
@@ -214,6 +227,12 @@ usage really cost us?", and is the basis for comparing workloads fairly.
 The tag S3 gives each stored file, based on its content. It changes when the
 file is rewritten, so Sunstone compares ETags (and sizes) with the last download
 record to tell whether a billing period has changed.
+
+**Evidence grade (measured, estimated, assumed)**
+How firmly a value figure is known. Measured: compared with the comparison group (holdout) in
+the same months, with the sample sizes. Estimated: compared only with the months before AI, or
+modelled from stated inputs. Assumed: a stated assumption with nothing measured yet. Every
+value figure carries one; a result's grade is its weakest figure's.
 
 **Evidence quote**
 The exact words in a contract that a fact was read from, with the document and page. Every
@@ -282,6 +301,12 @@ Otherwise it is too early to tell. Code: `value_calculations.how_sure`.
 The provider's identifier for the invoice a charge appears on. FOCUS added it in
 version 1.2. It is empty until the provider issues the invoice, which is how
 `sunstone billing check` tells an invoiced month from one awaiting its invoice.
+
+**Lift**
+A measure per piece of work with AI minus the same measure without AI (the comparison group),
+such as hands-on hours per ticket. For hours and staff cost a negative lift is good: AI work
+took less. The range beside it holds the middle 9 in 10 re-runs. Code:
+`metric_core.holdout_comparison.compare_to_holdout`.
 
 **List cost (`ListCost`)**
 The cost at the provider's public, on-demand prices, before any discount.
@@ -394,11 +419,22 @@ A PostgreSQL login that may only read Sunstone's tables. The MCP server's
 (`SUNSTONE_MCP_DATABASE_URL`) rather than as the owner of the tables (`DATABASE_URL`), and
 refuses any role that could change data. Code: `read_only_query.py`.
 
+**Realized and projected value**
+Realized value has already happened in the period, such as staff time saved or margin on deals
+already won. Projected value is expected later, such as a year of margin from customers who
+renewed. Sunstone shows them side by side and never adds them together.
+
 **Reconciliation**
 Checking that two records of the same money agree: here, that the `BilledCost`
 loaded for a billing month matches what the provider's billing console or
 invoice shows. `sunstone billing check` prints `BilledCost` per currency for that
 comparison.
+
+**Result ID**
+The ID on every answer from the MCP server: the tool, its inputs with periods resolved to dates
+and names to IDs, and the data snapshot, plus a check. The same question on the same data
+always gets the same ID, so `trace_result` can rebuild where the answer came from without
+anything being stored. Code: `services.result_ids`.
 
 **Savings minus the total cost of AI**
 The dashboard's question 3, for each use case since AI started: staff time saved plus other
@@ -504,6 +540,22 @@ visible in allocation coverage.
 **Use case**
 One way a team uses AI on a group of task types, such as ticket reply drafting. The example
 company has ten, two per team, defined once in `src/sunstone/company_simulation/use_cases.py`.
+
+**Value captured**
+The part of the value AI created that shows up in financial results. In the example company it
+is cash saved: a team's overtime and contractor spend below its average month before AI, plus
+planned hires not needed. Estimated, because it is compared with the months before AI, and
+busy seasons and people leaving move it too. Realized. Code: `value_calculations.cash_saved`.
+
+**Value created**
+The operational gain AI produced, in dollars: staff time saved plus other savings (rework
+avoided, payment errors caught), measured against the comparison group. Realized. Margin from
+extra deals and renewals is shown beside it, not inside it. Code:
+`metric_core.value_capture.value_created_by_use_case`.
+
+**Value gap**
+Value created minus value captured, for a team: value that AI produced but that has not
+reached the budget yet, such as hours saved while overtime stayed flat. Estimated.
 
 **Verdict**
 For each use case: pays for itself, or costs more than it saves, when how sure is clear or

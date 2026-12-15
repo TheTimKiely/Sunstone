@@ -1,6 +1,6 @@
 """The company's data from PostgreSQL, shaped as the AI value calculations expect.
 
-The value calculations (src/workloads/metrics_dashboard/value_calculations.py and
+The value calculations (src/sunstone/metric_core/value_calculations.py and the dashboard's
 ai_value_metrics.py) work on a dictionary of 18 tables, named and laid out like the CSV files
 the generator writes. This module reads those tables from the database instead: one query per
 table, each renaming the database's columns back to the names the calculations use (for
@@ -20,13 +20,16 @@ has none, so it counts in company totals but in no division's.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import time
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
+from sunstone.metric_core import value_calculations
 
 logger = logging.getLogger(__name__)
 
@@ -320,8 +323,8 @@ ORDER BY measurement_period_id
 def read_company_tables(conn: Any) -> dict[str, pd.DataFrame]:
     """Every table the value calculations use, read-only from PostgreSQL.
 
-    The tables come out as the AI value explorer's load_input_tables reads them from CSV
-    files, before its own preparation step (prepare_input_tables), which the caller applies.
+    The tables come out as load_input_tables reads them from CSV files, before the
+    preparation step (prepare_input_tables), which the caller applies.
     """
     conn.execute("SET TRANSACTION READ ONLY")
     tables = {}
@@ -353,6 +356,78 @@ def parse_like_a_csv_file(column_names: list[str], rows: list[tuple]) -> pd.Data
     pd.DataFrame(rows, columns=column_names).to_csv(text, index=False)
     text.seek(0)
     return pd.read_csv(text)
+
+
+# The same tables from the generator's CSV files, and the preparation both sources share.
+TABLE_NAMES = [
+    "use_cases",
+    "leads",
+    "content_agency_prices",
+    "defects",
+    "payment_errors",
+    "divisions",
+    "projects",
+    "employees",
+    "timesheet_entries",
+    "ai_work_items",
+    "tasks",
+    "ai_usage_events",
+    "billing_charges",
+    "sales_deals",
+    "customer_subscriptions",
+    "overtime_and_contractor_spend",
+    "headcount_plan",
+    "ledger_monthly",
+]
+
+
+def load_input_tables(data_directory: Path) -> dict[str, pd.DataFrame]:
+    tables = {}
+    for table_name in TABLE_NAMES:
+        source = data_directory / f"{table_name}.csv"
+        tables[table_name] = pd.read_csv(source)
+        logger.info(
+            "Read table %-30s <- %s (%d rows, %d columns, %d bytes)",
+            table_name,
+            source,
+            len(tables[table_name]),
+            len(tables[table_name].columns),
+            source.stat().st_size,
+        )
+    return prepare_input_tables(tables)
+
+
+def prepare_input_tables(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Parse dates and add the derived columns the calculations use, changing tables in place.
+
+    Shared by both sources of the tables: the CSV files (load_input_tables) and PostgreSQL
+    (read_company_tables). Returns the same dictionary.
+    """
+    tasks = tables["tasks"]
+    for column in ["created_at", "completed_at"]:
+        tasks[column] = pd.to_datetime(tasks[column])
+    tasks["elapsed_hours"] = (
+        tasks["completed_at"] - tasks["created_at"]
+    ).dt.total_seconds() / 3600
+
+    charges = tables["billing_charges"]
+    charges["charge_period_start"] = pd.to_datetime(
+        charges["ChargePeriodStart"], utc=True
+    ).dt.tz_localize(None)
+    tags = charges["Tags"].map(json.loads)
+    charges["division_id"] = tags.map(lambda tag: tag.get("division"))
+    charges["project_id"] = tags.map(lambda tag: tag.get("project"))
+    charges["use_case_id"] = tags.map(lambda tag: tag.get("use_case"))
+
+    for table_name, date_columns in {
+        "sales_deals": ["created_date", "close_date"],
+        "customer_subscriptions": ["subscription_start_date", "renewal_date", "cancellation_date"],
+        "overtime_and_contractor_spend": ["month_start_date"],
+        "headcount_plan": ["month_start_date"],
+    }.items():
+        for column in date_columns:
+            tables[table_name][column] = pd.to_datetime(tables[table_name][column])
+    return tables
 
 
 # Filters --------------------------------------------------------------------------------
@@ -391,8 +466,8 @@ def with_spend_and_usage_in_range(
     the total cost of AI: the engineers' Jira issues for AI work, and the timesheet lines on the
     AI enablement time codes, each in the range when its week starts in it. Tasks, labor and
     outcomes keep their full history, so each use case is still compared with its whole
-    baseline period whatever range is chosen. Takes prepared tables
-    (ai_value_metrics.prepare_input_tables). The tables passed in are not changed.
+    baseline period whatever range is chosen. Takes prepared tables (prepare_input_tables).
+    The tables passed in are not changed.
     """
     charges = tables["billing_charges"]
     charges_in_range = charges[
@@ -434,3 +509,19 @@ def with_spend_and_usage_in_range(
         "ai_work_items": work_items_in_range,
         "timesheet_entries": timesheets_kept,
     }
+
+
+def months_with_tasks(tables: dict[str, pd.DataFrame]) -> list[pd.Timestamp]:
+    """Every month that has operations data (tasks), oldest first."""
+    months = tables["tasks"]["created_at"].dt.to_period("M").unique()
+    return sorted(month.to_timestamp() for month in months)
+
+
+def in_ai_period(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Spend and usage limited to the AI period: from its first month to the last month with
+    tasks. Later months hold billing data only, and would set spend against no work."""
+    return with_spend_and_usage_in_range(
+        tables,
+        value_calculations.ai_period_start(tables),
+        months_with_tasks(tables)[-1] + pd.offsets.MonthBegin(1),
+    )

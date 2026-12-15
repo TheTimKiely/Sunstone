@@ -37,11 +37,14 @@ The code is in `src/workloads/metrics_dashboard/`:
 
 - `ai_value_dashboard.py` sets up the pages;
 - `app_pages/` holds one file per page, and each page only lays out its answers;
-- `value_calculations.py` holds every rule behind the answers, each defined once;
-- `total_cost_of_ai.py` holds the rule for what AI costs: its cost categories, where each
-  comes from, and each use case's share;
 - `answers.py` puts the rules' results together and words them;
 - `dashboard_data.py` reads the data and caches it.
+
+The rules themselves are in `src/sunstone/metric_core/`, where the MCP server uses them too:
+
+- `value_calculations.py` holds every rule behind the answers, each defined once;
+- `total_cost_of_ai.py` holds the rule for what AI costs: its cost categories, where each
+  comes from, and each use case's share.
 
 ## The pages
 

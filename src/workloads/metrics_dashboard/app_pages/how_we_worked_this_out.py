@@ -19,7 +19,7 @@ five_answers = dashboard_data.five_answers()
 
 st.markdown(
     "How each answer on these pages is worked out, and where its data comes from. Every rule "
-    "is calculated in one place: `src/workloads/metrics_dashboard/value_calculations.py`, and "
+    "is calculated in one place: `src/sunstone/metric_core/value_calculations.py`, and "
     "`total_cost_of_ai.py` beside it for what AI costs."
 )
 

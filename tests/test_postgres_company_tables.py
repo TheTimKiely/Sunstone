@@ -20,13 +20,18 @@ import pytest
 psycopg = pytest.importorskip("psycopg")
 from company_database import GENERATED_DATA, company_database  # noqa: E402
 
-from sunstone.company_tables import read_company_tables  # noqa: E402
+from sunstone.company_tables import (  # noqa: E402
+    TABLE_NAMES,
+    load_input_tables,
+    prepare_input_tables,
+    read_company_tables,
+)
 from sunstone.config import REPO_ROOT  # noqa: E402
+from sunstone.metric_core import value_calculations as calculations  # noqa: E402
 
 # The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
 sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
 import ai_value_metrics as metrics  # noqa: E402
-import value_calculations as calculations  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("SUNSTONE_TEST_DATABASE_URL"),
@@ -42,8 +47,8 @@ RELATIVE_TOLERANCE = 1e-9
 def tables_from_both_sources(tmp_path_factory: pytest.TempPathFactory):
     with company_database(tmp_path_factory.mktemp("company")) as settings:
         with psycopg.connect(settings.database_url) as conn:
-            from_database = metrics.prepare_input_tables(read_company_tables(conn))
-        yield metrics.load_input_tables(GENERATED_DATA), from_database
+            from_database = prepare_input_tables(read_company_tables(conn))
+        yield load_input_tables(GENERATED_DATA), from_database
 
 
 def _sorted(frame: pd.DataFrame) -> pd.DataFrame:
@@ -52,7 +57,7 @@ def _sorted(frame: pd.DataFrame) -> pd.DataFrame:
 
 def test_every_table_but_the_bill_is_identical(tables_from_both_sources) -> None:
     from_files, from_database = tables_from_both_sources
-    for table_name in metrics.TABLE_NAMES:
+    for table_name in TABLE_NAMES:
         if table_name == "billing_charges":
             continue
         pd.testing.assert_frame_equal(

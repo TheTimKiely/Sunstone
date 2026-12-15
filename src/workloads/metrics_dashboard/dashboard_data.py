@@ -24,11 +24,11 @@ import ai_value_metrics as metrics
 import answers
 import pandas as pd
 import streamlit as st
-import total_cost_of_ai as tca
-import value_calculations
 
 from sunstone import company_tables, cost_allocation, db, provenance, reporting
 from sunstone import metrics as sunstone_metrics
+from sunstone.metric_core import total_cost_of_ai as tca
+from sunstone.metric_core import value_calculations
 
 logger = logging.getLogger("dashboard_data")
 
@@ -96,7 +96,7 @@ def load_company_tables() -> dict[str, pd.DataFrame]:
     """Every table the calculations use, from PostgreSQL, prepared as the calculations expect."""
     with db.connection() as conn:
         tables = company_tables.read_company_tables(conn)
-    return metrics.prepare_input_tables(tables)
+    return company_tables.prepare_input_tables(tables)
 
 
 @st.cache_data(ttl=CACHE_SECONDS)
@@ -122,16 +122,10 @@ def months_with_charges(tables: dict[str, pd.DataFrame]) -> list[pd.Timestamp]:
     return sorted(month.to_timestamp() for month in months)
 
 
-def months_with_tasks(tables: dict[str, pd.DataFrame]) -> list[pd.Timestamp]:
-    """Every month that has operations data (tasks), oldest first."""
-    months = tables["tasks"]["created_at"].dt.to_period("M").unique()
-    return sorted(month.to_timestamp() for month in months)
-
-
 def default_range(tables: dict[str, pd.DataFrame]) -> tuple[pd.Timestamp, pd.Timestamp]:
     """The latest six months with operations data: later months hold billing data only, and
     would show spend without the work it paid for."""
-    task_months = months_with_tasks(tables)
+    task_months = company_tables.months_with_tasks(tables)
     return task_months[-DEFAULT_RANGE_MONTHS:][0], task_months[-1]
 
 
@@ -139,16 +133,6 @@ def spend_tables(filters: Filters) -> dict[str, pd.DataFrame]:
     """The tables for spend and usage views: limited to the range, providers and divisions."""
     return company_tables.with_spend_and_usage_in_range(
         _with_providers_and_divisions(filters), filters.first_month, filters.range_end
-    )
-
-
-def in_ai_period(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    """Spend and usage limited to the AI period: from its first month to the last month with
-    tasks. Later months hold billing data only, and would set spend against no work."""
-    return company_tables.with_spend_and_usage_in_range(
-        tables,
-        value_calculations.ai_period_start(tables),
-        months_with_tasks(tables)[-1] + pd.offsets.MonthBegin(1),
     )
 
 
@@ -385,7 +369,7 @@ def total_cost_of_ai_by_use_case(
 def whole_company_in_ai_period() -> dict[str, pd.DataFrame]:
     """Every team and provider, with spend and usage in the AI period: what the five answers
     and their detail pages cover. No sidebar filter applies to them."""
-    return in_ai_period(load_company_tables())
+    return company_tables.in_ai_period(load_company_tables())
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner="Working out the five answers")

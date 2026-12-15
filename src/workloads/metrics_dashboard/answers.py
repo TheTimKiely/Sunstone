@@ -17,8 +17,9 @@ from dataclasses import dataclass
 
 import ai_value_metrics as metrics
 import pandas as pd
-import total_cost_of_ai as tca
-import value_calculations as vc
+
+from sunstone.metric_core import total_cost_of_ai as tca
+from sunstone.metric_core import value_calculations as vc
 
 logger = logging.getLogger("answers")
 

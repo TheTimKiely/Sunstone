@@ -212,7 +212,7 @@ scripts\run_ai_value_explorer.bat
 ## Step 10: totals are calculated
 
 The pages only lay out results. The five answers come from the rules in
-`src/workloads/metrics_dashboard/value_calculations.py`, which `answers.py` puts together and
+`src/sunstone/metric_core/value_calculations.py`, which `answers.py` puts together and
 words; spend comes from `ai_value_metrics.py`; and the billing figures on the How we worked
 this out page come from the provider billing metrics in `src/sunstone/metrics.py`. Each one's
 docstring gives its formula, cost type and why it matters:

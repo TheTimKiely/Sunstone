@@ -15,7 +15,8 @@ runs the chosen page from app_pages/.
 Where to change things:
 - the pages and their order ....................... PAGES below
 - the words of each answer ........................ answers.py
-- how each figure is calculated ................... value_calculations.py (spend: ai_value_metrics.py)
+- how each figure is calculated ................... src/sunstone/metric_core/value_calculations.py
+                                                     (spend: ai_value_metrics.py)
 - what the Spend page's filters do ................ app_pages/spend.py, dashboard_data.py
 - chart types and styling ......................... ai_value_charts.py
 """

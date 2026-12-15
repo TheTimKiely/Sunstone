@@ -1,9 +1,9 @@
-"""Loading the company's tables, and AI spend by division or project, for the dashboard.
+"""AI spend by division or project, for the dashboard.
 
-Reads the input tables (from CSV files or PostgreSQL) and prepares them for the calculations,
-and builds the AI spend panel of the Spend page. The rules behind the five answers are in
-value_calculations.py. It contains no chart or Streamlit code, so the numbers can be checked
-alone.
+Builds the AI spend panel of the Spend page. The company's tables are read and prepared in
+sunstone.company_tables, and the rules behind the five answers are in
+sunstone.metric_core.value_calculations. It contains no chart or Streamlit code, so the
+numbers can be checked alone.
 
 The spend panel is built in two steps:
 1. Work out "contributions": rows that carry a division_id, a project_id and a dollar column
@@ -13,17 +13,17 @@ The spend panel is built in two steps:
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass
-from pathlib import Path
 
 import pandas as pd
-import value_calculations
+
+from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
+from sunstone.metric_core import value_calculations
 
 # Which charges are AI, and which cloud charges support AI, is defined once, with the total cost
 # of AI.
-from total_cost_of_ai import (
+from sunstone.metric_core.total_cost_of_ai import (
     AI_MODEL_USAGE,
     AI_SEAT_SERVICE_NAME,
     AI_SEATS,
@@ -32,30 +32,7 @@ from total_cost_of_ai import (
     charges_supporting_ai,
 )
 
-from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
-
 logger = logging.getLogger("ai_value_metrics")
-
-TABLE_NAMES = [
-    "use_cases",
-    "leads",
-    "content_agency_prices",
-    "defects",
-    "payment_errors",
-    "divisions",
-    "projects",
-    "employees",
-    "timesheet_entries",
-    "ai_work_items",
-    "tasks",
-    "ai_usage_events",
-    "billing_charges",
-    "sales_deals",
-    "customer_subscriptions",
-    "overtime_and_contractor_spend",
-    "headcount_plan",
-    "ledger_monthly",
-]
 
 UNTAGGED_GROUP = "Untagged"
 
@@ -102,58 +79,6 @@ class PanelData:
 def format_amount(amount: float, is_dollars: bool) -> str:
     sign = "-" if amount < 0 else ""
     return f"{sign}${abs(amount):,.0f}" if is_dollars else f"{amount:,.0f}"
-
-
-# --------------------------------------------------------------------------
-# Loading the CSV files
-# --------------------------------------------------------------------------
-def load_input_tables(data_directory: Path) -> dict[str, pd.DataFrame]:
-    tables = {}
-    for table_name in TABLE_NAMES:
-        source = data_directory / f"{table_name}.csv"
-        tables[table_name] = pd.read_csv(source)
-        logger.info(
-            "Read table %-30s <- %s (%d rows, %d columns, %d bytes)",
-            table_name,
-            source,
-            len(tables[table_name]),
-            len(tables[table_name].columns),
-            source.stat().st_size,
-        )
-    return prepare_input_tables(tables)
-
-
-def prepare_input_tables(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    """Parse dates and add the derived columns the calculations use, changing tables in place.
-
-    Shared by both sources of the tables: the CSV files (load_input_tables) and PostgreSQL
-    (sunstone.company_tables.read_company_tables). Returns the same dictionary.
-    """
-    tasks = tables["tasks"]
-    for column in ["created_at", "completed_at"]:
-        tasks[column] = pd.to_datetime(tasks[column])
-    tasks["elapsed_hours"] = (
-        tasks["completed_at"] - tasks["created_at"]
-    ).dt.total_seconds() / 3600
-
-    charges = tables["billing_charges"]
-    charges["charge_period_start"] = pd.to_datetime(
-        charges["ChargePeriodStart"], utc=True
-    ).dt.tz_localize(None)
-    tags = charges["Tags"].map(json.loads)
-    charges["division_id"] = tags.map(lambda tag: tag.get("division"))
-    charges["project_id"] = tags.map(lambda tag: tag.get("project"))
-    charges["use_case_id"] = tags.map(lambda tag: tag.get("use_case"))
-
-    for table_name, date_columns in {
-        "sales_deals": ["created_date", "close_date"],
-        "customer_subscriptions": ["subscription_start_date", "renewal_date", "cancellation_date"],
-        "overtime_and_contractor_spend": ["month_start_date"],
-        "headcount_plan": ["month_start_date"],
-    }.items():
-        for column in date_columns:
-            tables[table_name][column] = pd.to_datetime(tables[table_name][column])
-    return tables
 
 
 def project_id_by_division(tables: dict[str, pd.DataFrame]) -> pd.Series:

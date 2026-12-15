@@ -14,17 +14,10 @@ Amazon S3 ($100), not allocated to a use case, is other cloud and not counted.
 
 from __future__ import annotations
 
-import sys
-
 import pandas as pd
 import pytest
 
-from sunstone.config import REPO_ROOT
-
-# The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
-sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
-
-import total_cost_of_ai as tca  # noqa: E402
+from sunstone.metric_core import total_cost_of_ai as tca
 
 AI_CATEGORY = "AI and Machine Learning"  # FOCUS ServiceCategory
 MAY, JUNE = pd.Timestamp("2026-05-01"), pd.Timestamp("2026-06-01")

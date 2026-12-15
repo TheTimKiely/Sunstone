@@ -1,0 +1,40 @@
+# Everyday names for Sunstone's teams, use cases, projects and providers.
+#
+# Official names come from the data (dim_division, dim_project, dim_use_case and the bills).
+# These are the other words people use for them, keyed by the official ID. Matching ignores
+# case, punctuation and extra spaces. When a word fits more than one thing, Sunstone answers
+# with "did you mean" and lists the options rather than guessing.
+#
+# Add an alias here, not in code. An ID that is not in the data is ignored.
+
+[teams]
+DIV-SALES = ["sales", "sales team", "sellers", "account executives", "aes"]
+DIV-MKT = ["marketing", "mktg", "marketers"]
+DIV-SUPPORT = ["support", "cs", "help desk", "helpdesk", "customer service", "service desk", "support team"]
+DIV-ENG = ["engineering", "engineers", "eng", "dev", "developers", "r&d"]
+DIV-FINOPS = ["finance", "finance ops", "finance team", "accounts payable", "ap", "fin ops"]
+
+[use_cases]
+UC-SUPPORT-01 = ["ticket replies", "reply drafting", "support replies", "ticket drafting"]
+UC-SUPPORT-02 = ["onboarding", "onboarding summaries", "customer onboarding"]
+UC-SALES-01 = ["proposals", "quotes", "proposal drafting", "quote drafting"]
+UC-SALES-02 = ["follow ups", "follow-ups", "prospect follow up", "follow up emails"]
+UC-MKT-01 = ["campaign briefs", "content drafting", "content", "marketing content"]
+UC-MKT-02 = ["lead scoring", "lead summaries", "leads"]
+UC-ENG-01 = ["coding", "code writing", "coding assistant", "code generation"]
+UC-ENG-02 = ["code review", "code reviews", "pr review", "pull request review"]
+UC-FIN-01 = ["invoice checking", "expense checking", "invoice review", "expense review"]
+UC-FIN-02 = ["reconciliation", "account reconciliation", "recs"]
+
+[projects]
+PRJ-SALES-01 = ["customer acquisition", "new customers"]
+PRJ-SUPPORT-01 = ["support desk project"]
+PRJ-ENG-01 = ["customer portal", "portal rebuild"]
+PRJ-FINOPS-01 = ["month end close", "close"]
+PRJ-AI-01 = ["ai training"]
+PRJ-AI-02 = ["ai tool care", "looking after the ai tools"]
+
+[providers]
+AWS = ["amazon", "amazon web services"]
+"Google Cloud" = ["gcp", "google", "google cloud platform"]
+"Example AI Vendor" = ["ai vendor", "the ai vendor", "assistant vendor"]

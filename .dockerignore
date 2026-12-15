@@ -1,0 +1,22 @@
+# Keep secrets, billing data and local state out of the Docker build context.
+.env
+.env.*
+secrets/
+config.toml
+data/
+**/data/local/
+logs/
+.git/
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+tests/
+scripts/
+CLAUDE.md
+CLAUDEv1.md
+HANDOFF.md

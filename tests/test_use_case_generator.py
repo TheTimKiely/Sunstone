@@ -10,11 +10,11 @@ import pytest
 
 from sunstone.company_simulation.use_cases import NO_OTHER_SAVINGS
 from sunstone.config import REPO_ROOT
+from sunstone.metric_core import value_calculations as vc
 
 METRICS_DASHBOARD_DIR = REPO_ROOT / "src" / "workloads" / "metrics_dashboard"
 sys.path.insert(0, str(METRICS_DASHBOARD_DIR))
 
-import value_calculations as vc  # noqa: E402
 from validate_synthetic_data import TABLE_NAMES, load_tables  # noqa: E402
 
 # The example company as `sunstone example advance` assembles it (seed 20261143).

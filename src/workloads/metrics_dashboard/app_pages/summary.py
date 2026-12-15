@@ -9,7 +9,6 @@ import answers
 import dashboard_data
 import plotly.graph_objects as go
 import streamlit as st
-import value_calculations as vc
 from ai_value_charts import (
     COST_MORE_COLOUR,
     SAVED_COLOUR,
@@ -21,6 +20,8 @@ from ai_value_charts import (
     build_total_cost_of_ai_by_month_chart,
 )
 from page_sections import PLOTLY_CHART_CONFIG
+
+from sunstone.metric_core import value_calculations as vc
 
 SUMMARY_CHART_HEIGHT = 340
 COLOUR_BY_VERDICT = {

@@ -3,18 +3,12 @@
 from __future__ import annotations
 
 import itertools
-import sys
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from sunstone.config import REPO_ROOT
-
-# The dashboard modules import each other by bare name, as Streamlit runs them from their folder.
-sys.path.insert(0, str(REPO_ROOT / "src" / "workloads" / "metrics_dashboard"))
-
-import value_calculations as vc  # noqa: E402
+from sunstone.metric_core import value_calculations as vc
 
 MAY = pd.Timestamp("2026-05-01")
 JUNE = pd.Timestamp("2026-06-01")

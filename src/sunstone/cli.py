@@ -390,6 +390,34 @@ def mcp_serve_command() -> None:
         _fail(exc)
 
 
+@mcp_app.command("serve-http")
+def mcp_serve_http_command(
+    host: str = typer.Option(
+        "127.0.0.1", "--host", help="The address to listen on. 0.0.0.0 listens on every one."
+    ),
+    port: int = typer.Option(8000, "--port", help="The port to listen on."),
+) -> None:
+    """Run the FastMCP server over Streamable HTTP at http://HOST:PORT/mcp.
+
+    It answers AI spend and value questions from PostgreSQL (DATABASE_URL), with every
+    session read-only. Logs go to the console and logs/sunstone.log. Needs the optional "mcp"
+    dependencies. README.md shows how to connect Claude to it.
+    """
+    try:
+        import uvicorn
+
+        from sunstone.adapters.mcp_http_server import MCP_PATH, create_app
+        from sunstone.logging_setup import configure_logging_for_mcp_server
+
+        settings = Settings.from_env()
+        # Also records other libraries' warnings and errors (FastMCP, uvicorn, psycopg).
+        log_file = configure_logging_for_mcp_server(settings.log_dir)
+        typer.echo(f"Sunstone MCP server: http://{host}:{port}{MCP_PATH} (log: {log_file})")
+        uvicorn.run(create_app(), host=host, port=port, log_config=None)
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
 @finding_app.command("ask")
 def finding_ask_command(
     request_file: Path = typer.Argument(

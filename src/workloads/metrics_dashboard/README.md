@@ -4,9 +4,9 @@ The AI spend dashboard (`ai_value_dashboard.py` and `app_pages/`) is Sunstone's 
 answers five plain questions about the company's AI: how much we spend on it, what it is doing
 for us, whether it pays for itself, whether it has saved real money yet, and whether it is
 helping sales and keeping customers. It reads only PostgreSQL; see
-[the dashboard guide](../../../docs/DASHBOARD.md) for its pages. This folder also holds the
-calculations behind the answers (`answers.py` and `value_calculations.py`) and the checks on
-the example company, which `sunstone example advance` simulates
+[the dashboard guide](../../../docs/DASHBOARD.md) for its pages. This folder also holds
+`answers.py`, which puts the answers together from the rules in
+`src/sunstone/metric_core/value_calculations.py`, and the checks on the example company, which `sunstone example advance` simulates
 (`src/sunstone/company_simulation/`): CSV files for a mock company with 5 divisions, 10 employees (2 per division), 4 projects and ten
 AI use cases, two per division. Every column is described in `docs/data_dictionary.md`. The use
 cases are defined once in `use_cases.py`, and their value rules are decided in
