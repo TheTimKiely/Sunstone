@@ -14,6 +14,20 @@
         "--server.headless=true"
       ],
       "port": 8505
+    },
+    {
+      "name": "mcp-activity",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "src/workloads/mcp_activity/mcp_activity.py",
+        "--server.address=127.0.0.1",
+        "--server.port=8507",
+        "--server.headless=true"
+      ],
+      "port": 8507
     }
   ]
 }

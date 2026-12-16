@@ -79,10 +79,10 @@ sequenceDiagram
     participant P as PostgreSQL
     participant K as Metric core<br/>metric_core/spend.py
 
-    M->>U: POST /mcp, mcp-session-id<br/>tools/call summarize_spend<br/>{period: "last month", group_by: "service"}
+    M->>U: POST /mcp, mcp-session-id<br/>tools/call summarize_spend<br/>{period: "last month", group_by: "service",<br/>question: "What did we spend ..."}
     Note over U: Opens span "tools/call summarize_spend".
     U->>C: on_call_tool(name, arguments)
-    Note over C: New request ID (8 hex characters),<br/>set for every log line this call causes<br/>and as sunstone.request_id on the span.<br/>Logs "Tool summarize_spend started: ...".
+    Note over C: New request ID (8 hex characters),<br/>set for every log line this call causes<br/>and as sunstone.request_id on the span.<br/>Logs "Tool summarize_spend started: ..."<br/>and "Asked in session ... for question ...".
     C->>T: call_next: FastMCP checks the inputs against<br/>the schema, then a worker thread runs the tool
     T->>S: answered_or_explained(spend.summarize_spend)<br/>(period, group_by, cost_basis, scope, data)
     Note over S: @logged_service_call opens span<br/>"service summarize_spend" with the inputs,<br/>and starts recording source reads.
@@ -123,9 +123,9 @@ sequenceDiagram
 | Step | From → to | What is passed |
 | --- | --- | --- |
 | Request | Claude → server | HTTP POST to `/mcp` with the `mcp-session-id` header. The body is JSON-RPC: `method: tools/call`, the tool's name and the inputs the model chose, as JSON. Inputs the model leaves out take the defaults in the tool's signature. |
-| Middleware | FastMCP → `CallLog` | The tool name and the arguments. `CallLog` adds the request ID, which travels by context variable, not by argument: every log line, and the source line, picks it up. |
+| Middleware | FastMCP → `CallLog` | The tool name and the arguments. `CallLog` adds the request ID, which travels by context variable, not by argument: every log line, and the source line, picks it up. It logs the session, the client, and the question (from the optional `question` input) with its ID, the first 8 hex characters of its SHA-256; the JSON log puts `QuestionId` and `SessionId` on every line of the call. |
 | Schema check | FastMCP | Inside `call_next`, the inputs are checked against the tool's input schema. An input outside the schema (such as `group_by: "flavour"`) is refused here, before the service runs, and `CallLog` logs the failure under the request ID. |
-| Tool → service | adapter → service | The inputs as plain values, plus `data`, the `SunstoneData` reader made once when the app starts. The tool adds no logic; `answered_or_explained` only translates errors (section 4). |
+| Tool → service | adapter → service | The inputs as plain values, except `question`, which stops at the adapter, plus `data`, the `SunstoneData` reader made once when the app starts. The tool adds no logic; `answered_or_explained` only translates errors (section 4). |
 | Service → data access | service → `PostgresSunstoneData` | Calls such as `snapshot()`, `charges()`, `group_names()`. No SQL leaves the data access layer; the services only see DataFrames. |
 | Data access → PostgreSQL | psycopg | Fixed SELECTs written in `data_access/sunstone_data.py`, with parameters. Every connection is opened with `default_transaction_read_only=on` and `TimeZone=UTC`, so PostgreSQL itself refuses any write. No model-written SQL runs on this server. |
 | PostgreSQL → data access | rows | `numeric` arrives as `Decimal`, `timestamptz` as UTC datetimes. Each read is recorded: the source (table or view), rows and bytes. |

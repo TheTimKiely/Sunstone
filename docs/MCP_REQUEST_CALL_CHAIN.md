@@ -139,7 +139,7 @@ sequenceDiagram
     Note over FM: StreamableHTTPSessionManager.handle_request<br/>parses the JSON-RPC message and finds the session.<br/>FastMCPServerMiddleware opens the trace span.
     FM->>FM: MCPOperationsMixin._on_call_tool(ctx, params)<br/>then FastMCP.call_tool("summarize_spend", arguments)
     FM->>AD: CallLog.on_call_tool(context, call_next)
-    AD->>AD: logged_call("Tool", "summarize_spend",<br/>arguments, call_next(context))<br/>new request ID, logs "started"
+    AD->>AD: logged_call("Tool", "summarize_spend",<br/>arguments, call_next(context), origin_of(context))<br/>new request ID, logs "started" and "Asked in session"
     AD->>FM: await call_next(context)
     FM->>FM: FastMCP.call_tool(..., run_middleware=False)<br/>get_tool("summarize_spend"), FunctionTool.run(arguments)
     Note over FM: Pydantic checks the arguments against the<br/>signature and fills the defaults. Then the function<br/>runs in a worker thread (it is not async).
@@ -176,14 +176,14 @@ sequenceDiagram
 | 1 | uvicorn → the app it was given | ASGI `scope`, `receive`, `send` (the HTTP request) | — |
 | 2 | → `SendTracesOnShutdown.__call__` (`adapters/mcp_http_server.py`) | the same | Only acts at shutdown; passes requests through. Present only when tracing is on. |
 | 3 | → the Starlette app from `create_app()` → `StreamableHTTPASGIApp.__call__` (`fastmcp/server/http.py`) → `StreamableHTTPSessionManager.handle_request` (`mcp/server/streamable_http_manager.py`) | the same | The JSON-RPC message, parsed and matched to its session |
-| 4 | → `MCPOperationsMixin._on_call_tool` (`fastmcp/server/mixins/mcp_operations.py`) | `params.name = "summarize_spend"`, `params.arguments = {"period": "last month", "group_by": "service"}` | a `CallToolResult` (step 21) |
+| 4 | → `MCPOperationsMixin._on_call_tool` (`fastmcp/server/mixins/mcp_operations.py`) | `params.name = "summarize_spend"`, `params.arguments = {"period": "last month", "group_by": "service", "question": "What did we spend on AI last month, by service?"}` | a `CallToolResult` (step 21) |
 | 5 | → `FastMCP.call_tool` (`fastmcp/server/server.py`) | name, arguments | `ToolResult` |
-| 6 | → `CallLog.on_call_tool` (`adapters/mcp_http_server.py`) | `context.message` (name, arguments), `call_next` | `ToolResult`, unchanged |
-| 7 | → `logged_call` (same file) | `"Tool"`, name, arguments, the awaitable `call_next(context)` | the same. Sets the request ID with `log_request_id` (`logging_setup.py`) |
+| 6 | → `CallLog.on_call_tool` (`adapters/mcp_http_server.py`) | `context.message` (name, arguments), `call_next`; `origin_of(context)` reads the session and the client's name and version from `context.fastmcp_context` | `ToolResult`, unchanged |
+| 7 | → `logged_call` (same file) | `"Tool"`, name, arguments, the awaitable `call_next(context)`, the `CallOrigin` | the same. Sets the request ID with `log_request_id`, and the question ID and session with `log_call_fields` (`logging_setup.py`); logs the start line, then the "Asked in session ... for question ..." line |
 | 8 | → `FastMCP.call_tool(..., run_middleware=False)` → `get_tool` → `FunctionTool.run` (`fastmcp/tools/function_tool.py`) | arguments | `ToolResult` |
 | 9 | pydantic, inside `FunctionTool.run` | arguments | Typed values, defaults filled: `cost_basis=CostBasis.EFFECTIVE_COST`, `scope=SpendScope.AI`. A value outside the schema stops here with an error. |
-| 10 | → `summarize_spend`, the function defined inside `create_server` (`adapters/mcp_http_server.py`), in a worker thread | `period`, `group_by`, `cost_basis`, `scope` | `SunstoneResult[SpendSummary]` |
-| 11 | → `answered_or_explained(spend.summarize_spend)` (same file) | the four inputs plus `data=data`: the `PostgresSunstoneData` that `create_app` made from `DATABASE_URL` at start-up | the same; turns errors into `ToolError` (section 6) |
+| 10 | → `summarize_spend`, the function defined inside `create_server` (`adapters/mcp_http_server.py`), in a worker thread | `period`, `group_by`, `cost_basis`, `scope`, `question` | `SunstoneResult[SpendSummary]` |
+| 11 | → `answered_or_explained(spend.summarize_spend)` (same file) | the four inputs, without `question` (it only labels the log), plus `data=data`: the `PostgresSunstoneData` that `create_app` made from `DATABASE_URL` at start-up | the same; turns errors into `ToolError` (section 6) |
 | 12 | → `logged` inside `logged_service_call` (`services/service_call_log.py`) | the same | the same; logs the service line, labels the trace span |
 | 13 | → `summarize_spend` (`services/spend.py`) | the same | `SunstoneResult[SpendSummary]` |
 | 14 | → `choose_option` (`services/input_errors.py`), `resolve_period`, `last_full_month` (`services/periods.py`) | the words given | `SpendGrouping.SERVICE`, `CostBasis.EFFECTIVE_COST`, `SpendScope.AI`, and a period with start and end dates (UTC) |

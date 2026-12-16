@@ -66,6 +66,10 @@ SEQ_LEVELS = {
 # The request ID of the MCP call this code is running for. A ContextVar, so calls served at
 # the same time each keep their own, including in the worker threads FastMCP runs tools in.
 _request_id: ContextVar[str] = ContextVar("sunstone_request_id", default=NO_REQUEST_ID)
+# More fields of that call for the JSON log, such as its QuestionId and SessionId, as pairs.
+_call_fields: ContextVar[tuple[tuple[str, str], ...]] = ContextVar(
+    "sunstone_call_fields", default=()
+)
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +82,20 @@ def log_request_id(request_id: str) -> Iterator[None]:
         yield
     finally:
         _request_id.reset(token)
+
+
+@contextmanager
+def log_call_fields(**fields: str | None) -> Iterator[None]:
+    """Add these fields, such as QuestionId and SessionId, to every JSON (CLEF) log line
+    written inside the block. A field given as None is left out. The text log does not show
+    them: its lines keep the request ID only."""
+    token = _call_fields.set(
+        tuple((name, value) for name, value in fields.items() if value is not None)
+    )
+    try:
+        yield
+    finally:
+        _call_fields.reset(token)
 
 
 def current_request_id() -> str | None:
@@ -101,8 +119,9 @@ def mcp_server_log_format(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str
 class ClefFormatter(logging.Formatter):
     """One log record as one line of Seq's Compact Log Event Format (CLEF): @t the UTC time,
     @m the message, @l the level, @x the traceback, @tr and @sp the trace and span (when
-    tracing is on), plus RequestId (inside an MCP call), SourceContext (the logger name) and
-    Function. Seq indexes the extra fields, so it can filter by RequestId."""
+    tracing is on), plus RequestId and the call's other fields such as QuestionId and
+    SessionId (inside an MCP call), SourceContext (the logger name) and Function. Seq indexes
+    the extra fields, so it can filter by RequestId or QuestionId."""
 
     def format(self, record: logging.LogRecord) -> str:
         moment = datetime.fromtimestamp(record.created, UTC)
@@ -120,6 +139,7 @@ class ClefFormatter(logging.Formatter):
         request_id = getattr(record, "request_id", NO_REQUEST_ID)
         if request_id != NO_REQUEST_ID:
             event["RequestId"] = request_id
+        event.update(getattr(record, "call_fields", ()))
         event.update(_trace_fields())
         event["SourceContext"] = record.name
         event["Function"] = record.funcName
@@ -141,10 +161,12 @@ def _trace_fields() -> dict[str, str]:
 
 
 class _RequestIdFilter(logging.Filter):
-    """Adds the current request ID to each record, for formats that show it."""
+    """Adds the current request ID, and the call's other fields, to each record, for formats
+    that show them."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = _request_id.get()
+        record.call_fields = _call_fields.get()
         return True
 
 

@@ -21,7 +21,7 @@ from opentelemetry.trace import SpanKind, StatusCode
 from typer.testing import CliRunner
 
 from sunstone import cli, tracing
-from sunstone.adapters.mcp_http_server import create_server
+from sunstone.adapters.mcp_http_server import create_server, question_id_for
 from sunstone.data_access.in_memory_data import InMemorySunstoneData
 from sunstone.data_access.read_only_database import read_frame
 from sunstone.logging_setup import (
@@ -113,6 +113,50 @@ async def test_a_tool_call_is_one_trace_with_the_service_and_its_reads_under_it(
     assert service.attributes["sunstone.rows_returned"] >= 1
     reads = [event for event in service.events if event.name.startswith("read ")]
     assert reads and all(event.attributes["sunstone.rows"] >= 0 for event in reads)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('[tracing]\nviewer_url = "http://jaeger.local:16686/"\n', "http://jaeger.local:16686"),
+        ('[tracing]\nviewer_url = ""\n', "http://localhost:16686"),
+        ('[tracing]\nendpoint = ""\n', "http://localhost:16686"),
+    ],
+)
+def test_the_trace_viewer_defaults_to_jaeger_on_this_computer(tmp_path, text, expected):
+    assert tracing.trace_viewer_url(settings_file(tmp_path, text)) == expected
+
+
+def test_a_trace_viewer_that_is_not_a_web_address_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="viewer_url"):
+        tracing.trace_viewer_url(settings_file(tmp_path, '[tracing]\nviewer_url = "jaeger"\n'))
+
+
+def test_a_trace_link_opens_the_trace_by_its_id():
+    trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert (
+        tracing.trace_link("http://localhost:16686", trace_id)
+        == f"http://localhost:16686/trace/{trace_id}"
+    )
+
+
+@pytest.mark.anyio
+async def test_the_request_span_names_the_question_and_the_client(finished_spans, server):
+    question = "What did we spend on AI in November?"
+    async with Client(server) as client:
+        await client.call_tool("summarize_spend", {"period": "2026-11", "question": question})
+        await client.call_tool("check_data_freshness", {})
+
+    spans = finished_spans()
+    asked = named(spans, "tools/call summarize_spend")
+    unasked = named(spans, "tools/call check_data_freshness")
+    assert asked.attributes["sunstone.question"] == question
+    assert asked.attributes["sunstone.question_id"] == question_id_for(question)
+    assert asked.attributes["sunstone.client"].startswith("fastmcp ")
+    assert asked.attributes["mcp.session.id"]  # FastMCP's own label: the MCP session
+    assert "sunstone.question" not in unasked.attributes
+    assert "sunstone.question_id" not in unasked.attributes
+    assert unasked.attributes["sunstone.client"].startswith("fastmcp ")
 
 
 @pytest.mark.anyio

@@ -1,0 +1,16 @@
+# The MCP activity viewer's look: large, near-black text on white, with little empty space.
+# Streamlit reads this file because it sits next to mcp_activity.py.
+[theme]
+base = "light"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f4f8"
+textColor = "#111111"
+primaryColor = "#2a78d6"
+blueTextColor = "#0b4fa0"
+redTextColor = "#b3201f"
+borderColor = "#b9bec6"
+dataframeHeaderTextColor = "#111111"
+baseFontSize = 19
+headingFontSizes = ["1.75rem", "1.6rem", "1.6rem", "1.25rem"]
+paddingTop = "0.25rem"
+paddingBottom = "2rem"

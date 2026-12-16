@@ -13,7 +13,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sunstone.logging_setup import (
@@ -42,6 +42,15 @@ _FAILED = re.compile(
     r"^(?:Tool|Prompt|Resource) \S+ failed after (?P<seconds>[\d.]+) seconds: (?P<error>.*)$",
     re.DOTALL,
 )
+# The line after a start line: where the call came from (adapters/mcp_http_server.logged_call).
+# Logs written before it was added have no such line.
+_ASKED = re.compile(
+    r"^Asked in session (?P<session>\S+) by (?P<client>.+?), "
+    r"(?:for question (?P<question_id>[0-9a-f]+): (?P<question>.*)|with no question given\.)$",
+    re.DOTALL,
+)
+NO_SESSION = "(none)"
+NO_CLIENT_NAME = "an unnamed client"
 _RESULT_ID = re.compile(r"as result (?P<result_id>\S+~\S+), in ")
 # A result ID: the service name, its inputs in base64, the data version and a hash.
 _LONG_RESULT_ID = re.compile(
@@ -62,11 +71,14 @@ class LogLine:
     request_id: str
     source: str  # the logger name and function, such as sunstone.services.x.logged
     message: str  # with any further lines (a traceback) after a newline
+    trace_id: str | None = None  # the OpenTelemetry trace, in the JSON log when tracing is on
 
 
 @dataclass
 class McpCall:
-    """One tool call, prompt or resource read, from its start line to its end line."""
+    """One tool call, prompt or resource read, from its start line to its end line, and
+    where it came from: its MCP session, the client and the question it serves (each None
+    when the log does not say)."""
 
     request_id: str
     started_at: datetime
@@ -78,6 +90,11 @@ class McpCall:
     error: str | None = None
     result_ids: list[str] = field(default_factory=list)
     lines: list[LogLine] = field(default_factory=list)
+    session_id: str | None = None
+    client: str | None = None
+    question_id: str | None = None
+    question: str | None = None
+    trace_id: str | None = None
 
 
 _LEVEL_NAMES = {seq_level: level for level, seq_level in SEQ_LEVELS.items()}
@@ -155,6 +172,7 @@ def _clef_line(raw: str, path: Path) -> LogLine:
         request_id=event.get("RequestId", NO_REQUEST_ID),
         source=f"{event.get('SourceContext', '?')}.{event.get('Function', '?')}",
         message=message,
+        trace_id=event.get("@tr"),
     )
 
 
@@ -166,10 +184,16 @@ def mcp_calls(lines: list[LogLine]) -> list[McpCall]:
             continue
         call = calls.setdefault(line.request_id, McpCall(line.request_id, line.time))
         call.lines.append(line)
+        if call.trace_id is None:
+            call.trace_id = line.trace_id
         if started := _STARTED.match(line.message):
             call.kind, call.name = started["kind"], started["name"]
             call.inputs = started["inputs"] or ""
             call.started_at = line.time
+        elif asked := _ASKED.match(line.message):
+            call.session_id = None if asked["session"] == NO_SESSION else asked["session"]
+            call.client = None if asked["client"] == NO_CLIENT_NAME else asked["client"]
+            call.question_id, call.question = asked["question_id"], asked["question"]
         elif finished := _FINISHED.match(line.message):
             call.outcome, call.seconds = "ok", float(finished["seconds"])
         elif failed := _FAILED.match(line.message):
@@ -178,6 +202,106 @@ def mcp_calls(lines: list[LogLine]) -> list[McpCall]:
         if result := _RESULT_ID.search(line.message):
             call.result_ids.append(result["result_id"])
     return list(calls.values())
+
+
+# A data read and a cached read, as data_access logs them (source_reads, sunstone_data).
+_READ = re.compile(
+    r"^Read (?P<source>.+?) into (?P<destination>.+): (?P<rows>[\d,]+) rows, (?P<size>.+)\.$"
+)
+_REUSED = re.compile(r"^Reused (?P<source>.+) from the cache \(data snapshot \w+\)\.$")
+
+
+@dataclass(frozen=True)
+class DataRead:
+    """One read a call made: a table or view with its rows and size, or data reused from the
+    server's cache (no rows or size: nothing was read)."""
+
+    source: str
+    rows: int | None
+    size: str | None
+    from_cache: bool
+
+
+def reads_of(call: McpCall) -> list[DataRead]:
+    """The reads in the call's log lines, in the order they happened."""
+    reads = []
+    for line in call.lines:
+        if read := _READ.match(line.message):
+            rows = int(read["rows"].replace(",", ""))
+            reads.append(DataRead(read["source"], rows, read["size"], from_cache=False))
+        elif reused := _REUSED.match(line.message):
+            reads.append(DataRead(reused["source"], None, None, from_cache=True))
+    return reads
+
+
+# How long after one call of a question the next may start and still belong to it.
+QUESTION_GAP = timedelta(minutes=5)
+
+
+@dataclass
+class AskedQuestion:
+    """The calls made to answer one question, in the order they started.
+
+    question and question_id are None for calls made with no question given."""
+
+    question_id: str | None
+    question: str | None
+    calls: list[McpCall] = field(default_factory=list)
+
+    @property
+    def started_at(self) -> datetime:
+        return self.calls[0].started_at
+
+    @property
+    def finished_at(self) -> datetime:
+        """When the last call ended. A call with no end line counts as ending as it started."""
+        return max(each.started_at + timedelta(seconds=each.seconds or 0.0) for each in self.calls)
+
+    @property
+    def seconds(self) -> float:
+        """From the first call's start to the last call's end."""
+        return round((self.finished_at - self.started_at).total_seconds(), 3)
+
+    @property
+    def failed_calls(self) -> int:
+        return sum(each.outcome == "failed" for each in self.calls)
+
+    @property
+    def sessions(self) -> list[str]:
+        """The MCP sessions the calls came in, each once, in order."""
+        return list(dict.fromkeys(each.session_id for each in self.calls if each.session_id))
+
+    @property
+    def clients(self) -> list[str]:
+        """The clients that made the calls, each once, in order."""
+        return list(dict.fromkeys(each.client for each in self.calls if each.client))
+
+
+def questions_asked(calls: list[McpCall], gap: timedelta = QUESTION_GAP) -> list[AskedQuestion]:
+    """The calls grouped into the questions they answer, in the order the questions were first
+    asked.
+
+    A call belongs to the latest question with its question ID if it started within gap of
+    that question's previous call; otherwise it starts a new one, so the same words asked
+    again later are a new question. The words alone decide, not the session, because newer
+    MCP connections make every request a session of its own. Calls with no question given
+    are grouped the same way, within their session.
+    """
+    questions: list[AskedQuestion] = []
+    latest: dict[tuple[str, str | None], AskedQuestion] = {}
+    for each in sorted(calls, key=lambda each: each.started_at):
+        key = (
+            ("question", each.question_id)
+            if each.question_id is not None
+            else ("no question", each.session_id)
+        )
+        question = latest.get(key)
+        if question is None or each.started_at - question.calls[-1].started_at > gap:
+            question = AskedQuestion(each.question_id, each.question)
+            questions.append(question)
+            latest[key] = question
+        question.calls.append(each)
+    return questions
 
 
 def find_calls(calls: list[McpCall], key: str) -> list[McpCall]:

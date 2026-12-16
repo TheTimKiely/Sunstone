@@ -18,6 +18,7 @@ and tracing set up.
 from __future__ import annotations
 
 import functools
+import hashlib
 import logging
 import secrets
 import time
@@ -43,6 +44,7 @@ from sunstone.logging_setup import (
     MCP_HTTP_LOG_FORMAT,
     ClefFormatter,
     configure_logging_for_mcp_server,
+    log_call_fields,
     log_request_id,
     mcp_server_log_format,
 )
@@ -80,6 +82,18 @@ SpendGroupBy = Literal["provider", "service", "model", "division", "project", "u
 PERIOD_HELP = (
     f"Plain words or dates, in UTC. Examples: {PERIOD_EXAMPLES}. Empty means the default."
 )
+# Every tool takes the user's question. The tools never pass it on: CallLog logs it, so the
+# calls made for one question can be found together, and the answer never depends on it.
+QuestionInput = Annotated[
+    str | None,
+    Field(
+        description="The user's question, word for word. Pass the same text on every call "
+        "made to answer it. It only groups the calls in Sunstone's log; it does not change "
+        "the answer."
+    ),
+]
+QUESTION_ID_LENGTH = 8
+NO_CLIENT_NAME = "an unnamed client"
 WORD_MAPPINGS = (
     '"ROI", "is it worth it" and "payback" are value creation questions (quantify_value). '
     '"Are the savings real" and "did it hit the budget" are value capture questions '
@@ -119,30 +133,112 @@ def answered_or_explained(
 class CallLog(Middleware):
     """Logs a start line and an end line for every tool call, prompt and resource read, and
     gives the call a new request ID that every log line it causes carries (logging_setup).
-    One search for the ID then shows the call's lines in order, even when calls overlap."""
+    One search for the ID then shows the call's lines in order, even when calls overlap.
+
+    The line after the start line says where the call came from: its MCP session, the
+    client's name and version, and the question it serves (CallOrigin)."""
 
     async def on_call_tool(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
         message = context.message
-        return await logged_call("Tool", message.name, message.arguments, call_next(context))
+        return await logged_call(
+            "Tool", message.name, message.arguments, call_next(context), origin_of(context)
+        )
 
     async def on_get_prompt(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
         message = context.message
-        return await logged_call("Prompt", message.name, message.arguments, call_next(context))
+        return await logged_call(
+            "Prompt", message.name, message.arguments, call_next(context), origin_of(context)
+        )
 
     async def on_read_resource(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
-        return await logged_call("Resource", str(context.message.uri), None, call_next(context))
+        return await logged_call(
+            "Resource", str(context.message.uri), None, call_next(context), origin_of(context)
+        )
+
+
+@dataclass(frozen=True)
+class CallOrigin:
+    """Where a call came from: its MCP session and the client's name and version, each None
+    when the connection does not give it.
+
+    With the protocol version Claude Code uses (2025-11-25) the session lasts as long as the
+    connection. On 2026-07-28 connections every request is a session of its own."""
+
+    session_id: str | None = None
+    client: str | None = None
+
+
+def origin_of(context: MiddlewareContext[Any]) -> CallOrigin:
+    """The session and client of the request in context, as far as FastMCP knows them."""
+    fastmcp_context = context.fastmcp_context
+    if fastmcp_context is None:
+        return CallOrigin()
+    try:
+        session_id = fastmcp_context.session_id
+    except RuntimeError:  # no session yet, as FastMCP raises before the handshake
+        session_id = None
+    try:
+        client_params = fastmcp_context.session.client_params
+    except RuntimeError:
+        client_params = None
+    client_info = client_params.client_info if client_params is not None else None
+    client = f"{client_info.name} {client_info.version}" if client_info is not None else None
+    return CallOrigin(session_id=session_id or None, client=client)
+
+
+def question_id_for(question: str) -> str:
+    """The question's ID: the first 8 hex characters of SHA-256 over its words, with runs of
+    spaces and line breaks made one space.
+
+    The words alone decide it, not the session: on newer MCP connections every request is a
+    session of its own, so the calls for one question would otherwise each get a new ID. A
+    search for the ID finds every call made for those words."""
+    words = " ".join(question.split())
+    return hashlib.sha256(words.encode("utf-8")).hexdigest()[:QUESTION_ID_LENGTH]
+
+
+def _question_in(arguments: Mapping[str, Any] | None) -> str | None:
+    """The call's question argument, its words separated by single spaces; None if absent."""
+    question = (arguments or {}).get("question")
+    if not isinstance(question, str) or not question.strip():
+        return None
+    return " ".join(question.split())
 
 
 async def logged_call(
-    kind: str, name: str, arguments: Mapping[str, Any] | None, call: Awaitable[Any]
+    kind: str,
+    name: str,
+    arguments: Mapping[str, Any] | None,
+    call: Awaitable[Any],
+    origin: CallOrigin | None = None,
 ) -> Any:
-    """Awaits call under a new request ID, logging when it starts and how it ended."""
+    """Awaits call under a new request ID, logging when it starts, where it came from (the
+    session, client and question) and how it ended."""
     request_id = secrets.token_hex(4)
-    with log_request_id(request_id):
+    origin = origin or CallOrigin()
+    question = _question_in(arguments)
+    question_id = question_id_for(question) if question else None
+    with (
+        log_request_id(request_id),
+        log_call_fields(QuestionId=question_id, SessionId=origin.session_id),
+    ):
         # On FastMCP's span for this request, so a trace leads to the log, and back.
         label_current_step("sunstone.request_id", request_id)
-        inputs = ", ".join(f"{key}={value!r}" for key, value in (arguments or {}).items())
+        if question is not None and question_id is not None:
+            label_current_step("sunstone.question_id", question_id)
+            label_current_step("sunstone.question", question)
+        if origin.client is not None:
+            label_current_step("sunstone.client", origin.client)
+        inputs = ", ".join(
+            f"{key}={value!r}" for key, value in (arguments or {}).items() if key != "question"
+        )
         logger.info("%s %s started%s", kind, name, f": {inputs}" if inputs else ".")
+        logger.info(
+            "Asked in session %s by %s, %s",
+            origin.session_id or "(none)",
+            origin.client or NO_CLIENT_NAME,
+            f"for question {question_id}: {question}" if question else "with no question given.",
+        )
         started = time.perf_counter()
         try:
             result = await call
@@ -184,6 +280,7 @@ def create_server(data: SunstoneData) -> FastMCP:
             str | None,
             Field(description="The user's goal in their own words, if they gave one."),
         ] = None,
+        question: QuestionInput = None,
     ) -> SunstoneResult[GettingStarted]:
         return answered_or_explained(getting_started.get_started)(goal)
 
@@ -214,6 +311,7 @@ def create_server(data: SunstoneData) -> FastMCP:
         ] = "provider",
         cost_basis: CostBasis = CostBasis.EFFECTIVE_COST,
         scope: SpendScope = SpendScope.AI,
+        question: QuestionInput = None,
     ) -> SunstoneResult[spend.SpendSummary]:
         return answered_or_explained(spend.summarize_spend)(
             period, group_by, cost_basis, scope, data=data
@@ -232,6 +330,7 @@ def create_server(data: SunstoneData) -> FastMCP:
         granularity: Granularity = Granularity.MONTH,
         cost_basis: CostBasis = CostBasis.EFFECTIVE_COST,
         scope: SpendScope = SpendScope.AI,
+        question: QuestionInput = None,
     ) -> SunstoneResult[spend.SpendTrend]:
         return answered_or_explained(spend.get_spend_trend)(
             period, granularity, cost_basis, scope, data=data
@@ -258,6 +357,7 @@ def create_server(data: SunstoneData) -> FastMCP:
         ],
         measure: PieceOfWorkMeasure = PieceOfWorkMeasure.HOURS,
         period: Annotated[str | None, Field(description=PERIOD_HELP)] = None,
+        question: QuestionInput = None,
     ) -> SunstoneResult[value.HoldoutComparisonAnswer | NameChoice]:
         return answered_or_explained(value.compare_to_holdout)(
             use_case, measure, period, data=data
@@ -284,6 +384,7 @@ def create_server(data: SunstoneData) -> FastMCP:
             str | None,
             Field(description="Leave empty: the whole AI period ('since launch')."),
         ] = None,
+        question: QuestionInput = None,
     ) -> SunstoneResult[value.ValueQuantified | NameChoice]:
         return answered_or_explained(value.quantify_value)(use_case, team, period, data=data)
 
@@ -307,6 +408,7 @@ def create_server(data: SunstoneData) -> FastMCP:
             str | None,
             Field(description="Leave empty: the whole AI period ('since launch')."),
         ] = None,
+        question: QuestionInput = None,
     ) -> SunstoneResult[value.CreatedAgainstCaptured | NameChoice]:
         return answered_or_explained(value.compare_value_created_to_captured)(
             team, period, data=data
@@ -322,7 +424,9 @@ def create_server(data: SunstoneData) -> FastMCP:
         "whether each recent billing month is final (Invoiced) or provisional (Open or "
         "Awaiting invoice). Call it before relying on recent figures.",
     )
-    def check_data_freshness() -> SunstoneResult[data_trust.DataFreshness]:
+    def check_data_freshness(
+        question: QuestionInput = None,
+    ) -> SunstoneResult[data_trust.DataFreshness]:
         return answered_or_explained(data_trust.check_data_freshness)(data=data)
 
     @server.tool(
@@ -336,6 +440,7 @@ def create_server(data: SunstoneData) -> FastMCP:
         result_id: Annotated[
             str, Field(description="The result_id from any Sunstone result, unchanged.")
         ],
+        question: QuestionInput = None,
     ) -> SunstoneResult[data_trust.ResultLineage]:
         return answered_or_explained(data_trust.trace_result)(result_id, data=data)
 
@@ -348,6 +453,7 @@ def create_server(data: SunstoneData) -> FastMCP:
     )
     def get_metric_definition(
         name: Annotated[str, Field(description="The metric in everyday words or its name.")],
+        question: QuestionInput = None,
     ) -> SunstoneResult[MetricDefinition | NameChoice]:
         return answered_or_explained(data_trust.get_metric_definition)(name)
 
@@ -362,6 +468,7 @@ def create_server(data: SunstoneData) -> FastMCP:
         uri: Annotated[
             str, Field(description="Such as sunstone://glossary or sunstone://metrics/lift.")
         ],
+        question: QuestionInput = None,
     ) -> SunstoneResult[data_trust.ReferenceDocumentText]:
         return answered_or_explained(data_trust.get_reference_document)(uri)
 

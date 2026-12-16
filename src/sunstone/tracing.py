@@ -39,6 +39,7 @@ SERVICE_NAME = "sunstone-mcp"
 TRACES_PATH = "/v1/traces"  # where an OTLP/HTTP receiver takes traces
 INSTRUMENTATION_NAME = "sunstone"
 INSTALL_COMMAND = 'pip install -e ".[tracing]"'
+DEFAULT_TRACE_VIEWER_URL = "http://localhost:16686"  # Jaeger's own page
 
 
 class TracingPackagesMissingError(RuntimeError):
@@ -63,6 +64,27 @@ def tracing_endpoint(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str | No
 def traces_url(endpoint: str) -> str:
     """Where traces are sent for an endpoint such as http://localhost:4318."""
     return endpoint.rstrip("/") + TRACES_PATH
+
+
+def trace_viewer_url(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str:
+    """Where a person opens a trace: [tracing] viewer_url, such as Jaeger's page at
+    http://localhost:16686, which is the default when the setting is absent or empty.
+    ValueError when it is not an http:// or https:// address."""
+    settings = tomllib.loads(settings_path.read_text(encoding="utf-8"))
+    viewer_url = str(settings.get("tracing", {}).get("viewer_url", "")).strip()
+    if not viewer_url:
+        return DEFAULT_TRACE_VIEWER_URL
+    if not viewer_url.startswith(("http://", "https://")):
+        raise ValueError(
+            f"[tracing] viewer_url in {settings_path} must start with http:// or https://, "
+            f"such as {DEFAULT_TRACE_VIEWER_URL}; it is {viewer_url!r}."
+        )
+    return viewer_url.rstrip("/")
+
+
+def trace_link(viewer_url: str, trace_id: str) -> str:
+    """The page for one trace in Jaeger, by its 32-character hex ID."""
+    return f"{viewer_url.rstrip('/')}/trace/{trace_id}"
 
 
 def start_tracing(endpoint: str) -> TracerProvider:

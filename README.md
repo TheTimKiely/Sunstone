@@ -334,11 +334,34 @@ and restart the server; the traces are at `http://localhost:16686`, under the se
 pip install -e ".[tracing]"
 ```
 
+See which question each call was for. Every tool takes an optional `question`: the user's
+question, word for word, which the server instructions ask the model to pass on every call
+made to answer it. It never changes the answer or its result ID. The line after each start
+line says where the call came from: "Asked in session ... by claude-code ..., for question
+1a2b3c4d: What did we spend ...". The question ID comes from the question's words alone. In
+the JSON log every line of the call carries `QuestionId` and `SessionId`; in a trace, the
+request's span carries `sunstone.question_id`, `sunstone.question` and `sunstone.client`
+(FastMCP adds `mcp.session.id`), so Jaeger's Attributes search `sunstone.question_id=1a2b3c4d`
+finds all of a question's calls. The model may still leave `question` out; those calls show
+as "no question given".
+
+Watch it. The MCP activity viewer reads the server's log and lists the questions, newest
+first, each with its calls in order: a timeline (for two calls or more), then each call's
+inputs, outcome, result IDs, the tables it read, its log lines and a link to its trace in
+Jaeger (`viewer_url` under `[tracing]`, `http://localhost:16686` by default). Calls
+with the same question ID are one question while each starts within five minutes of the one
+before; calls with no question are grouped the same way per Claude window. It refreshes every
+5 seconds and needs no database:
+
+```powershell
+.venv\Scripts\python.exe -m streamlit run src/workloads/mcp_activity/mcp_activity.py --server.address=127.0.0.1 --server.port=8506
+```
+
 Test it. The first command runs the server's own tests, through FastMCP's in-memory client;
 the second runs everything:
 
 ```powershell
-pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_mcp_tracing.py tests/test_serve_http_reload.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_mcp_tracing.py tests/test_serve_http_reload.py tests/test_mcp_question_context.py tests/test_mcp_questions_asked.py tests/test_mcp_activity_viewer.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
 pytest
 ```
 

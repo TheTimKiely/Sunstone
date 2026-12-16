@@ -17,3 +17,6 @@ format = "text"
 # "http://localhost:4318" for Jaeger. Empty turns tracing off. Restart the server after a
 # change. Needs the optional packages: pip install -e ".[tracing]".
 endpoint = ""
+# Where the MCP activity viewer opens a call's trace: Jaeger's page. Empty means
+# "http://localhost:16686".
+viewer_url = "http://localhost:16686"
