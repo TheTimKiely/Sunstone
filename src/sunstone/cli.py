@@ -442,6 +442,12 @@ def mcp_serve_http_command(
         "127.0.0.1", "--host", help="The address to listen on. 0.0.0.0 listens on every one."
     ),
     port: int = typer.Option(8000, "--port", help="The port to listen on."),
+    reload: bool = typer.Option(
+        False,
+        "--reload",
+        help="For development: restart the server whenever a .py or .toml file in "
+        "src/sunstone changes.",
+    ),
 ) -> None:
     """Run the FastMCP server over Streamable HTTP at http://HOST:PORT/mcp.
 
@@ -455,46 +461,40 @@ def mcp_serve_http_command(
         import uvicorn
 
         from sunstone import tracing
-        from sunstone.adapters.mcp_http_server import MCP_PATH, create_app
-        from sunstone.logging_setup import (
-            MCP_HTTP_CLEF_FILE_NAME,
-            MCP_HTTP_LOG_FILE_NAME,
-            MCP_HTTP_LOG_FORMAT,
-            ClefFormatter,
-            configure_logging_for_mcp_server,
-        )
+        from sunstone.adapters import mcp_http_server
 
-        settings = Settings.from_env()
-        # Its own file, with request IDs: text, or Seq's JSON (CLEF) when mcp_server.toml says
-        # so. It also records other libraries' warnings and errors (FastMCP, uvicorn, psycopg).
-        as_json = mcp_server_log_format() == "json"
-        log_file = configure_logging_for_mcp_server(
-            settings.log_dir,
-            file_name=MCP_HTTP_CLEF_FILE_NAME if as_json else MCP_HTTP_LOG_FILE_NAME,
-            log_format=MCP_HTTP_LOG_FORMAT,
-            file_formatter=ClefFormatter() if as_json else None,
-        )
-        typer.echo(f"Sunstone MCP server: http://{host}:{port}{MCP_PATH} (log: {log_file})")
-        # OpenTelemetry traces, when [tracing] endpoint in mcp_server.toml names a receiver.
-        endpoint = tracing.tracing_endpoint()
-        tracer_provider = tracing.start_tracing(endpoint) if endpoint else None
-        if endpoint:
-            typer.echo(f"Traces: {tracing.traces_url(endpoint)}")
+        # Read and check the settings first, so a bad one stops here rather than in every
+        # worker that --reload starts.
+        settings = mcp_http_server.serve_http_settings()
+        address = f"http://{host}:{port}{mcp_http_server.MCP_PATH}"
+        typer.echo(f"Sunstone MCP server: {address} (log: {settings.log_file})")
+        if settings.tracing_endpoint:
+            typer.echo(f"Traces: {tracing.traces_url(settings.tracing_endpoint)}")
+        if reload:
+            typer.echo(f"Reloads when files in {mcp_http_server.SOURCE_DIRECTORY} change.")
         typer.echo(
             f"Press Ctrl+C to stop. It waits up to {SHUTDOWN_WAIT_SECONDS} seconds for "
             "connected clients such as Claude, then stops."
         )
-        try:
+        options = {
+            "host": host,
+            "port": port,
+            "log_config": None,
+            "timeout_graceful_shutdown": SHUTDOWN_WAIT_SECONDS,
+        }
+        if reload:
+            # uvicorn imports the factory in each worker it starts, which sets up its own
+            # logging and tracing (app_for_serve_http).
             uvicorn.run(
-                create_app(),
-                host=host,
-                port=port,
-                log_config=None,
-                timeout_graceful_shutdown=SHUTDOWN_WAIT_SECONDS,
+                mcp_http_server.APP_FACTORY,
+                factory=True,
+                reload=True,
+                reload_dirs=[str(mcp_http_server.SOURCE_DIRECTORY)],
+                reload_includes=["*.py", "*.toml"],
+                **options,
             )
-        finally:
-            if tracer_provider is not None:
-                tracer_provider.shutdown()  # sends the traces not yet sent
+        else:
+            uvicorn.run(mcp_http_server.app_for_serve_http(), **options)
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 

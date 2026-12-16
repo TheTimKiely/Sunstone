@@ -118,8 +118,11 @@ def test_serve_http_writes_clef_when_the_setting_says_json(monkeypatch, tmp_path
 
     import sunstone.adapters.mcp_http_server as mcp_http_server
 
-    monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path))
-    monkeypatch.setattr(cli, "mcp_server_log_format", lambda: "json")
+    monkeypatch.setattr(
+        mcp_http_server,
+        "serve_http_settings",
+        lambda: mcp_http_server.ServeHttpSettings(tmp_path, "json", None),
+    )
     monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: None)
 

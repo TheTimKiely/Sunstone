@@ -10,7 +10,9 @@ error is logged here with its full traceback, and the client gets a short messag
 where to look. FastMCP's mask_error_details stays off, as the build brief asks during
 development.
 
-Run it with `sunstone mcp serve-http`, or serve create_app() with any ASGI server.
+Run it with `sunstone mcp serve-http` (with --reload while developing), or serve create_app()
+with any ASGI server. app_for_serve_http() is what serve-http serves: the app with its logging
+and tracing set up.
 """
 
 from __future__ import annotations
@@ -20,7 +22,9 @@ import logging
 import secrets
 import time
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Annotated, Any, Literal, ParamSpec, TypeVar
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Any, Literal, ParamSpec, TypeVar
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import FastMCPError, PromptError, ToolError
@@ -28,9 +32,20 @@ from fastmcp.server.middleware import Middleware, MiddlewareContext
 from mcp.types import ToolAnnotations
 from pydantic import Field
 from starlette.applications import Starlette
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+import sunstone
+from sunstone import tracing
 from sunstone.data_access.sunstone_data import SunstoneData
-from sunstone.logging_setup import MCP_HTTP_LOG_FILE_NAME, log_request_id
+from sunstone.logging_setup import (
+    MCP_HTTP_CLEF_FILE_NAME,
+    MCP_HTTP_LOG_FILE_NAME,
+    MCP_HTTP_LOG_FORMAT,
+    ClefFormatter,
+    configure_logging_for_mcp_server,
+    log_request_id,
+    mcp_server_log_format,
+)
 from sunstone.metric_core.holdout_comparison import PieceOfWorkMeasure
 from sunstone.metric_core.metric_catalog import MetricDefinition
 from sunstone.metric_core.results import CostBasis, SunstoneResult
@@ -48,6 +63,9 @@ from sunstone.services.getting_started import SERVER_INSTRUCTIONS, GettingStarte
 from sunstone.services.input_errors import InputNotUnderstoodError
 from sunstone.services.periods import PERIOD_EXAMPLES
 from sunstone.tracing import label_current_step
+
+if TYPE_CHECKING:
+    from opentelemetry.sdk.trace import TracerProvider
 
 logger = logging.getLogger(__name__)
 
@@ -513,6 +531,86 @@ def create_app(data: SunstoneData | None = None) -> Starlette:
     if data is None:
         data = postgres_data()
     return create_server(data).http_app(path=MCP_PATH)
+
+
+# --------------------------------------------------------------------------------------------
+# Serving it: `sunstone mcp serve-http`, with or without --reload
+# --------------------------------------------------------------------------------------------
+# With --reload, uvicorn imports this factory in each new worker process it starts, so the
+# worker sets up its own logging and tracing; without it, the CLI calls the factory itself.
+APP_FACTORY = f"{__name__}:app_for_serve_http"
+# What --reload watches: Sunstone's code and its settings files (*.py, and *.toml).
+SOURCE_DIRECTORY = Path(sunstone.__file__).resolve().parent
+
+
+@dataclass(frozen=True)
+class ServeHttpSettings:
+    """What `serve-http` reads before serving: where logs go, their format, and where traces
+    go (None when tracing is off)."""
+
+    log_dir: Path
+    log_format: str  # "text" or "json" (Seq's CLEF), from [logging] format
+    tracing_endpoint: str | None  # from [tracing] endpoint
+
+    @property
+    def log_file(self) -> Path:
+        as_json = self.log_format == "json"
+        return self.log_dir / (MCP_HTTP_CLEF_FILE_NAME if as_json else MCP_HTTP_LOG_FILE_NAME)
+
+
+def serve_http_settings() -> ServeHttpSettings:
+    """The settings from the environment (SUNSTONE_LOG_DIR) and mcp_server.toml. A setting
+    that is not valid raises ValueError, before anything is served."""
+    from sunstone.config import Settings
+
+    return ServeHttpSettings(
+        log_dir=Settings.from_env().log_dir,
+        log_format=mcp_server_log_format(),
+        tracing_endpoint=tracing.tracing_endpoint(),
+    )
+
+
+def app_for_serve_http() -> ASGIApp:
+    """The app `serve-http` serves, with its logging and tracing set up.
+
+    The log goes to its own file, with request IDs: text, or Seq's JSON (CLEF) when
+    mcp_server.toml says so. It also records other libraries' warnings and errors (FastMCP,
+    uvicorn, psycopg). With a tracing endpoint, the app sends traces not yet sent as it shuts
+    down: a --reload worker ends without Python's exit handlers, so that is the last chance.
+    """
+    settings = serve_http_settings()
+    as_json = settings.log_format == "json"
+    configure_logging_for_mcp_server(
+        settings.log_dir,
+        file_name=settings.log_file.name,
+        log_format=MCP_HTTP_LOG_FORMAT,
+        file_formatter=ClefFormatter() if as_json else None,
+    )
+    app = create_app()
+    if settings.tracing_endpoint is None:
+        return app
+    return SendTracesOnShutdown(app, tracing.start_tracing(settings.tracing_endpoint))
+
+
+class SendTracesOnShutdown:
+    """Wraps an ASGI app: when the server shuts down, the tracer provider sends the traces it
+    has not sent yet, before the server reports that it has shut down."""
+
+    def __init__(self, app: ASGIApp, tracer_provider: TracerProvider) -> None:
+        self.app = app
+        self.tracer_provider = tracer_provider
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "lifespan":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_after_traces(message: Message) -> None:
+            if message["type"] in ("lifespan.shutdown.complete", "lifespan.shutdown.failed"):
+                self.tracer_provider.shutdown()
+            await send(message)
+
+        await self.app(scope, receive, send_after_traces)
 
 
 def postgres_data() -> SunstoneData:

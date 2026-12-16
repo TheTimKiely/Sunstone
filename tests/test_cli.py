@@ -276,7 +276,11 @@ def test_serve_http_stops_within_a_few_seconds_even_with_a_client_connected(
     import sunstone.adapters.mcp_http_server as mcp_http_server
 
     started_with = {}
-    monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path))
+    monkeypatch.setattr(  # not the real mcp_server.toml, which may turn tracing on
+        mcp_http_server,
+        "serve_http_settings",
+        lambda: mcp_http_server.ServeHttpSettings(tmp_path, "text", None),
+    )
     monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: started_with.update(options))
 

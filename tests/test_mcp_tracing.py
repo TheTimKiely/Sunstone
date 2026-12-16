@@ -178,47 +178,58 @@ class FakeProvider:
 
 @pytest.fixture
 def serve_http_without_serving(monkeypatch, tmp_path):
-    """Runs `sunstone mcp serve-http` with no server and no real tracing; records calls."""
+    """Runs `sunstone mcp serve-http` with no server and no real tracing; records calls.
+    The endpoint is chosen by the test, never read from the real mcp_server.toml."""
     import uvicorn
 
     import sunstone.adapters.mcp_http_server as mcp_http_server
 
     calls: dict[str, object] = {}
     provider = FakeProvider()
-    monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path))
-    monkeypatch.setattr(cli, "mcp_server_log_format", lambda: "text")
+
+    def use_endpoint(endpoint: str | None) -> None:
+        monkeypatch.setattr(
+            mcp_http_server,
+            "serve_http_settings",
+            lambda: mcp_http_server.ServeHttpSettings(tmp_path, "text", endpoint),
+        )
+
     monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
-    monkeypatch.setattr(uvicorn, "run", lambda app, **options: calls.update(served=True))
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: calls.update(served=app))
 
     def start_tracing(endpoint: str) -> FakeProvider:
         calls["tracing_to"] = endpoint
         return provider
 
     monkeypatch.setattr(tracing, "start_tracing", start_tracing)
-    yield calls, provider
+    yield calls, provider, use_endpoint
     remove_logging_handlers()
 
 
-def test_serve_http_sends_traces_when_an_endpoint_is_set(serve_http_without_serving, monkeypatch):
-    calls, provider = serve_http_without_serving
-    monkeypatch.setattr(tracing, "tracing_endpoint", lambda: "http://localhost:4318")
+def test_serve_http_sends_traces_when_an_endpoint_is_set(serve_http_without_serving):
+    from sunstone.adapters.mcp_http_server import SendTracesOnShutdown
+
+    calls, provider, use_endpoint = serve_http_without_serving
+    use_endpoint("http://localhost:4318")
 
     result = CliRunner().invoke(cli.app, ["mcp", "serve-http"])
 
     assert result.exit_code == 0, result.output
-    assert calls == {"tracing_to": "http://localhost:4318", "served": True}
-    assert provider.shut_down  # unsent traces are sent before the server stops
+    assert calls["tracing_to"] == "http://localhost:4318"
+    # The served app sends unsent traces when it shuts down (test_serve_http_reload.py).
+    served = calls["served"]
+    assert isinstance(served, SendTracesOnShutdown) and served.tracer_provider is provider
     assert "Traces: http://localhost:4318/v1/traces" in result.output
 
 
-def test_serve_http_does_not_trace_without_an_endpoint(serve_http_without_serving, monkeypatch):
-    calls, _ = serve_http_without_serving
-    monkeypatch.setattr(tracing, "tracing_endpoint", lambda: None)
+def test_serve_http_does_not_trace_without_an_endpoint(serve_http_without_serving):
+    calls, _, use_endpoint = serve_http_without_serving
+    use_endpoint(None)
 
     result = CliRunner().invoke(cli.app, ["mcp", "serve-http"])
 
     assert result.exit_code == 0, result.output
-    assert calls == {"served": True}
+    assert calls == {"served": "app"}
     assert "Traces:" not in result.output
 
 

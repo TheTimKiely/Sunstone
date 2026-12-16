@@ -288,6 +288,12 @@ pip install -e ".[mcp]"
 sunstone mcp serve-http
 ```
 
+While developing, `sunstone mcp serve-http --reload` restarts the server whenever a `.py` or
+`.toml` file in `src/sunstone` changes, a few seconds after you save. Each restart sets up the
+log and tracing again. On Windows it needs a console for its output, such as a terminal or a
+dekit task: with the output redirected to a file, the server notices a change but cannot
+restart. After a restart, Claude Code may need to reconnect to the server (`/mcp`).
+
 Read its log. The server writes to its own file, `logs/sunstone_mcp_http.log`. Every tool
 call, prompt and resource read gets a start line ("Tool summarize_spend started: ..."), an end
 line ("finished in 0.89 seconds", or "failed after ..." with the error), and a request ID
@@ -332,7 +338,7 @@ Test it. The first command runs the server's own tests, through FastMCP's in-mem
 the second runs everything:
 
 ```powershell
-pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_mcp_tracing.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_mcp_tracing.py tests/test_serve_http_reload.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
 pytest
 ```
 
