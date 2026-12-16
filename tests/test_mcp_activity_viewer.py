@@ -3,6 +3,7 @@ with the chosen question's calls. Uses Streamlit's AppTest; no browser and no da
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from fastmcp.exceptions import ToolError
 from metric_core_baseline import EXAMPLE_COMPANY_DIRECTORY
 from streamlit.testing.v1 import AppTest
 
-from sunstone.adapters.mcp_http_server import create_server
+from sunstone.adapters.mcp_http_server import create_server, question_id_for
 from sunstone.config import REPO_ROOT
 from sunstone.data_access.in_memory_data import InMemorySunstoneData
 from sunstone.logging_setup import (
@@ -24,22 +25,30 @@ from sunstone.logging_setup import (
     remove_logging_handlers,
 )
 from sunstone.mcp_call_history import mcp_calls, questions_asked, read_log_lines
+from sunstone.mcp_call_results import MCP_HTTP_RESULTS_FILE_NAME, CallResultsFile, kept_results
 
 VIEWER = REPO_ROOT / "src" / "workloads" / "mcp_activity" / "mcp_activity.py"
 SPEND_QUESTION = "What did we spend on AI in November, by service?"
 FRESHNESS_QUESTION = "How current is the data?"
 
 
-async def write_server_log(log_dir: Path, calls_without_question: int = 0) -> None:
+async def write_server_log(
+    log_dir: Path, calls_without_question: int = 0, keep_results: bool = True
+) -> None:
     """Two questions, as Claude would ask them: one with two calls, one with a failed call.
-    Then calls_without_question calls that give no question, each in a session of its own."""
+    Then calls_without_question calls that give no question, each in a session of its own.
+    The server keeps what each call returned, as serve-http does, unless keep_results is
+    False."""
     configure_logging_for_mcp_server(
         log_dir,
         file_name=MCP_HTTP_CLEF_FILE_NAME,
         log_format=MCP_HTTP_LOG_FORMAT,
         file_formatter=ClefFormatter(),
     )
-    server = create_server(InMemorySunstoneData.from_company_files(EXAMPLE_COMPANY_DIRECTORY))
+    results = CallResultsFile(log_dir / MCP_HTTP_RESULTS_FILE_NAME) if keep_results else None
+    server = create_server(
+        InMemorySunstoneData.from_company_files(EXAMPLE_COMPANY_DIRECTORY), results=results
+    )
     try:
         async with Client(server, mode="legacy") as client:
             spend = {"period": "2026-11", "question": SPEND_QUESTION}
@@ -54,6 +63,8 @@ async def write_server_log(log_dir: Path, calls_without_question: int = 0) -> No
             async with Client(server, mode="legacy") as client:
                 await client.call_tool("check_data_freshness", {})
     finally:
+        if results is not None:
+            results.close()
         remove_logging_handlers()
 
 
@@ -63,6 +74,7 @@ def viewer(tmp_path, monkeypatch):
     # The viewer reads these settings from mcp_server.toml; the test fixes them.
     monkeypatch.setattr("sunstone.logging_setup.mcp_server_log_format", lambda: "json")
     monkeypatch.setattr("sunstone.tracing.trace_viewer_url", lambda: "http://localhost:16686")
+    monkeypatch.setattr("sunstone.logging_setup.mcp_server_keeps_results", lambda: True)
     st.cache_data.clear()
     st.cache_resource.clear()
     yield tmp_path
@@ -96,6 +108,22 @@ async def test_the_viewer_lists_questions_newest_first_and_shows_the_newest(view
     # The one red box is the failed call's own error, as the client got it.
     (error,) = app.error
     assert "did not understand the period 'whenever'" in error.value
+
+
+@pytest.mark.anyio
+async def test_each_question_row_shows_its_question_id(viewer):
+    """The ID that the log, Seq and Jaeger carry for the question, on its row in the list."""
+    await write_server_log(viewer, calls_without_question=1)
+
+    rows = run_viewer().radio[0].options
+
+    for question in (FRESHNESS_QUESTION, SPEND_QUESTION):
+        (row,) = [row for row in rows if question in row]
+        assert re.search(rf"\bquestion {question_id_for(question)}\b", row), row
+    (no_question,) = [
+        row for row in rows if FRESHNESS_QUESTION not in row and SPEND_QUESTION not in row
+    ]
+    assert not re.search(r"\bquestion [0-9a-f]{8}\b", no_question), no_question
 
 
 @pytest.mark.anyio
@@ -160,6 +188,44 @@ async def test_the_chosen_question_stays_chosen_while_its_calls_come_in(viewer):
     assert row in app.radio[0].options
     assert app.subheader[0].value == SPEND_QUESTION
     assert len(app.expander) == 2
+
+
+def spend_question(log_dir: Path):
+    (spend,) = [
+        question
+        for question in questions_asked(mcp_calls(read_log_lines(log_dir, "json")))
+        if question.question == SPEND_QUESTION
+    ]
+    return spend
+
+
+@pytest.mark.anyio
+async def test_each_call_shows_what_it_returned(viewer):
+    """What the server sent back, from the results file: the answer's rows as a table, then
+    the whole answer as JSON, as the model read it."""
+    await write_server_log(viewer)
+    app = run_viewer()
+    spend = spend_question(viewer)
+    app.radio[0].set_value(spend.calls[0].request_id)
+    app.run()
+
+    (text,) = kept_results(viewer)[spend.calls[0].request_id].texts
+    answer = json.loads(text)
+    assert any(markdown.value == "**What it returned**" for markdown in app.markdown)
+    returned_rows = [table.value for table in app.table if "group" in table.value.columns]
+    assert list(returned_rows[0]["group"]) == [row["group"] for row in answer["answer"]["rows"]]
+    assert json.loads(app.json[0].value) == answer
+    assert len(app.json) == len(spend.calls)  # one answer for each call
+
+
+@pytest.mark.anyio
+async def test_a_call_whose_result_was_not_kept_says_so(viewer):
+    await write_server_log(viewer, keep_results=False)
+
+    app = run_viewer()
+
+    assert any(markdown.value.startswith("Not recorded") for markdown in app.markdown)
+    assert not app.json
 
 
 def test_the_viewer_says_what_to_do_when_the_server_has_written_no_log(viewer):

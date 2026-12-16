@@ -31,6 +31,7 @@ from sunstone.logging_setup import (
     configure_logging_for_mcp_server,
     remove_logging_handlers,
 )
+from sunstone.mcp_call_results import MCP_HTTP_RESULTS_FILE_NAME, CallResultsFile
 
 _EXPORTER = InMemorySpanExporter()
 
@@ -160,6 +161,31 @@ async def test_the_request_span_names_the_question_and_the_client(finished_spans
 
 
 @pytest.mark.anyio
+async def test_the_trace_carries_none_of_what_the_call_returned(finished_spans, tmp_path):
+    """What a call returned is kept in the results file only (mcp_call_results)."""
+    results = CallResultsFile(tmp_path / MCP_HTTP_RESULTS_FILE_NAME)
+    server = create_server(
+        InMemorySunstoneData.from_company_files(EXAMPLE_COMPANY_DIRECTORY), results=results
+    )
+    try:
+        async with Client(server) as client:
+            received = await client.call_tool_mcp("summarize_spend", {"period": "2026-11"})
+    finally:
+        results.close()
+
+    total = received.structured_content["answer"]["total"]
+    spans = finished_spans()
+    values = [str(value) for span in spans for value in span.attributes.values()]
+    values += [
+        str(value)
+        for span in spans
+        for event in span.events
+        for value in event.attributes.values()
+    ]
+    assert not [value for value in values if total in value]
+
+
+@pytest.mark.anyio
 async def test_a_failed_call_marks_its_steps_as_errors(finished_spans, server):
     async with Client(server) as client:
         with pytest.raises(ToolError):
@@ -238,7 +264,7 @@ def serve_http_without_serving(monkeypatch, tmp_path):
             lambda: mcp_http_server.ServeHttpSettings(tmp_path, "text", endpoint),
         )
 
-    monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
+    monkeypatch.setattr(mcp_http_server, "create_app", lambda **_: "app")
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: calls.update(served=app))
 
     def start_tracing(endpoint: str) -> FakeProvider:

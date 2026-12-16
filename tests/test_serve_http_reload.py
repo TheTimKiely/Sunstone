@@ -105,7 +105,7 @@ def setup_settings(monkeypatch, tmp_path):
             lambda: ServeHttpSettings(tmp_path, log_format, endpoint),
         )
 
-    monkeypatch.setattr(mcp_http_server, "create_app", lambda: "the app")
+    monkeypatch.setattr(mcp_http_server, "create_app", lambda **_: "the app")
     monkeypatch.setattr(tracing, "start_tracing", start_tracing)
     yield use, started, provider
     remove_logging_handlers()

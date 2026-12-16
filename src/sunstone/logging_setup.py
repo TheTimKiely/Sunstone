@@ -116,6 +116,20 @@ def mcp_server_log_format(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> str
     return log_format
 
 
+def mcp_server_keeps_results(settings_path: Path = MCP_SERVER_SETTINGS_PATH) -> bool:
+    """Whether the HTTP MCP server keeps what each call returned (mcp_call_results), from
+    [logging] keep_results. True when the setting is absent; ValueError unless true or false.
+
+    The results file holds the answers as the client got them, billing figures included."""
+    settings = tomllib.loads(settings_path.read_text(encoding="utf-8"))
+    keep = settings.get("logging", {}).get("keep_results", True)
+    if not isinstance(keep, bool):
+        raise ValueError(
+            f"[logging] keep_results in {settings_path} must be true or false; it is {keep!r}."
+        )
+    return keep
+
+
 class ClefFormatter(logging.Formatter):
     """One log record as one line of Seq's Compact Log Event Format (CLEF): @t the UTC time,
     @m the message, @l the level, @x the traceback, @tr and @sp the trace and span (when

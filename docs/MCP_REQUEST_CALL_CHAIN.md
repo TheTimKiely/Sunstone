@@ -164,7 +164,7 @@ sequenceDiagram
     AD-->>FM: the same object, returned by the tool function
     Note over FM: FunctionTool.run calls Tool.convert_result:<br/>the object becomes a JSON dict (structured content)<br/>and the same JSON as one text block. ToolResult.
     FM-->>AD: ToolResult, back through call_next
-    AD-->>FM: logged_call logs "finished", returns it unchanged
+    AD-->>FM: logged_call keeps it in the results file (keep_result),<br/>logs "finished", returns it unchanged
     FM->>FM: _on_call_tool: ToolResult.to_mcp_result()<br/>gives a CallToolResult
     FM-->>H: HTTP 200: the JSON-RPC response<br/>(as a server-sent event or plain JSON)
 ```
@@ -179,7 +179,7 @@ sequenceDiagram
 | 4 | → `MCPOperationsMixin._on_call_tool` (`fastmcp/server/mixins/mcp_operations.py`) | `params.name = "summarize_spend"`, `params.arguments = {"period": "last month", "group_by": "service", "question": "What did we spend on AI last month, by service?"}` | a `CallToolResult` (step 21) |
 | 5 | → `FastMCP.call_tool` (`fastmcp/server/server.py`) | name, arguments | `ToolResult` |
 | 6 | → `CallLog.on_call_tool` (`adapters/mcp_http_server.py`) | `context.message` (name, arguments), `call_next`; `origin_of(context)` reads the session and the client's name and version from `context.fastmcp_context` | `ToolResult`, unchanged |
-| 7 | → `logged_call` (same file) | `"Tool"`, name, arguments, the awaitable `call_next(context)`, the `CallOrigin` | the same. Sets the request ID with `log_request_id`, and the question ID and session with `log_call_fields` (`logging_setup.py`); logs the start line, then the "Asked in session ... for question ..." line |
+| 7 | → `logged_call` (same file) | `"Tool"`, name, arguments, the awaitable `call_next(context)`, the `CallOrigin` | the same. Sets the request ID with `log_request_id`, and the question ID and session with `log_call_fields` (`logging_setup.py`); logs the start line, then the "Asked in session ... for question ..." line. On the way back, `keep_result` writes what the call returned to the results file (`mcp_call_results.py`) and logs only its size |
 | 8 | → `FastMCP.call_tool(..., run_middleware=False)` → `get_tool` → `FunctionTool.run` (`fastmcp/tools/function_tool.py`) | arguments | `ToolResult` |
 | 9 | pydantic, inside `FunctionTool.run` | arguments | Typed values, defaults filled: `cost_basis=CostBasis.EFFECTIVE_COST`, `scope=SpendScope.AI`. A value outside the schema stops here with an error. |
 | 10 | → `summarize_spend`, the function defined inside `create_server` (`adapters/mcp_http_server.py`), in a worker thread | `period`, `group_by`, `cost_basis`, `scope`, `question` | `SunstoneResult[SpendSummary]` |

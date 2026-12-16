@@ -123,7 +123,7 @@ def test_serve_http_writes_clef_when_the_setting_says_json(monkeypatch, tmp_path
         "serve_http_settings",
         lambda: mcp_http_server.ServeHttpSettings(tmp_path, "json", None),
     )
-    monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
+    monkeypatch.setattr(mcp_http_server, "create_app", lambda **_: "app")
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: None)
 
     result = CliRunner().invoke(cli.app, ["mcp", "serve-http"])

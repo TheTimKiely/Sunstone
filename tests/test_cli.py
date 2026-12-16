@@ -281,7 +281,7 @@ def test_serve_http_stops_within_a_few_seconds_even_with_a_client_connected(
         "serve_http_settings",
         lambda: mcp_http_server.ServeHttpSettings(tmp_path, "text", None),
     )
-    monkeypatch.setattr(mcp_http_server, "create_app", lambda: "app")
+    monkeypatch.setattr(mcp_http_server, "create_app", lambda **_: "app")
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: started_with.update(options))
 
     result = runner.invoke(cli.app, ["mcp", "serve-http", "--port", "8123"])

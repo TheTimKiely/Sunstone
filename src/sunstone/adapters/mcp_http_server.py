@@ -29,8 +29,11 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, ParamSpec, TypeVar
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import FastMCPError, PromptError, ToolError
+from fastmcp.prompts import PromptResult
+from fastmcp.resources import ResourceResult
 from fastmcp.server.middleware import Middleware, MiddlewareContext
-from mcp.types import ToolAnnotations
+from fastmcp.tools import ToolResult
+from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import Field
 from starlette.applications import Starlette
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -44,10 +47,13 @@ from sunstone.logging_setup import (
     MCP_HTTP_LOG_FORMAT,
     ClefFormatter,
     configure_logging_for_mcp_server,
+    human_size,
     log_call_fields,
     log_request_id,
+    mcp_server_keeps_results,
     mcp_server_log_format,
 )
+from sunstone.mcp_call_results import MCP_HTTP_RESULTS_FILE_NAME, CallResultsFile
 from sunstone.metric_core.holdout_comparison import PieceOfWorkMeasure
 from sunstone.metric_core.metric_catalog import MetricDefinition
 from sunstone.metric_core.results import CostBasis, SunstoneResult
@@ -136,23 +142,46 @@ class CallLog(Middleware):
     One search for the ID then shows the call's lines in order, even when calls overlap.
 
     The line after the start line says where the call came from: its MCP session, the
-    client's name and version, and the question it serves (CallOrigin)."""
+    client's name and version, and the question it serves (CallOrigin).
+
+    Given a results file, it also keeps what each call that succeeds returned, as the client
+    receives it (mcp_call_results); the log then says where it went and its size, never what
+    it holds."""
+
+    def __init__(self, results: CallResultsFile | None = None) -> None:
+        super().__init__()
+        self.results = results
 
     async def on_call_tool(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
         message = context.message
         return await logged_call(
-            "Tool", message.name, message.arguments, call_next(context), origin_of(context)
+            "Tool",
+            message.name,
+            message.arguments,
+            call_next(context),
+            origin_of(context),
+            self.results,
         )
 
     async def on_get_prompt(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
         message = context.message
         return await logged_call(
-            "Prompt", message.name, message.arguments, call_next(context), origin_of(context)
+            "Prompt",
+            message.name,
+            message.arguments,
+            call_next(context),
+            origin_of(context),
+            self.results,
         )
 
     async def on_read_resource(self, context: MiddlewareContext[Any], call_next: Any) -> Any:
         return await logged_call(
-            "Resource", str(context.message.uri), None, call_next(context), origin_of(context)
+            "Resource",
+            str(context.message.uri),
+            None,
+            call_next(context),
+            origin_of(context),
+            self.results,
         )
 
 
@@ -211,9 +240,11 @@ async def logged_call(
     arguments: Mapping[str, Any] | None,
     call: Awaitable[Any],
     origin: CallOrigin | None = None,
+    results: CallResultsFile | None = None,
 ) -> Any:
     """Awaits call under a new request ID, logging when it starts, where it came from (the
-    session, client and question) and how it ended."""
+    session, client and question) and how it ended. With a results file, what a call that
+    succeeds returned goes there (keep_result)."""
     request_id = secrets.token_hex(4)
     origin = origin or CallOrigin()
     question = _question_in(arguments)
@@ -252,18 +283,67 @@ async def logged_call(
                 err,
             )
             raise
-        logger.info("%s %s finished in %.2f seconds.", kind, name, time.perf_counter() - started)
+        seconds = time.perf_counter() - started
+        if results is not None:
+            keep_result(results, request_id, kind, name, result)
+        logger.info("%s %s finished in %.2f seconds.", kind, name, seconds)
         return result
 
 
-def create_server(data: SunstoneData) -> FastMCP:
-    """The MCP server, reading Sunstone's data through data."""
+def keep_result(
+    results: CallResultsFile, request_id: str, kind: str, name: str, result: Any
+) -> None:
+    """Adds what the call returned to the results file, as the client receives it, and logs
+    where it went and its size. name is the resource's URI for a resource read."""
+    returned = as_sent_to_client(result, name)
+    if returned is None:
+        logger.warning(
+            "Did not keep what %s %s returned: FastMCP gave a %s, which Sunstone does not "
+            "know how to record.",
+            kind,
+            name,
+            type(result).__name__,
+        )
+        return
+    size_bytes = results.keep(request_id, kind, name, returned)
+    logger.info("Kept what it returned (%s) in %s.", human_size(size_bytes), results.path.name)
+
+
+def as_sent_to_client(result: Any, resource_uri: str) -> dict[str, Any] | None:
+    """A call's result as the MCP message to the client carries it: JSON, with the protocol's
+    field names (structuredContent, mimeType). FastMCP converts it the same way to send it.
+    None for a result type other than a tool's, a prompt's or a resource's."""
+    if isinstance(result, ToolResult):
+        sent: Any = _as_call_tool_result(result.to_mcp_result())
+    elif isinstance(result, PromptResult):
+        sent = result.to_mcp_prompt_result()
+    elif isinstance(result, ResourceResult):
+        sent = result.to_mcp_result(resource_uri)
+    else:
+        return None
+    return sent.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+
+def _as_call_tool_result(converted: Any) -> CallToolResult:
+    """ToolResult.to_mcp_result() gives a CallToolResult, a (content, structured content)
+    pair, or a list of content; FastMCP's wire handler makes each a CallToolResult so."""
+    if isinstance(converted, CallToolResult):
+        return converted
+    if isinstance(converted, tuple):
+        content, structured_content = converted
+        return CallToolResult(content=content, structured_content=structured_content)
+    return CallToolResult(content=converted)
+
+
+def create_server(data: SunstoneData, results: CallResultsFile | None = None) -> FastMCP:
+    """The MCP server, reading Sunstone's data through data. With results, it keeps what each
+    call returned there (CallLog)."""
     server = FastMCP(
         SERVER_NAME,
         instructions=SERVER_INSTRUCTIONS,
         mask_error_details=False,
     )
-    server.add_middleware(CallLog())
+    server.add_middleware(CallLog(results))
 
     # ----------------------------------------------------------------------------------------
     # Guiding the user
@@ -632,12 +712,14 @@ Explain our AI bill for {month} to {reader} who is not technical.
 """
 
 
-def create_app(data: SunstoneData | None = None) -> Starlette:
+def create_app(
+    data: SunstoneData | None = None, results: CallResultsFile | None = None
+) -> Starlette:
     """The ASGI app serving the MCP server at /mcp. With no data given, it reads PostgreSQL
-    (DATABASE_URL), every session read-only."""
+    (DATABASE_URL), every session read-only. With results, it keeps what each call returned."""
     if data is None:
         data = postgres_data()
-    return create_server(data).http_app(path=MCP_PATH)
+    return create_server(data, results).http_app(path=MCP_PATH)
 
 
 # --------------------------------------------------------------------------------------------
@@ -652,17 +734,23 @@ SOURCE_DIRECTORY = Path(sunstone.__file__).resolve().parent
 
 @dataclass(frozen=True)
 class ServeHttpSettings:
-    """What `serve-http` reads before serving: where logs go, their format, and where traces
-    go (None when tracing is off)."""
+    """What `serve-http` reads before serving: where logs go, their format, where traces go
+    (None when tracing is off), and whether it keeps what each call returned."""
 
     log_dir: Path
     log_format: str  # "text" or "json" (Seq's CLEF), from [logging] format
     tracing_endpoint: str | None  # from [tracing] endpoint
+    keep_results: bool = True  # from [logging] keep_results
 
     @property
     def log_file(self) -> Path:
         as_json = self.log_format == "json"
         return self.log_dir / (MCP_HTTP_CLEF_FILE_NAME if as_json else MCP_HTTP_LOG_FILE_NAME)
+
+    @property
+    def results_file(self) -> Path | None:
+        """Where what each call returned is kept (mcp_call_results); None when it is not."""
+        return self.log_dir / MCP_HTTP_RESULTS_FILE_NAME if self.keep_results else None
 
 
 def serve_http_settings() -> ServeHttpSettings:
@@ -674,6 +762,7 @@ def serve_http_settings() -> ServeHttpSettings:
         log_dir=Settings.from_env().log_dir,
         log_format=mcp_server_log_format(),
         tracing_endpoint=tracing.tracing_endpoint(),
+        keep_results=mcp_server_keeps_results(),
     )
 
 
@@ -682,8 +771,10 @@ def app_for_serve_http() -> ASGIApp:
 
     The log goes to its own file, with request IDs: text, or Seq's JSON (CLEF) when
     mcp_server.toml says so. It also records other libraries' warnings and errors (FastMCP,
-    uvicorn, psycopg). With a tracing endpoint, the app sends traces not yet sent as it shuts
-    down: a --reload worker ends without Python's exit handlers, so that is the last chance.
+    uvicorn, psycopg). Unless [logging] keep_results is false, what each call returned goes
+    to the results file beside it (mcp_call_results). With a tracing endpoint, the app sends
+    traces not yet sent as it shuts down: a --reload worker ends without Python's exit
+    handlers, so that is the last chance.
     """
     settings = serve_http_settings()
     as_json = settings.log_format == "json"
@@ -693,7 +784,13 @@ def app_for_serve_http() -> ASGIApp:
         log_format=MCP_HTTP_LOG_FORMAT,
         file_formatter=ClefFormatter() if as_json else None,
     )
-    app = create_app()
+    if settings.results_file is None:
+        logger.info("Not keeping what calls return: [logging] keep_results is false.")
+        results = None
+    else:
+        logger.info("Keeping what each call returns in %s.", settings.results_file)
+        results = CallResultsFile(settings.results_file)
+    app = create_app(results=results)
     if settings.tracing_endpoint is None:
         return app
     return SendTracesOnShutdown(app, tracing.start_tracing(settings.tracing_endpoint))

@@ -11,6 +11,10 @@ spend_rise_threshold = 0.10
 # "json": logs/sunstone_mcp_http.clef, one JSON event per line in Seq's format (CLEF), for
 #         loading into Seq. The console stays text either way.
 format = "text"
+# Keep what each call returned, as the client received it, in
+# logs/sunstone_mcp_http.results.jsonl, for the MCP activity viewer. It holds the answers,
+# billing figures included; logs/ stays out of git. false turns it off. Restart after a change.
+keep_results = true
 
 [tracing]
 # Where the HTTP MCP server sends OpenTelemetry traces (OTLP over HTTP), such as

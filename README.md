@@ -350,8 +350,13 @@ first, each with its calls in order: a timeline (for two calls or more), then ea
 inputs, outcome, result IDs, the tables it read, its log lines and a link to its trace in
 Jaeger (`viewer_url` under `[tracing]`, `http://localhost:16686` by default). Calls
 with the same question ID are one question while each starts within five minutes of the one
-before; calls with no question are grouped the same way per Claude window. It refreshes every
-5 seconds and needs no database:
+before; calls with no question are grouped the same way per Claude window. Each question in
+the list shows its question ID. Each call that succeeded also shows what it returned, exactly
+as the client received it: the answer's rows as tables, then the whole answer as JSON. The
+server keeps those in `logs/sunstone_mcp_http.results.jsonl`, one JSON line per call, rotated
+like the log; the log itself never holds them. That file holds the answers, billing figures
+included, and `logs/` stays out of git; `keep_results = false` under `[logging]` turns it
+off. The viewer refreshes every 5 seconds and needs no database:
 
 ```powershell
 .venv\Scripts\python.exe -m streamlit run src/workloads/mcp_activity/mcp_activity.py --server.address=127.0.0.1 --server.port=8506
@@ -361,7 +366,7 @@ Test it. The first command runs the server's own tests, through FastMCP's in-mem
 the second runs everything:
 
 ```powershell
-pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_mcp_tracing.py tests/test_serve_http_reload.py tests/test_mcp_question_context.py tests/test_mcp_questions_asked.py tests/test_mcp_activity_viewer.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
+pytest tests/test_mcp_http_server.py tests/test_mcp_call_log.py tests/test_mcp_call_history.py tests/test_clef_logging.py tests/test_mcp_tracing.py tests/test_serve_http_reload.py tests/test_mcp_question_context.py tests/test_mcp_questions_asked.py tests/test_mcp_call_results.py tests/test_mcp_activity_viewer.py tests/test_services_spend.py tests/test_services_value.py tests/test_services_data_trust.py
 pytest
 ```
 

@@ -4,6 +4,8 @@ Reads the server's own log (logs/sunstone_mcp_http.log, or logs/sunstone_mcp_htt
 [logging] format in src/sunstone/config/mcp_server.toml is "json") and groups its calls into
 the questions they answer (sunstone.mcp_call_history.questions_asked). A tool call names its
 question when the model passes it; calls without one are grouped by Claude window and time.
+What each call returned comes from the results file beside the log
+(logs/sunstone_mcp_http.results.jsonl, sunstone.mcp_call_results).
 
 Run it under dekit (the activity task), or:
     streamlit run src/workloads/mcp_activity/mcp_activity.py --server.port=8506
@@ -16,10 +18,12 @@ Text sizes and colours are in .streamlit/config.toml, next to this file.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import altair as alt
 import pandas as pd
@@ -31,6 +35,8 @@ from sunstone.logging_setup import (
     MCP_HTTP_CLEF_FILE_NAME,
     MCP_HTTP_LOG_FILE_NAME,
     configure_logging,
+    human_size,
+    mcp_server_keeps_results,
     mcp_server_log_format,
 )
 from sunstone.mcp_call_history import (
@@ -44,6 +50,7 @@ from sunstone.mcp_call_history import (
     reads_of,
     short_result_ids,
 )
+from sunstone.mcp_call_results import MCP_HTTP_RESULTS_FILE_NAME, KeptResult, kept_results
 
 logger = logging.getLogger("mcp_activity")
 
@@ -95,6 +102,14 @@ PAGE_STYLE = """<style>
 }
 .st-key-question [data-testid="stRadioCaption"] .stMarkdownColoredText * { color: inherit; }
 </style>"""
+NOT_RECORDED = (
+    "Not recorded: the server kept no result for this call. It was made before results were "
+    "kept, or its result has rotated out of the results file."
+)
+NOT_KEPT = (
+    "Not recorded: the server does not keep results, as `[logging] keep_results = false` in "
+    "src/sunstone/config/mcp_server.toml."
+)
 # Characters Markdown or Streamlit would act on, such as the $ signs in "$5 or $10". A colon
 # only counts before a letter (:red[...]), so times stay as they are.
 _MARKDOWN_CHARACTERS = re.compile(r"([\\`*_\[\]$~<>]|:(?=[A-Za-z]))")
@@ -120,10 +135,16 @@ def log_signature(log_dir: Path, log_format: str) -> tuple[tuple[str, int, int],
     """Each log file's path, time last changed and size: the log is read again only when
     this changes."""
     file_name = MCP_HTTP_CLEF_FILE_NAME if log_format == "json" else MCP_HTTP_LOG_FILE_NAME
-    return tuple(
-        (str(path), path.stat().st_mtime_ns, path.stat().st_size)
-        for path in log_files(log_dir, file_name)
-    )
+    return files_signature(log_files(log_dir, file_name))
+
+
+def results_signature(log_dir: Path) -> tuple[tuple[str, int, int], ...]:
+    """The same for the results file: what calls returned is read again when this changes."""
+    return files_signature(log_files(log_dir, MCP_HTTP_RESULTS_FILE_NAME))
+
+
+def files_signature(paths: list[Path]) -> tuple[tuple[str, int, int], ...]:
+    return tuple((str(path), path.stat().st_mtime_ns, path.stat().st_size) for path in paths)
 
 
 @st.cache_data(show_spinner=False, max_entries=2)
@@ -132,6 +153,16 @@ def load_questions(
 ) -> list[AskedQuestion]:
     """The questions in the log, oldest first. signature is part of the cache key only."""
     return questions_asked(mcp_calls(read_log_lines(Path(log_dir), log_format)))
+
+
+# A resource, not data: the results file can reach tens of MB, and cached data is copied on
+# every refresh. Nothing changes the dictionary it gives.
+@st.cache_resource(show_spinner=False, max_entries=2)
+def load_results(
+    log_dir: str, signature: tuple[tuple[str, int, int], ...]
+) -> dict[str, KeptResult]:
+    """What each call returned, by request ID. signature is part of the cache key only."""
+    return kept_results(Path(log_dir))
 
 
 def window_label(session_id: str | None, client: str | None) -> str:
@@ -175,7 +206,8 @@ def tools_used(question: AskedQuestion) -> str:
 
 
 def question_row(question: AskedQuestion) -> str:
-    """A question's row in the list, as Markdown: when it was asked, then its words.
+    """A question's row in the list, as Markdown: when it was asked and its question ID, then
+    its words.
 
     Only what stays the same while its calls come in. The browser sends the chosen row's
     text back on each refresh, so a row that changed would lose its place; what changes
@@ -187,7 +219,9 @@ def question_row(question: AskedQuestion) -> str:
         words = f"**{plain(text[: QUESTION_SHOWN_IN_LIST - 3])}...**"
     else:
         words = f"**{plain(text)}**"
-    return f":blue[**{day_and_time(question.started_at)}**]  \n{words}"
+    # The ID the log, Seq and Jaeger carry for the question, to search them with.
+    badge = f" :blue-badge[question {question.question_id}]" if question.question_id else ""
+    return f":blue[**{day_and_time(question.started_at)}**]{badge}  \n{words}"
 
 
 def question_caption(question: AskedQuestion) -> str:
@@ -265,7 +299,72 @@ def timeline(question: AskedQuestion) -> alt.Chart:
     )
 
 
-def show_call(number: int, call: McpCall, viewer_url: str, expanded: bool) -> None:
+def json_object(text: str) -> dict[str, Any] | None:
+    """The text as a JSON object, or None when it is not one (a prompt's or a document's text)."""
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def answer_tables(answer: dict[str, Any]) -> list[tuple[str, list[dict[str, Any]]]]:
+    """The lists of records in a Sunstone answer, such as summarize_spend's rows, by name."""
+    body = answer.get("answer")
+    if not isinstance(body, dict):
+        return []
+    return [
+        (key, value)
+        for key, value in body.items()
+        if isinstance(value, list) and value and all(isinstance(row, dict) for row in value)
+    ]
+
+
+def table_cell(value: Any) -> Any:
+    """A value for a table cell: text escaped for Markdown, lists and objects as JSON."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return plain(value)
+    if isinstance(value, (dict, list)):
+        return plain(json.dumps(value, ensure_ascii=False))
+    return value
+
+
+def show_returned(kept: KeptResult | None, keeping: bool) -> None:
+    """What a call sent back to the client, from the results file: for a Sunstone answer, its
+    source line, its lists of records as tables, then all of it as JSON."""
+    st.markdown("**What it returned**")
+    if kept is None:
+        st.markdown(NOT_RECORDED if keeping else NOT_KEPT)
+        return
+    st.markdown(f"Exactly what the client received ({human_size(kept.size_bytes)}):")
+    for text in kept.texts:
+        answer = json_object(text)
+        if answer is None:
+            st.code(text, language=None, wrap_lines=True)
+            continue
+        if isinstance(answer.get("source"), str):
+            st.markdown(plain(answer["source"]))
+        for key, rows in answer_tables(answer):
+            st.markdown(f"`answer.{key}`")
+            st.table(
+                pd.DataFrame(
+                    [{name: table_cell(value) for name, value in row.items()} for row in rows]
+                ),
+                hide_index=True,
+            )
+        st.json(answer, expanded=1)
+
+
+def show_call(
+    number: int,
+    call: McpCall,
+    viewer_url: str,
+    expanded: bool,
+    kept: KeptResult | None,
+    keeping: bool,
+) -> None:
     outcome = OUTCOME_WORDS.get(call.outcome, call.outcome)
     seconds = "" if call.seconds is None else f" in {call.seconds:.2f} s"
     with st.expander(f"{number}. {call.kind} {call.name}: {outcome}{seconds}", expanded=expanded):
@@ -276,6 +375,8 @@ def show_call(number: int, call: McpCall, viewer_url: str, expanded: bool) -> No
         )
         if call.error:
             st.error(call.error, icon=":material/error:")
+        if call.outcome == "ok":  # a failed call sent back its error, shown above
+            show_returned(kept, keeping)
         for result_id in call.result_ids:
             st.code(result_id, language=None, wrap_lines=True)
         if call.trace_id:
@@ -324,7 +425,12 @@ def show_call(number: int, call: McpCall, viewer_url: str, expanded: bool) -> No
                 st.code(further_lines, language=None, wrap_lines=True)
 
 
-def show_question(question: AskedQuestion, viewer_url: str) -> None:
+def show_question(
+    question: AskedQuestion,
+    viewer_url: str,
+    results: dict[str, KeptResult],
+    keeping: bool,
+) -> None:
     st.subheader(plain(question.question or NO_QUESTION_TEXT), anchor=False)
     asked = local(question.started_at)
     facts = [
@@ -351,12 +457,20 @@ def show_question(question: AskedQuestion, viewer_url: str) -> None:
             timeline(question), width="stretch", alt="When each call started and how long it took"
         )
     for number, call in enumerate(question.calls, start=1):
-        show_call(number, call, viewer_url, expanded=len(question.calls) <= 2)
+        show_call(
+            number,
+            call,
+            viewer_url,
+            expanded=len(question.calls) <= 2,
+            kept=results.get(call.request_id),
+            keeping=keeping,
+        )
 
 
-def show_activity(log_dir: Path, log_format: str, viewer_url: str) -> None:
+def show_activity(log_dir: Path, log_format: str, viewer_url: str, keeping: bool) -> None:
     try:
         questions = load_questions(str(log_dir), log_format, log_signature(log_dir, log_format))
+        results = load_results(str(log_dir), results_signature(log_dir))
     except FileNotFoundError as err:
         st.info(str(err), icon=":material/hourglass_empty:")
         return
@@ -399,7 +513,7 @@ def show_activity(log_dir: Path, log_format: str, viewer_url: str) -> None:
         if len(questions) > QUESTIONS_SHOWN:
             st.markdown(f"The {QUESTIONS_SHOWN} most recent of {len(questions)} questions.")
     with right:
-        show_question(by_key[chosen or next(iter(by_key))], viewer_url)
+        show_question(by_key[chosen or next(iter(by_key))], viewer_url, results, keeping)
 
 
 start_logging()
@@ -409,6 +523,7 @@ st.html(PAGE_STYLE)
 settings = Settings.from_env()
 log_format = mcp_server_log_format()
 viewer_url = tracing.trace_viewer_url()
+keeping = mcp_server_keeps_results()
 with st.container(horizontal=True, vertical_alignment="center"):
     st.title(APP_TITLE, anchor=False)
     refresh = st.toggle(f"Refresh every {REFRESH_SECONDS} seconds", value=True)
@@ -421,7 +536,14 @@ with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown(f"**Log file** ({log_format} format)")
         st.code(str(settings.log_dir / file_name), language=None, wrap_lines=True)
         st.markdown(f"**Traces open in** {viewer_url}")
+        if keeping:
+            st.markdown("**What calls returned** is kept in")
+            st.code(
+                str(settings.log_dir / MCP_HTTP_RESULTS_FILE_NAME), language=None, wrap_lines=True
+            )
+        else:
+            st.markdown(NOT_KEPT)
 
 st.fragment(run_every=REFRESH_SECONDS if refresh else None)(show_activity)(
-    settings.log_dir, log_format, viewer_url
+    settings.log_dir, log_format, viewer_url, keeping
 )

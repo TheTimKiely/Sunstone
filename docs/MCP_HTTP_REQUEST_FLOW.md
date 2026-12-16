@@ -195,6 +195,7 @@ flowchart LR
 | Record | What it holds for one call | Settings |
 | --- | --- | --- |
 | Log | Tool started and finished; each read (source, rows, size); the service line (inputs, reads, rows and size returned, result ID, time); warnings and tracebacks. Never the rows themselves. | `[logging] format` in `src/sunstone/config/mcp_server.toml`: `text`, or `json` for Seq. The folder is `SUNSTONE_LOG_DIR`, `logs/` by default. |
+| Results file | What each call that succeeded returned, exactly as the client received it, one JSON line per call under its request ID, in `logs/sunstone_mcp_http.results.jsonl`. The MCP activity viewer shows it; the log only says "Kept what it returned (size)". | `[logging] keep_results` in the same file, `true` by default. |
 | Trace | `tools/call <tool>` (from FastMCP), with `service <name>` under it, and `read <source>` under that, each timed, with inputs, rows, bytes and the result ID. | `[tracing] endpoint` in the same file. Empty means no tracing. |
 | Result ID | Enough to rebuild the answer's lineage later, with `trace_result`. | Always on. |
 
