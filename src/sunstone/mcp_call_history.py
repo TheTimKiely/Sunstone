@@ -21,6 +21,7 @@ from sunstone.logging_setup import (
     LOG_TIME_FORMAT,
     MCP_HTTP_CLEF_FILE_NAME,
     MCP_HTTP_LOG_FILE_NAME,
+    MCP_SERVER_SETTINGS_PATH,
     NO_REQUEST_ID,
     SEQ_LEVELS,
     human_size,
@@ -117,7 +118,7 @@ def read_log_lines(log_dir: Path, log_format: str = "text") -> list[LogLine]:
         raise FileNotFoundError(
             f"No {file_name} in {log_dir}: the HTTP MCP server writes it when it runs "
             "(sunstone mcp serve-http) with the log format set to "
-            f"'{log_format}' in src/sunstone/config/mcp_server.toml."
+            f"'{log_format}' in {MCP_SERVER_SETTINGS_PATH}."
         )
     lines: list[LogLine] = []
     size_bytes = 0

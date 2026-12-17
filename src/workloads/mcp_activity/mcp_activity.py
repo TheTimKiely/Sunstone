@@ -30,10 +30,11 @@ import pandas as pd
 import streamlit as st
 
 from sunstone import tracing
-from sunstone.config import Settings
+from sunstone.config import Settings, title_for_install
 from sunstone.logging_setup import (
     MCP_HTTP_CLEF_FILE_NAME,
     MCP_HTTP_LOG_FILE_NAME,
+    MCP_SERVER_SETTINGS_PATH,
     configure_logging,
     human_size,
     mcp_server_keeps_results,
@@ -108,7 +109,7 @@ NOT_RECORDED = (
 )
 NOT_KEPT = (
     "Not recorded: the server does not keep results, as `[logging] keep_results = false` in "
-    "src/sunstone/config/mcp_server.toml."
+    f"`{MCP_SERVER_SETTINGS_PATH}`."
 )
 # Characters Markdown or Streamlit would act on, such as the $ signs in "$5 or $10". A colon
 # only counts before a letter (:red[...]), so times stay as they are.
@@ -517,15 +518,16 @@ def show_activity(log_dir: Path, log_format: str, viewer_url: str, keeping: bool
 
 
 start_logging()
-st.set_page_config(page_title=APP_TITLE, page_icon=":material/forum:", layout="wide")
+settings = Settings.from_env()
+title = title_for_install(APP_TITLE, settings.install_name)
+st.set_page_config(page_title=title, page_icon=":material/forum:", layout="wide")
 st.html(PAGE_STYLE)
 
-settings = Settings.from_env()
 log_format = mcp_server_log_format()
 viewer_url = tracing.trace_viewer_url()
 keeping = mcp_server_keeps_results()
 with st.container(horizontal=True, vertical_alignment="center"):
-    st.title(APP_TITLE, anchor=False)
+    st.title(title, anchor=False)
     refresh = st.toggle(f"Refresh every {REFRESH_SECONDS} seconds", value=True)
     with st.popover("About this page", icon=":material/info:"):
         file_name = MCP_HTTP_CLEF_FILE_NAME if log_format == "json" else MCP_HTTP_LOG_FILE_NAME

@@ -20,7 +20,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # The package is installed in editable mode so that REPO_ROOT is /app, where the server reads
-# docs/glossary.md for the sunstone://glossary resource.
+# docs/glossary.md for the sunstone://glossary resource. The image is the repository install,
+# with the settings files in src/sunstone/config. To serve another company's install instead,
+# mount its folder and set SUNSTONE_INSTALL_DIR to it (README, "Another company").
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY docs/glossary.md ./docs/glossary.md

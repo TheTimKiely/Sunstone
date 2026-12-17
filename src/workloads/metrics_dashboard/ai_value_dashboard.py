@@ -28,7 +28,8 @@ import logging
 import dashboard_data
 import streamlit as st
 
-from sunstone.config import Settings
+from sunstone import db
+from sunstone.config import Settings, title_for_install
 from sunstone.logging_setup import configure_logging
 
 logger = logging.getLogger("ai_value_dashboard")
@@ -83,10 +84,19 @@ def start_logging() -> None:
     configure_logging(Settings.from_env().log_dir)
 
 
+@st.cache_resource(ttl="5m")
+def pending_migrations_warning() -> str | None:
+    """A warning naming the SQL files the database has not applied, or None. Checked when
+    the dashboard starts, then again at most every five minutes, so it clears soon after
+    `sunstone db init`."""
+    return db.pending_migrations_warning(db.check_for_pending_migrations())
+
+
 start_logging()
-st.set_page_config(page_title=APP_TITLE, layout="wide")
+title = title_for_install(APP_TITLE, Settings.from_env().install_name)
+st.set_page_config(page_title=title, layout="wide")
 page = st.navigation(PAGES, position="top")
-st.title(APP_TITLE)
+st.title(title)
 if page.title != SUMMARY.title:
     st.header(page.title)
 try:
@@ -95,8 +105,10 @@ except Exception as error:  # noqa: BLE001 - shown in full to the person viewing
     logger.exception("Could not read the company's data from PostgreSQL.")
     st.error(f"{type(error).__name__}: {error}", title="Could not read the data from PostgreSQL")
     st.caption(
-        "Check DATABASE_URL in .env, that `sunstone db init` has run, and that the company is "
-        "loaded (`sunstone example advance`)."
+        "Check DATABASE_URL in the install's .env, that `sunstone db init` has run, and that "
+        "the company is loaded (`sunstone example advance`)."
     )
     st.stop()
+if warning := pending_migrations_warning():
+    st.warning(warning, icon=":material/database:")
 page.run()

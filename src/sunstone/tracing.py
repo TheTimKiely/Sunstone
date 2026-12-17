@@ -21,6 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sunstone.config import INSTALL_DIR
 from sunstone.logging_setup import MCP_SERVER_SETTINGS_PATH
 
 try:
@@ -87,6 +88,15 @@ def trace_link(viewer_url: str, trace_id: str) -> str:
     return f"{viewer_url.rstrip('/')}/trace/{trace_id}"
 
 
+def service_name(install_dir: Path | None = INSTALL_DIR) -> str:
+    """The service Jaeger files this server's traces under: sunstone-mcp for the repository
+    install, and sunstone-mcp-<folder name> for an install folder, so that installs sharing
+    one Jaeger keep their traces apart."""
+    if install_dir is None:
+        return SERVICE_NAME
+    return f"{SERVICE_NAME}-{install_dir.name.lower()}"
+
+
 def start_tracing(endpoint: str) -> TracerProvider:
     """Send every span from now on to the OTLP/HTTP receiver at endpoint, in batches.
 
@@ -101,16 +111,17 @@ def start_tracing(endpoint: str) -> TracerProvider:
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
     except ImportError as err:
         raise TracingPackagesMissingError(
-            "[tracing] endpoint is set in src/sunstone/config/mcp_server.toml, but the "
+            f"[tracing] endpoint is set in {MCP_SERVER_SETTINGS_PATH}, but the "
             f"packages that send traces are not installed. Install them with {INSTALL_COMMAND}, "
             "or empty the setting to turn tracing off."
         ) from err
-    provider = TracerProvider(resource=Resource.create({"service.name": SERVICE_NAME}))
+    service = service_name()
+    provider = TracerProvider(resource=Resource.create({"service.name": service}))
     provider.add_span_processor(
         BatchSpanProcessor(OTLPSpanExporter(endpoint=traces_url(endpoint)))
     )
     trace_api.set_tracer_provider(provider)
-    logger.info("Sending traces to %s as service %s.", traces_url(endpoint), SERVICE_NAME)
+    logger.info("Sending traces to %s as service %s.", traces_url(endpoint), service)
     return provider
 
 

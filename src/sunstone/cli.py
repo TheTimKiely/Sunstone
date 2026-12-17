@@ -13,6 +13,7 @@ import typer
 from sunstone import billing_status
 from sunstone.config import (
     GCP_CONFIG_PATH,
+    LOCAL_DATA_DIR,
     PROVIDER_CONFIG_PATH,
     REPO_ROOT,
     Settings,
@@ -240,7 +241,11 @@ def example_advance_command(
         from sunstone.provenance import load_provenance_events
 
         settings = Settings.from_env()
-        now = pd.Timestamp(through) + pd.Timedelta(days=1) if through else pd.Timestamp.now(tz=UTC).tz_localize(None)
+        now = (
+            pd.Timestamp(through) + pd.Timedelta(days=1)
+            if through
+            else pd.Timestamp.now(tz=UTC).tz_localize(None)
+        )
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
         result = advance_company(
             settings.raw_data_dir, settings.prepared_data_dir, provenance_run, now
@@ -366,9 +371,7 @@ def allocation_coverage_command(
                     share = coverage[f"{label} share"]
                     share_text = f"{share:.1%}" if share is not None else "n/a"
                     parts.append(f"{label.lower()} {coverage[label]:,.2f} ({share_text})")
-                parts.append(
-                    f"shared platform {coverage['Shared platform (part of rule)']:,.2f}"
-                )
+                parts.append(f"shared platform {coverage['Shared platform (part of rule)']:,.2f}")
                 typer.echo("; ".join(parts))
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
@@ -1445,7 +1448,7 @@ def sync_gcp_billing_command(
         metavar="YYYY-MM",
         help="The invoice billing month. Default: the current month (UTC).",
     ),
-    output_dir: Path = typer.Option(REPO_ROOT / "data/local/billing-audits", "--output-dir"),
+    output_dir: Path = typer.Option(LOCAL_DATA_DIR / "billing-audits", "--output-dir"),
     billing_project: str | None = typer.Option(None, "--billing-project"),
     focus_table: str | None = typer.Option(None, "--focus-table"),
     maximum_bytes_billed: int = typer.Option(
@@ -1490,11 +1493,11 @@ def sync_gcp_usage_command(
         help="Also collect application evidence and Cloud Monitoring metrics.",
     ),
     usage_root: Path = typer.Option(
-        REPO_ROOT / "data/local/gcp-workloads",
+        LOCAL_DATA_DIR / "gcp-workloads",
         "--usage-root",
         help="Local application evidence, read only with --telemetry.",
     ),
-    output_dir: Path = typer.Option(REPO_ROOT / "data/local/usage-audits", "--output-dir"),
+    output_dir: Path = typer.Option(LOCAL_DATA_DIR / "usage-audits", "--output-dir"),
     billing_project: str | None = typer.Option(
         None, "--billing-project", help="Project hosting provider cost-and-usage exports."
     ),

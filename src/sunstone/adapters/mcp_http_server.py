@@ -40,6 +40,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import sunstone
 from sunstone import tracing
+from sunstone.config import INSTALL_ROOT, title_for_install
 from sunstone.data_access.sunstone_data import SunstoneData
 from sunstone.logging_setup import (
     MCP_HTTP_CLEF_FILE_NAME,
@@ -335,12 +336,27 @@ def _as_call_tool_result(converted: Any) -> CallToolResult:
     return CallToolResult(content=converted)
 
 
-def create_server(data: SunstoneData, results: CallResultsFile | None = None) -> FastMCP:
+def server_instructions(install_name: str | None) -> str:
+    """What the model is told when it connects: first, for a named install, whose data this
+    server holds, since one client can connect to several installs."""
+    if not install_name:
+        return SERVER_INSTRUCTIONS
+    return (
+        f"This Sunstone install holds one company's data: {install_name}.\n{SERVER_INSTRUCTIONS}"
+    )
+
+
+def create_server(
+    data: SunstoneData,
+    results: CallResultsFile | None = None,
+    install_name: str | None = None,
+) -> FastMCP:
     """The MCP server, reading Sunstone's data through data. With results, it keeps what each
-    call returned there (CallLog)."""
+    call returned there (CallLog). With install_name, its name and instructions name the
+    company."""
     server = FastMCP(
-        SERVER_NAME,
-        instructions=SERVER_INSTRUCTIONS,
+        title_for_install(SERVER_NAME, install_name),
+        instructions=server_instructions(install_name),
         mask_error_details=False,
     )
     server.add_middleware(CallLog(results))
@@ -713,13 +729,15 @@ Explain our AI bill for {month} to {reader} who is not technical.
 
 
 def create_app(
-    data: SunstoneData | None = None, results: CallResultsFile | None = None
+    data: SunstoneData | None = None,
+    results: CallResultsFile | None = None,
+    install_name: str | None = None,
 ) -> Starlette:
     """The ASGI app serving the MCP server at /mcp. With no data given, it reads PostgreSQL
     (DATABASE_URL), every session read-only. With results, it keeps what each call returned."""
     if data is None:
         data = postgres_data()
-    return create_server(data, results).http_app(path=MCP_PATH)
+    return create_server(data, results, install_name).http_app(path=MCP_PATH)
 
 
 # --------------------------------------------------------------------------------------------
@@ -741,6 +759,7 @@ class ServeHttpSettings:
     log_format: str  # "text" or "json" (Seq's CLEF), from [logging] format
     tracing_endpoint: str | None  # from [tracing] endpoint
     keep_results: bool = True  # from [logging] keep_results
+    install_name: str | None = None  # SUNSTONE_INSTALL_NAME, from the install's .env
 
     @property
     def log_file(self) -> Path:
@@ -758,11 +777,13 @@ def serve_http_settings() -> ServeHttpSettings:
     that is not valid raises ValueError, before anything is served."""
     from sunstone.config import Settings
 
+    settings = Settings.from_env()
     return ServeHttpSettings(
-        log_dir=Settings.from_env().log_dir,
+        log_dir=settings.log_dir,
         log_format=mcp_server_log_format(),
         tracing_endpoint=tracing.tracing_endpoint(),
         keep_results=mcp_server_keeps_results(),
+        install_name=settings.install_name,
     )
 
 
@@ -784,13 +805,19 @@ def app_for_serve_http() -> ASGIApp:
         log_format=MCP_HTTP_LOG_FORMAT,
         file_formatter=ClefFormatter() if as_json else None,
     )
+    logger.info(
+        "Serving the install in %s%s.",
+        INSTALL_ROOT,
+        f" ({settings.install_name})" if settings.install_name else "",
+    )
+    check_database_is_up_to_date()
     if settings.results_file is None:
         logger.info("Not keeping what calls return: [logging] keep_results is false.")
         results = None
     else:
         logger.info("Keeping what each call returns in %s.", settings.results_file)
         results = CallResultsFile(settings.results_file)
-    app = create_app(results=results)
+    app = create_app(results=results, install_name=settings.install_name)
     if settings.tracing_endpoint is None:
         return app
     return SendTracesOnShutdown(app, tracing.start_tracing(settings.tracing_endpoint))
@@ -815,6 +842,20 @@ class SendTracesOnShutdown:
             await send(message)
 
         await self.app(scope, receive, send_after_traces)
+
+
+def check_database_is_up_to_date() -> None:
+    """Log a warning at start-up naming any SQL files the database has not applied. A
+    database that can't be reached is logged and does not stop the server: each call then
+    reports the error itself, as before this check existed."""
+    import psycopg
+
+    from sunstone.db import check_for_pending_migrations
+
+    try:
+        check_for_pending_migrations()
+    except psycopg.Error:
+        logger.exception("Could not check which SQL files the database has applied.")
 
 
 def postgres_data() -> SunstoneData:

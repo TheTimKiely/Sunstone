@@ -4,9 +4,13 @@ Two sources:
 
 - Environment variables, optionally from .env: the database connection and
   local folders (``Settings``).
-- config.toml in the repository root: where each provider's billing export
-  lives (``AwsDataExportSettings`` and ``GcpBillingExportSettings``).
+- config.toml: where each provider's billing export lives
+  (``AwsDataExportSettings`` and ``GcpBillingExportSettings``).
   config.example.toml is the tracked template.
+
+Both, with the data and logs folders and the company's own settings files, belong to an
+install. SUNSTONE_INSTALL_DIR names the install's folder; when it is not set, the install is
+the repository itself, as it always was (docs/separate_installs_plan.md).
 
 Credentials are in neither. AWS uses a named profile and Google Cloud uses
 the gcloud application-default login.
@@ -22,21 +26,56 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_LOG_DIR = REPO_ROOT / "logs"
-DEFAULT_PROVENANCE_EVENTS_PATH = REPO_ROOT / "data" / "provenance" / "events.jsonl"
+INSTALL_DIR_VARIABLE = "SUNSTONE_INSTALL_DIR"
+# Settings files bundled with the code: the repository install's own copies.
+PACKAGE_SETTINGS_DIR = Path(__file__).resolve().parent / "config"
+
+
+def _install_dir_from_env() -> Path | None:
+    """The install folder SUNSTONE_INSTALL_DIR names, or None for the repository install.
+
+    Read once, when this module is imported: an install is chosen when a program starts
+    (by its launcher or dekit.yaml), never from .env, whose location depends on it.
+    """
+    value = os.getenv(INSTALL_DIR_VARIABLE, "").strip()
+    if not value:
+        return None
+    install_dir = Path(value).expanduser().resolve()
+    if not install_dir.is_dir():
+        raise RuntimeError(
+            f"{INSTALL_DIR_VARIABLE} names a folder that does not exist: {install_dir}"
+        )
+    return install_dir
+
+
+# The install folder, or None when this process serves the repository install.
+INSTALL_DIR = _install_dir_from_env()
+# Where this install keeps .env, config.toml, data/ and logs/.
+INSTALL_ROOT = INSTALL_DIR or REPO_ROOT
+# Where this install keeps its company's settings files: allocation_rules.toml,
+# everyday_names.toml, mcp_server.toml and gcp_config.json. An install folder holds its own
+# and never falls back to the code's copies, which describe the repository install's company.
+INSTALL_SETTINGS_DIR = INSTALL_DIR or PACKAGE_SETTINGS_DIR
+
+DEFAULT_LOG_DIR = INSTALL_ROOT / "logs"
+DEFAULT_PROVENANCE_EVENTS_PATH = INSTALL_ROOT / "data" / "provenance" / "events.jsonl"
 # Provider files exactly as downloaded, never changed afterwards.
-DEFAULT_RAW_DATA_DIR = REPO_ROOT / "data" / "raw"
+DEFAULT_RAW_DATA_DIR = INSTALL_ROOT / "data" / "raw"
 # Files derived from the raw files, in the form the loader reads.
-DEFAULT_PREPARED_DATA_DIR = REPO_ROOT / "data" / "prepared"
+DEFAULT_PREPARED_DATA_DIR = INSTALL_ROOT / "data" / "prepared"
+# Workload request logs, billing and usage audits, and price snapshots.
+LOCAL_DATA_DIR = INSTALL_ROOT / "data" / "local"
 # The UTC download time as it appears in raw file and folder names, such as 20261117T180529Z.
 DOWNLOAD_TIME_FORMAT = "%Y%m%dT%H%M%SZ"
-PROVIDER_CONFIG_PATH = REPO_ROOT / "config.toml"
+PROVIDER_CONFIG_PATH = INSTALL_ROOT / "config.toml"
 # Google Cloud project, Pub/Sub, storage and model settings for the GCP workload,
-# the sync gcp commands and the pricing command. Bundled with the package.
-GCP_CONFIG_PATH = Path(__file__).resolve().parent / "config" / "gcp_config.json"
+# the sync gcp commands and the pricing command.
+GCP_CONFIG_PATH = INSTALL_SETTINGS_DIR / "gcp_config.json"
+# Database connections. In an install folder they come only from the folder's .env.
+CONNECTION_VARIABLES = ("DATABASE_URL", "SUNSTONE_MCP_DATABASE_URL")
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +92,9 @@ class Settings:
     # The MCP server's run_read_only_query tool runs SQL that an AI model wrote, so it never
     # uses DATABASE_URL, whose role can usually change and drop tables. See docs/MCP_SERVER.md.
     mcp_database_url: str | None = None
+    # The company this install serves, as every screen names it, such as "Demo company".
+    # None for an install with no name: the screens then look as they always did.
+    install_name: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -63,7 +105,7 @@ class Settings:
         """
         # DATA FLOW step 3 (both): .env supplies DATABASE_URL (used at step 8 and 9) and the
         # data folders. config.toml's [aws] and [gcp] sections are read by the loaders below.
-        load_dotenv(REPO_ROOT / ".env")
+        _load_env_file()
         return cls(
             database_url=os.getenv("DATABASE_URL"),
             sql_dir=_path_from_env("SUNSTONE_SQL_DIR", REPO_ROOT / "sql"),
@@ -76,14 +118,44 @@ class Settings:
                 "SUNSTONE_PREPARED_DATA_DIR", DEFAULT_PREPARED_DATA_DIR
             ),
             mcp_database_url=os.getenv("SUNSTONE_MCP_DATABASE_URL"),
+            install_name=os.getenv("SUNSTONE_INSTALL_NAME", "").strip() or None,
         )
 
     def require_database_url(self) -> str:
         if not self.database_url:
             raise RuntimeError(
-                "DATABASE_URL is not set. Copy .env.example to .env or export DATABASE_URL."
+                f"DATABASE_URL is not set. Copy .env.example to {INSTALL_ROOT / '.env'}"
+                + (" and fill it in." if INSTALL_DIR else " or export DATABASE_URL.")
             )
         return self.database_url
+
+
+def title_for_install(title: str, install_name: str | None) -> str:
+    """A screen's title, naming the install's company when it has a name."""
+    return f"{title} ({install_name})" if install_name else title
+
+
+def _load_env_file() -> None:
+    """Load the install's .env into the environment.
+
+    For the repository install, a variable already set in the environment wins, as usual. In
+    an install folder, a database connection already set in the environment must equal the
+    folder's: otherwise a terminal left set up for one company would open another company's
+    database.
+    """
+    env_path = INSTALL_ROOT / ".env"
+    if INSTALL_DIR is not None:
+        file_values = dotenv_values(env_path) if env_path.exists() else {}
+        for name in CONNECTION_VARIABLES:
+            in_environment = os.getenv(name)
+            if in_environment is not None and in_environment != file_values.get(name):
+                # Neither value is shown: connection strings can hold passwords.
+                raise RuntimeError(
+                    f"{name} is set in this terminal and is not the same as in {env_path}. "
+                    f"An install folder takes its database only from its own .env. Clear it "
+                    f"with Remove-Item Env:{name}, then run the command again."
+                )
+    load_dotenv(env_path)
 
 
 def _path_from_env(variable_name: str, default: Path) -> Path:
@@ -240,8 +312,8 @@ def _read_config_section(
     may_be_blank = may_be_blank or set()
     if not config_path.exists():
         raise FileNotFoundError(
-            f"Missing {config_path}. Copy config.example.toml to config.toml in the "
-            "repository root and fill in your own values."
+            f"Missing {config_path}. Copy config.example.toml to config.toml in "
+            f"{config_path.parent} and fill in your own values."
         )
     try:
         # utf-8-sig also accepts a file saved with a byte-order mark by a Windows editor.

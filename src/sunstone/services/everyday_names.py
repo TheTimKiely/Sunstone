@@ -18,16 +18,16 @@ import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
 
 import pandas as pd
 from pydantic import BaseModel, Field
 
+from sunstone.config import INSTALL_SETTINGS_DIR
 from sunstone.services.input_errors import InputNotUnderstoodError
 
 logger = logging.getLogger(__name__)
 
-EVERYDAY_NAMES_PATH = Path(__file__).resolve().parents[1] / "config" / "everyday_names.toml"
+EVERYDAY_NAMES_PATH = INSTALL_SETTINGS_DIR / "everyday_names.toml"
 # How alike a misspelling must be to a name to be offered (difflib's ratio, 0 to 1).
 CLOSE_MATCH_CUTOFF = 0.75
 _NOT_A_NAME_CHARACTER = re.compile(r"[^a-z0-9&]+")

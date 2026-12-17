@@ -34,6 +34,8 @@ from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from sunstone.config import INSTALL_SETTINGS_DIR
+
 PACKAGE_LOGGER_NAME = "sunstone"
 LOG_FILE_NAME = "sunstone.log"
 # Start a new log file after about 5 MB and keep the five most recent
@@ -52,7 +54,7 @@ MCP_HTTP_LOG_FORMAT = (
 NO_REQUEST_ID = "-"
 # In JSON mode the server writes Seq's Compact Log Event Format (CLEF) to this file instead.
 MCP_HTTP_CLEF_FILE_NAME = "sunstone_mcp_http.clef"
-MCP_SERVER_SETTINGS_PATH = Path(__file__).resolve().parent / "config" / "mcp_server.toml"
+MCP_SERVER_SETTINGS_PATH = INSTALL_SETTINGS_DIR / "mcp_server.toml"
 LOG_FORMATS = ("text", "json")
 # Python's level names as Seq names them in CLEF's @l.
 SEQ_LEVELS = {

@@ -1,0 +1,8 @@
+# Allocation rules for this install: how a charge without a division tag is attributed to the
+# organization. A charge's own tags win; a charge without them takes the first rule that
+# matches it, lowest priority number first; a charge that matches nothing is Untagged.
+#
+# Empty to start with: every untagged charge is reported as Untagged. The fields, and an
+# example of each, are in src/sunstone/config/allocation_rules.toml in the repository.
+#
+# Load or reload with:  .\sunstone-<install>.bat allocation load-rules

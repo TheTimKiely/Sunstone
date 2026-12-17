@@ -1,0 +1,26 @@
+# Settings for the answers Sunstone's services give, whichever adapter shows them.
+
+[next_steps]
+# Suggest finding out why spend changed when it rose by more than this share against the
+# previous period of the same length: 0.10 is 10%.
+spend_rise_threshold = 0.10
+
+[logging]
+# How the HTTP MCP server (sunstone mcp serve-http) writes its log. Restart it after a change.
+# "text": logs/sunstone_mcp_http.log, one readable line per message.
+# "json": logs/sunstone_mcp_http.clef, one JSON event per line in Seq's format (CLEF), for
+#         loading into Seq. The console stays text either way.
+format = "text"
+# Keep what each call returned, as the client received it, in
+# logs/sunstone_mcp_http.results.jsonl, for the MCP activity viewer. It holds the answers,
+# billing figures included; logs/ stays out of git. false turns it off. Restart after a change.
+keep_results = true
+
+[tracing]
+# Where the HTTP MCP server sends OpenTelemetry traces (OTLP over HTTP), such as
+# "http://localhost:4318" for Jaeger. Empty turns tracing off. Restart the server after a
+# change. Needs the optional packages: pip install -e ".[tracing]".
+endpoint = ""
+# Where the MCP activity viewer opens a call's trace: Jaeger's page. Empty means
+# "http://localhost:16686".
+viewer_url = "http://localhost:16686"

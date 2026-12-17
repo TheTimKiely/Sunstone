@@ -23,9 +23,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from sunstone.config import INSTALL_SETTINGS_DIR
+
 logger = logging.getLogger(__name__)
 
-ALLOCATION_RULES_PATH = Path(__file__).resolve().parent / "config" / "allocation_rules.toml"
+ALLOCATION_RULES_PATH = INSTALL_SETTINGS_DIR / "allocation_rules.toml"
 
 RULE_FIELDS = (
     "allocation_rule_id",

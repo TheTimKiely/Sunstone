@@ -36,8 +36,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from sunstone.config import (
+    LOCAL_DATA_DIR,
     PROVIDER_CONFIG_PATH,
-    REPO_ROOT,
     Settings,
     load_aws_workload_settings,
 )
@@ -62,7 +62,7 @@ MAXIMUM_PARALLEL_REQUESTS = 8
 REQUEST_TIMEOUT_SECONDS = 30
 DEFAULT_SEED = 20261124  # a fixed seed makes the same --count send the same emails
 SAMPLE_EMAILS_PATH = Path(__file__).resolve().parent / "sample_emails.json"
-DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "local" / "aws-workloads"
+DEFAULT_OUTPUT_DIR = LOCAL_DATA_DIR / "aws-workloads"
 REQUEST_LOG_NAME = "requests.jsonl"
 
 

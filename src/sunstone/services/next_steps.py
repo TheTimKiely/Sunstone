@@ -25,13 +25,12 @@ import functools
 import logging
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
 
+from sunstone.logging_setup import MCP_SERVER_SETTINGS_PATH
 from sunstone.metric_core.results import EvidenceGrade, NextStep
 
 logger = logging.getLogger(__name__)
 
-MCP_SERVER_SETTINGS_PATH = Path(__file__).resolve().parents[1] / "config" / "mcp_server.toml"
 MINIMUM_STEPS = 2
 MAXIMUM_STEPS = 3
 

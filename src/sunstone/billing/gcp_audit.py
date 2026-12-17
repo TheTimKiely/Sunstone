@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from sunstone.config import GCP_CONFIG_PATH, REPO_ROOT, Settings
+from sunstone.config import GCP_CONFIG_PATH, LOCAL_DATA_DIR, Settings
 from sunstone.focus_dataset import (
     GCP_NATIVE_PROFILE,
     focus_csv_text,
@@ -313,9 +313,9 @@ def sync_gcp(
     *,
     config_path: Path = DEFAULT_CONFIG,
     period: str | None = None,
-    # Anchored to the repository, not the current folder, so audits never land inside src/.
-    usage_root: Path = REPO_ROOT / "data/local/gcp-workloads",
-    output_root: Path = REPO_ROOT / "data/local/billing-audits",
+    # Anchored to the install folder, not the current folder, so audits never land inside src/.
+    usage_root: Path = LOCAL_DATA_DIR / "gcp-workloads",
+    output_root: Path = LOCAL_DATA_DIR / "billing-audits",
     billing_project: str | None = None,
     focus_table: str | None = None,
     maximum_bytes_billed: int = 1_000_000_000,

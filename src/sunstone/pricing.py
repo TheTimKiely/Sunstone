@@ -14,9 +14,9 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from sunstone.billing.gcp_audit import period_bounds
-from sunstone.config import REPO_ROOT
+from sunstone.config import LOCAL_DATA_DIR, REPO_ROOT
 
-PRICE_ROOT = REPO_ROOT / "data/local/pricing"
+PRICE_ROOT = LOCAL_DATA_DIR / "pricing"
 BINDINGS = REPO_ROOT / "src/sunstone/config/gcp_token_meters.json"
 SOURCE_URL = "https://cloudbilling.googleapis.com/v1/services/{service}/skus"
 ID = re.compile(r"[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}")
@@ -43,8 +43,8 @@ def requested_skus(project: str, period: str, source: Path | None = None) -> dic
     paths = (
         [source]
         if source
-        else list((REPO_ROOT / "data/local/billing-audits").glob("*/provider-focus.csv"))
-        + list((REPO_ROOT / "data/local/usage-audits").glob("*/provider-focus.csv"))
+        else list((LOCAL_DATA_DIR / "billing-audits").glob("*/provider-focus.csv"))
+        + list((LOCAL_DATA_DIR / "usage-audits").glob("*/provider-focus.csv"))
     )
     paths = sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True)
     selected: dict[str, set[str]] = {}

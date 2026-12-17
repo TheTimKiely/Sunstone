@@ -65,7 +65,8 @@ Install Sunstone:
 pip install -e ".[dev]"
 ```
 
-Copy `.env.example` to `.env` and adjust `DATABASE_URL` if necessary.
+Copy `.env.example` to `.env` and adjust `DATABASE_URL` if necessary. The repository is
+Sunstone's first install; [Another company](#another-company-one-install-each) adds more.
 
 ### 3. Initialize the database
 
@@ -385,6 +386,40 @@ Connect Claude to it:
 `docs/mcp_test_questions.md` lists 30 questions a CFO or team lead might ask, each with the
 tool it should lead to, for checking the model's tool choices by hand.
 
+## Another company: one install each
+
+Each company gets its own **install**: a folder, a database and three ports of its own, all
+running this repository's code. `SUNSTONE_INSTALL_DIR` names the folder; when it is not set,
+the install is the repository itself, as before. There is no tenant chooser: the install you
+start decides the company. [docs/separate_installs_plan.md](docs/separate_installs_plan.md)
+explains the design.
+
+An install folder holds `.env` (database and the company's name), `config.toml` and
+`gcp_config.json` (its cloud accounts, if any), `allocation_rules.toml`, `everyday_names.toml`,
+`mcp_server.toml`, `dekit.yaml`, a launcher, and its own `data\` and `logs\`. A file missing
+from the folder stops the command that needs it: an install never borrows another's settings.
+
+To add one, such as the demo:
+
+1. Copy `install_template\` to the new folder, such as `C:\SunstoneTenants\demo`. Rename
+   `.env.example` to `.env` and `sunstone-INSTALL.bat` to `sunstone-demo.bat`, then replace
+   the `<...>` placeholders, and choose three free ports.
+2. Create its login and database. The script asks for the new login's password and writes
+   the connection to the folder's `.env`:
+
+   ```powershell
+   .venv\Scripts\python.exe scripts\create_install_database.py C:\SunstoneTenants\demo sunstone_demo
+   ```
+
+3. In the install folder: `.\sunstone-demo.bat db init`, then load its data (for the example
+   company, copy `data\raw\synthetic\company.json` and run `.\sunstone-demo.bat example
+   advance`).
+4. `dekit up` in the install folder, then connect Claude Code:
+   `claude mcp add --transport http sunstone-demo http://localhost:8100/mcp`
+
+After a code update, run `db init` in every install: the dashboard and the MCP server warn at
+start-up about SQL files a database has not applied.
+
 ## FOCUS conversion
 
 For complete provider billing imports, schema validation, Google FOCUS exports,
@@ -434,6 +469,7 @@ Sunstone/
 ├── README.md
 ├── pyproject.toml
 ├── .env.example             # template for .env (DATABASE_URL)
+├── install_template/        # the files of a new install folder, one per company
 ├── config.example.toml      # template for config.toml (provider billing exports)
 ├── docs/                    # ARCHITECTURE.md, PROVIDER_BILLING.md, glossary.md and more
 ├── sql/                     # migrations, applied in order by `sunstone db init`

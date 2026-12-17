@@ -104,8 +104,9 @@ In the app, open Settings, then Developer, then Edit Config. That opens
 }
 ```
 
-No settings go in this file: the server reads `.env` from the repository root, as every
-`sunstone` command does. Quit the app fully and reopen it. Then ask, for example: "Using
+No settings go in this file: the server reads `.env` from the install folder, as every
+`sunstone` command does: the repository root, unless `SUNSTONE_INSTALL_DIR` names another
+(README, "Another company"). Quit the app fully and reopen it. Then ask, for example: "Using
 Sunstone, what did each AI service cost per day in October 2026, as effective cost?"
 
 ## Controls: how far to trust an answer

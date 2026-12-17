@@ -17,8 +17,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_CONFIG = REPO_ROOT / "src/sunstone/config/gcp_config.json"
+from sunstone.config import GCP_CONFIG_PATH, LOCAL_DATA_DIR
+
+DEFAULT_CONFIG = GCP_CONFIG_PATH
 MAX_INPUT_BYTES = 32 * 1024
 TABLE_NAME = "lab_ai_requests_v1"
 USE_CASE = "UC-COMPLAINT-TRIAGE"
@@ -679,7 +680,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Use local UTF-8 .txt files instead of built-in mock documents",
     )
-    parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "data/local/gcp-workloads")
+    parser.add_argument("--output-dir", type=Path, default=LOCAL_DATA_DIR / "gcp-workloads")
     parser.add_argument("--model")
     parser.add_argument(
         "--location",
