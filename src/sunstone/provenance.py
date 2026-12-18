@@ -45,8 +45,8 @@ EVENT_TYPES = (
     "transformation",
     "calculation",
 )
-# Where data comes from: a cloud provider, or "sunstone" for data Sunstone generated.
-PROVIDERS = ("aws", "gcp", "sunstone")
+# Where data comes from: a cloud or AI provider, or "sunstone" for data Sunstone generated.
+PROVIDERS = ("aws", "gcp", "anthropic", "openai", "sunstone")
 STATUSES = ("success", "failure")
 BILLING_PERIOD_PATTERN = re.compile(r"\d{4}-(0[1-9]|1[0-2])")  # a billing month, YYYY-MM
 
@@ -174,6 +174,9 @@ PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {
     "aws-focus:": "aws",
     "gcp-focus:": "gcp",
     "aws-cloudwatch:": "aws",
+    # `sunstone billing download anthropic|openai` (billing/anthropic_costs.py, openai_costs.py)
+    "anthropic-": "anthropic",
+    "openai-": "openai",
     "sunstone-example:": "sunstone",  # `sunstone example load` (example_company.py)
 }
 # The events that can have written a file the loader reads: a download, a transformation, or

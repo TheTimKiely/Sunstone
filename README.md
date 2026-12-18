@@ -143,6 +143,7 @@ sunstone billing download aws --help
 | `sample load` | Load all three sample files | `sunstone sample load` |
 | `billing download aws` | Download one billing month of the AWS Data Exports FOCUS export from S3 and loads it into PostgreSQL | `sunstone billing download aws --billing-period 2026-11` |
 | `billing download gcp` | Download one billing month of Google Cloud's FOCUS billing export from BigQuery and loads it into PostgreSQL | `sunstone billing download gcp --billing-period 2026-11` |
+| `billing download anthropic` / `openai` | Download one billing month of Anthropic's or OpenAI's cost and token usage from its admin API, convert the cost to FOCUS 1.2 rows, and load both (see [AI provider costs](#ai-provider-costs-anthropic-and-openai)) | `sunstone billing download anthropic --billing-period 2026-11` |
 | `billing load` | Load one provider FOCUS file into PostgreSQL, replacing that month's earlier rows. For a downloaded file the name is enough; files from elsewhere need `--focus-version`, `--source-system` and `--snapshot-key` | `sunstone billing load <csv>` |
 | `billing check` | Check that each loaded billing month is current, complete and invoiced; prints BilledCost to compare with the provider's console | `sunstone billing check` |
 | `billing sync gcp` | Audit and download Google Cloud billing in one step; `--ingest` also loads it | `sunstone billing sync gcp --billing-period 2026-11 --ingest` |
@@ -158,7 +159,7 @@ sunstone billing download aws --help
 | `contract extract` | Extract a vendor contract's contract period, billing terms and price per service with the Claude API, accepting only facts that obey the contract ontology and quote the contract exactly (see [Contract extraction](docs/CONTRACT_EXTRACTION.md)) | `sunstone contract extract order_form.pdf --output data/contracts/vendor.json` |
 | `mcp serve` | Let an AI assistant such as the Claude desktop app read Sunstone's data and metrics over MCP; the app starts it (see [the MCP server guide](docs/MCP_SERVER.md)) | `sunstone mcp serve` |
 
-The two `billing download` commands share their options and behaviour; only the
+The `billing download aws` and `gcp` commands share their options and behaviour; only the
 source (and its own settings) differ:
 
 | Option | Meaning |
@@ -193,7 +194,28 @@ With `--no-load`, each command only saves the files and prints a short
 If the download succeeds but loading fails (for example, PostgreSQL is not
 running), the files stay saved and the command says how to load them later.
 
-Both commands log plain-sentence progress to the console and to
+### AI provider costs: Anthropic and OpenAI
+
+Neither provider has a FOCUS export, so `sunstone billing download anthropic` and
+`sunstone billing download openai` read each one's admin API instead: cost by day, and
+token and request counts by day and model. The answers are saved under
+`data/raw/<provider>/<month>/`; the costs are converted into FOCUS 1.2 rows beside them
+(marked as converted by Sunstone in their metadata file) and loaded like any bill, and
+the token counts go into `sunstone.provider_usage_metric`.
+
+1. Put `ANTHROPIC_ADMIN_KEY` and `OPENAI_ADMIN_KEY` in the install's `.env`. An
+   Anthropic Admin key needs a Claude Console organization.
+2. For OpenAI, add the `[openai]` section with your `organization_id` to `config.toml`
+   (see `config.example.toml`).
+3. Download one month at a time, such as `--billing-period 2026-11`. The current month
+   runs to the start of today. Downloading a month again replaces its earlier load.
+
+The cost is the API's cost after discounts and before credits (BilledCost, EffectiveCost
+and ContractedCost); its list-price cost is ListCost. Credits and prepaid balances are not
+in these APIs, so the figures may not match an invoice. Claude Pro and Max subscriptions
+are not included.
+
+All the download commands log plain-sentence progress to the console and to
 `logs/sunstone.log`, and record provenance events (what was retrieved, from
 where, to where, how many rows) in `data/provenance/events.jsonl`. See
 [Provider billing ingestion](docs/PROVIDER_BILLING.md) for setup, permissions,
@@ -514,6 +536,9 @@ Sunstone/
 │   ├── billing/
 │   │   ├── aws_focus.py     # `billing download aws`
 │   │   ├── gcp_focus.py     # `billing download gcp`
+│   │   ├── anthropic_costs.py # `billing download anthropic`
+│   │   ├── openai_costs.py  # `billing download openai`
+│   │   ├── vendor_api.py    # what those two share
 │   │   └── gcp_audit.py     # `usage sync gcp` and `billing sync gcp`
 │   ├── config/              # GCP project, allocation rules and token meter settings
 │   └── schemas/             # bundled FOCUS column catalog

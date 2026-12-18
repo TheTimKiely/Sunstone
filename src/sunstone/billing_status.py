@@ -53,7 +53,12 @@ OK = "OK"
 ATTENTION = "Attention"
 INFO = "Info"
 
-PROVIDER_LABELS = {"aws": "AWS", "gcp": "Google Cloud"}
+PROVIDER_LABELS = {
+    "aws": "AWS",
+    "gcp": "Google Cloud",
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+}
 # Providers usually deliver new charges within 24 to 48 hours, so an open month whose newest
 # loaded charge is older than this probably has newer charges waiting.
 NEWER_DATA_EXPECTED_AFTER = timedelta(days=2)
@@ -486,6 +491,10 @@ def local_billing_files(provider: str, billing_period: str, settings: Settings) 
         from sunstone.billing import gcp_focus
 
         return gcp_focus.landed_files(settings.raw_data_dir, billing_period)
+    if provider in ("anthropic", "openai"):
+        # The FOCUS files converted from each download (billing/vendor_api.save_month).
+        folder = settings.raw_data_dir / provider / billing_period
+        return sorted(folder.glob(f"{provider}-focus_{billing_period}_*.csv"))
     return []
 
 

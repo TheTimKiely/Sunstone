@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 import traceback
 from datetime import UTC, datetime
@@ -20,6 +21,7 @@ from sunstone.config import (
     load_aws_data_export_settings,
     load_aws_usage_settings,
     load_gcp_billing_export_settings,
+    load_openai_settings,
 )
 from sunstone.db import connection, initialize_database
 from sunstone.focus import convert_to_focus, focus_converter_path
@@ -1302,6 +1304,133 @@ def download_gcp_command(
     )
 
 
+# The environment variable holding each AI provider's Admin key, read from the install's .env.
+ADMIN_KEY_VARIABLES = {"anthropic": "ANTHROPIC_ADMIN_KEY", "openai": "OPENAI_ADMIN_KEY"}
+
+
+def _admin_key(provider: str) -> str:
+    variable = ADMIN_KEY_VARIABLES[provider]
+    key = os.environ.get(variable, "").strip()
+    if not key:
+        raise ValueError(f"Set {variable} in this install's .env to an Admin key for {provider}.")
+    return key
+
+
+def _finish_ai_vendor_download(
+    download: Any, display_name: str, billing_period: str, *, load: bool
+) -> None:
+    """Report what an Anthropic or OpenAI download saved, then load its costs and usage."""
+    from sunstone.billing.vendor_api import FOCUS_VERSION
+
+    if download is None:
+        typer.echo(
+            f"No whole day of billing period {billing_period} has passed yet; nothing to "
+            f"download from {display_name}."
+        )
+        raise typer.Exit(code=NOTHING_TO_DOWNLOAD_EXIT_CODE)
+    typer.echo(
+        f"Saved {display_name} billing period {billing_period}: {download.raw_path} "
+        f"({download.usage_row_count:,} usage rows)"
+    )
+    _echo_saved(billing_period, download.focus_csv_path, download.charge_count)
+    source_system = json.loads(download.focus_metadata_path.read_text(encoding="utf-8"))[
+        "SourceSystem"
+    ]
+    if download.charge_count:
+        _load_or_show_load_command(
+            billing_period, download.focus_csv_path, FOCUS_VERSION, source_system, load=load
+        )
+    else:
+        typer.echo(f"No {display_name} costs for billing period {billing_period}; none loaded.")
+    if load and download.usage_row_count:
+        _load_usage_metrics_file(download.raw_path, download.raw_metadata_path, billing_period)
+
+
+@billing_download_app.command("anthropic")
+def download_anthropic_command(
+    billing_period: str | None = BILLING_PERIOD_OPTION,
+    load: bool = typer.Option(
+        True,
+        "--load/--no-load",
+        help="Load the costs into sunstone.fact_cost and the token counts into "
+        "sunstone.provider_usage_metric (the default). --no-load only saves the files.",
+    ),
+) -> None:
+    """Download one billing month of Anthropic cost and token usage, converted to FOCUS.
+
+    Reads Anthropic's Usage and Cost Analytics API with the Admin key in ANTHROPIC_ADMIN_KEY
+    (an Admin key needs a Claude Console organization). Saves the answers under
+    data/raw/anthropic/, converts the costs into FOCUS 1.2 rows beside them, and loads both,
+    replacing the month's earlier load. Cost is after discounts and before credits, so it may
+    not match an invoice. Claude Pro and Max subscriptions are not included. The current
+    month runs to the start of today.
+
+    Exit codes: 0 success, 1 error, 2 nothing to download yet.
+    """
+    billing_period = billing_period or current_billing_period()
+    try:
+        from sunstone.billing import anthropic_costs
+
+        settings = Settings.from_env()
+        download = anthropic_costs.download_month(
+            anthropic_costs.api_client(_admin_key("anthropic")),
+            ProvenanceRun.start(settings.provenance_events_path),
+            settings.raw_data_dir,
+            billing_period,
+            datetime.now(UTC),
+        )
+    except Exception as err:
+        logger.exception("Downloading Anthropic cost and usage failed.")
+        raise typer.Exit(code=1) from err
+    _finish_ai_vendor_download(download, "Anthropic", billing_period, load=load)
+
+
+@billing_download_app.command("openai")
+def download_openai_command(
+    billing_period: str | None = BILLING_PERIOD_OPTION,
+    load: bool = typer.Option(
+        True,
+        "--load/--no-load",
+        help="Load the costs into sunstone.fact_cost and the token counts into "
+        "sunstone.provider_usage_metric (the default). --no-load only saves the files.",
+    ),
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        dir_okay=False,
+        help="Settings file with the \\[openai] organization_id.",
+    ),
+) -> None:
+    """Download one billing month of OpenAI cost and token usage, converted to FOCUS.
+
+    Reads OpenAI's Costs and Completions usage APIs with the Admin key in OPENAI_ADMIN_KEY.
+    The organization ID comes from the [openai] section of config.toml. Saves the answers
+    under data/raw/openai/, converts the costs into FOCUS 1.2 rows beside them, and loads
+    both, replacing the month's earlier load. Credits and prepaid balances are not in the
+    API, so cost may not match an invoice. The current month runs to the start of today.
+
+    Exit codes: 0 success, 1 error, 2 nothing to download yet.
+    """
+    billing_period = billing_period or current_billing_period()
+    try:
+        from sunstone.billing import openai_costs
+
+        organization_id = load_openai_settings(config).organization_id
+        settings = Settings.from_env()
+        download = openai_costs.download_month(
+            openai_costs.api_client(_admin_key("openai")),
+            ProvenanceRun.start(settings.provenance_events_path),
+            settings.raw_data_dir,
+            billing_period,
+            datetime.now(UTC),
+            organization_id=organization_id,
+        )
+    except Exception as err:
+        logger.exception("Downloading OpenAI cost and usage failed.")
+        raise typer.Exit(code=1) from err
+    _finish_ai_vendor_download(download, "OpenAI", billing_period, load=load)
+
+
 @usage_download_app.command("aws")
 def usage_download_aws_command(
     billing_period: str | None = BILLING_PERIOD_OPTION,
@@ -1385,14 +1514,14 @@ def usage_download_aws_command(
 def _load_usage_metrics_file(path: Path, metadata_path: Path, billing_period: str) -> None:
     """Load one usage-metrics download into PostgreSQL and record its file_load event."""
     from sunstone import provider_usage
-    from sunstone.usage.aws_bedrock_metrics import SOURCE_SYSTEM
 
     try:
+        source_system = json.loads(metadata_path.read_text(encoding="utf-8"))["SourceSystem"]
         provenance_run = ProvenanceRun.start(Settings.from_env().provenance_events_path)
         load_event = {
             "source_path": path,
             "destination_table": provider_usage.DESTINATION_TABLE,
-            "source_system": SOURCE_SYSTEM,
+            "source_system": source_system,
             "snapshot_key": billing_month_snapshot_key(billing_period),
             "dataset": provider_usage.DOMAIN,
             "focus_version": None,
@@ -1418,7 +1547,8 @@ def _load_usage_metrics_file(path: Path, metadata_path: Path, billing_period: st
             duration_seconds=time.monotonic() - started,
         )
         typer.echo(
-            f"Loaded {count:,} hourly usage rows into {provider_usage.DESTINATION_TABLE}, "
+            f"Loaded {count:,} {provider_usage.row_period(source_system)} usage rows into "
+            f"{provider_usage.DESTINATION_TABLE}, "
             f"replacing billing period {billing_period}'s earlier rows."
         )
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1

@@ -53,3 +53,8 @@ monthly_budget_usd = "5.00"
 # Amazon Bedrock reports usage to CloudWatch in each region separately. List every
 # region where you use Bedrock. The AWS profile comes from the [aws] section.
 regions = ["us-east-2"]
+
+[openai]
+# `sunstone billing download openai` records this as the FOCUS BillingAccountId. OpenAI's
+# API has no way to look it up: copy it from your organization's settings page (org-...).
+organization_id = "org-your-organization-id"

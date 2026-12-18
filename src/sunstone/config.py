@@ -297,6 +297,28 @@ def load_aws_usage_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> AwsUsag
     return AwsUsageSettings(regions=tuple(regions))
 
 
+@dataclass(frozen=True)
+class OpenAiSettings:
+    """The OpenAI organization whose costs are read, from the [openai] section of config.toml.
+
+    OpenAI's API cannot look up the organization's ID, which FOCUS records as the
+    BillingAccountId, so it is set here. The Admin key comes from OPENAI_ADMIN_KEY in .env.
+    """
+
+    organization_id: str
+
+
+def load_openai_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> OpenAiSettings:
+    """Read the [openai] section of config.toml, failing fast on a missing or invalid setting."""
+    section = _read_config_section(config_path, "openai", expected_types={"organization_id": str})
+    if not section["organization_id"].startswith("org-"):
+        raise ValueError(
+            f"{config_path} [openai] organization_id must be OpenAI's organization ID, which "
+            "starts with org-."
+        )
+    return OpenAiSettings(organization_id=section["organization_id"])
+
+
 def _read_config_section(
     config_path: Path,
     section_name: str,

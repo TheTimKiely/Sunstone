@@ -1,7 +1,8 @@
 """Load provider-reported usage metrics into PostgreSQL.
 
-Provider-reported usage metrics are hourly totals from a provider's monitoring service,
-such as Amazon Bedrock's token counts in CloudWatch. They go into
+Provider-reported usage metrics are totals per hour or day from a provider's monitoring
+service or admin API, such as Amazon Bedrock's hourly token counts in CloudWatch, or
+Anthropic's and OpenAI's daily token counts. They go into
 sunstone.provider_usage_metric, apart from charges (fact_cost) and per-request records
 (fact_ai_usage).
 
@@ -17,7 +18,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from sunstone.usage.aws_bedrock_metrics import usage_rows
+from sunstone.billing import anthropic_costs, openai_costs
+from sunstone.usage import aws_bedrock_metrics
 
 TRANSFORMATION_VERSION = "provider-usage-metric-v1"
 DESTINATION_TABLE = "sunstone.provider_usage_metric"
@@ -55,6 +57,27 @@ INSERT INTO sunstone.provider_usage_metric (
 """
 
 
+# How each source's saved download becomes rows, by the SourceSystem its metadata records.
+USAGE_ROWS_BY_SOURCE_SYSTEM = {
+    aws_bedrock_metrics.SOURCE_SYSTEM: aws_bedrock_metrics.usage_rows,
+    anthropic_costs.USAGE_SOURCE_SYSTEM: anthropic_costs.usage_rows,
+    openai_costs.USAGE_SOURCE_SYSTEM: openai_costs.usage_rows,
+}
+
+
+def row_period(source_system: str) -> str:
+    """How long each row of source_system covers, in a word: CloudWatch's rows are hourly, the
+    AI providers' admin APIs report by day."""
+    return "hourly" if source_system == aws_bedrock_metrics.SOURCE_SYSTEM else "daily"
+
+
+def usage_rows_of(source_system: str, document: dict[str, Any]) -> list[dict[str, Any]]:
+    """The provider_usage_metric rows of one saved download from source_system."""
+    if source_system not in USAGE_ROWS_BY_SOURCE_SYSTEM:
+        raise ValueError(f"No usage reader for the unknown source system {source_system!r}")
+    return USAGE_ROWS_BY_SOURCE_SYSTEM[source_system](document)
+
+
 def ingest_provider_usage_metrics(conn: Any, path: Path, metadata_path: Path) -> int:
     """Load one saved usage-metrics download, replacing its month's earlier rows.
 
@@ -70,7 +93,7 @@ def ingest_provider_usage_metrics(conn: Any, path: Path, metadata_path: Path) ->
     source_sha256 = hashlib.sha256(data).hexdigest()
     if metadata["SourceSha256"] != source_sha256:
         raise ValueError(f"{metadata_path.name} SourceSha256 does not match {path.name}")
-    rows = usage_rows(json.loads(data))
+    rows = usage_rows_of(metadata["SourceSystem"], json.loads(data))
     if metadata["RecordCount"] != len(rows):
         raise ValueError(
             f"{metadata_path.name} records {metadata['RecordCount']} data points, but "
