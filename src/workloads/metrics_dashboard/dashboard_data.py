@@ -35,8 +35,15 @@ logger = logging.getLogger("dashboard_data")
 # How long a read from PostgreSQL is reused before reading again (seconds). Loads happen a few
 # times a day, so a few minutes keeps the pages fast and still current.
 CACHE_SECONDS = 300
-# The default date range: the latest six months with operations data (tasks).
+# The default date range: the latest six months with operations data (tasks), or with bills
+# when there is no operations data.
 DEFAULT_RANGE_MONTHS = 6
+
+NO_OPERATIONS_DATA = (
+    "This needs the company's operations data (its tasks, people and timesheets), and only its "
+    "bills are loaded."
+)
+
 
 DATA_AS_OF_SQL = """
 -- When data was last loaded, per kind of data: the latest ingestion batch.
@@ -124,9 +131,13 @@ def months_with_charges(tables: dict[str, pd.DataFrame]) -> list[pd.Timestamp]:
 
 def default_range(tables: dict[str, pd.DataFrame]) -> tuple[pd.Timestamp, pd.Timestamp]:
     """The latest six months with operations data: later months hold billing data only, and
-    would show spend without the work it paid for."""
-    task_months = company_tables.months_with_tasks(tables)
-    return task_months[-DEFAULT_RANGE_MONTHS:][0], task_months[-1]
+    would show spend without the work it paid for. With no operations data at all, the
+    latest six months with bills."""
+    if company_tables.has_operations_data(tables):
+        months = company_tables.months_with_tasks(tables)
+    else:
+        months = months_with_charges(tables)
+    return months[-DEFAULT_RANGE_MONTHS:][0], months[-1]
 
 
 def spend_tables(filters: Filters) -> dict[str, pd.DataFrame]:

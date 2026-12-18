@@ -32,6 +32,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from .config import DOWNLOAD_TIME_FORMAT
 from .focus_dataset import focus_csv_bytes, validate_focus_data
 from .provenance import (
     ProvenanceRun,
@@ -395,8 +396,35 @@ def workload_id_for(use_case_id: str) -> str:
     return f"WL-{use_case_id}"
 
 
-def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, _: Any) -> int:
+def load_use_cases(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
     """Upsert use cases and one AI workload each. dim_use_case has no ingestion batch column."""
+    records = _upsert_use_cases(conn, rows)
+    return _insert_rows(
+        conn,
+        """
+        INSERT INTO sunstone.dim_ai_workload (workload_id, use_case_id, name, provider)
+        VALUES (%(workload_id)s, %(use_case_id)s, %(ai_tool)s, %(provider)s)
+        ON CONFLICT (workload_id) DO UPDATE SET
+            use_case_id = EXCLUDED.use_case_id,
+            name = EXCLUDED.name,
+            provider = EXCLUDED.provider,
+            updated_at = now()
+        """,
+        records,
+    )
+
+
+def load_use_cases_without_workloads(
+    conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, _: Any
+) -> int:
+    """Upsert use cases alone: their AI workloads are the example company's AI vendor, which a
+    company with real bills does not use."""
+    return len(_upsert_use_cases(conn, rows))
+
+
+def _upsert_use_cases(conn: Any, rows: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """Upsert use_cases.csv's rows into dim_use_case; returns the records, with the workload
+    each use case's AI tool becomes."""
     records = [
         {
             "use_case_id": row["use_case_id"],
@@ -407,7 +435,9 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
             "value_unit": row["value_unit"],
             "other_savings": row["other_savings"],
             "outcome_metric": text_or_none(row["outcome_metric"]),
-            "realization_rate": Decimal(row["realization_rate"]),
+            # Empty when only the teams are loaded (load_example_teams): the rate belongs to
+            # one seed's simulation.
+            "realization_rate": decimal_or_none(row["realization_rate"]),
             # Where the outcome's margin comes from, kept for the value calculations.
             "metadata": json.dumps(
                 {
@@ -440,7 +470,10 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
             value_unit = EXCLUDED.value_unit,
             other_savings = EXCLUDED.other_savings,
             outcome_metric = EXCLUDED.outcome_metric,
-            realization_rate = EXCLUDED.realization_rate,
+            -- A teams-only load has no rate; it never erases one a company load set.
+            realization_rate = COALESCE(
+                EXCLUDED.realization_rate, sunstone.dim_use_case.realization_rate
+            ),
             display_order = EXCLUDED.display_order,
             -- Merge, so keys other loads put in metadata are kept.
             metadata = sunstone.dim_use_case.metadata || EXCLUDED.metadata,
@@ -448,19 +481,7 @@ def load_use_cases(conn: Any, rows: list[dict[str, str]], _batch_id: uuid.UUID, 
         """,
         records,
     )
-    return _insert_rows(
-        conn,
-        """
-        INSERT INTO sunstone.dim_ai_workload (workload_id, use_case_id, name, provider)
-        VALUES (%(workload_id)s, %(use_case_id)s, %(ai_tool)s, %(provider)s)
-        ON CONFLICT (workload_id) DO UPDATE SET
-            use_case_id = EXCLUDED.use_case_id,
-            name = EXCLUDED.name,
-            provider = EXCLUDED.provider,
-            updated_at = now()
-        """,
-        records,
-    )
+    return records
 
 
 def load_agency_prices(conn: Any, rows: list[dict[str, str]], batch_id: uuid.UUID, _: Any) -> int:
@@ -953,6 +974,96 @@ FILE_LOADERS = (
     ("headcount_plan.csv", "fact_headcount_plan_month", load_headcount_plan),
     ("ledger_monthly.csv", "fact_ledger_month", load_ledger),
 )
+
+
+# The teams alone --------------------------------------------------------------------------
+
+# Where `sunstone example load-teams` writes the teams, under data/prepared/.
+EXAMPLE_TEAMS_FOLDER = "example_teams"
+TEAM_FILE_LOADERS = (
+    ("divisions.csv", "dim_division", load_divisions),
+    ("projects.csv", "dim_project", load_projects),
+    ("use_cases.csv", "dim_use_case", load_use_cases_without_workloads),
+)
+
+
+def write_example_teams(prepared_data_dir: Path, provenance_run: ProvenanceRun) -> Path:
+    """Write the example company's divisions, projects and use cases, as the simulation's code
+    defines them, to data/prepared/example_teams/<UTC time>/. Returns the folder.
+
+    The same three files `sunstone example advance` assembles, except that use cases have no
+    realization rate: that comes from one seed's simulation, not from the teams.
+    """
+    import pandas as pd
+
+    from .company_simulation.company import AI_ENABLEMENT_PROJECTS, DIVISIONS, PROJECTS
+    from .company_simulation.files import as_text_table, write_table
+    from .company_simulation.use_cases import use_cases_table
+
+    use_cases = use_cases_table()
+    use_cases["realization_rate"] = None
+    tables = {
+        "divisions.csv": pd.DataFrame(DIVISIONS),
+        "projects.csv": pd.DataFrame([*PROJECTS, *AI_ENABLEMENT_PROJECTS]),
+        "use_cases.csv": use_cases,
+    }
+    directory = (
+        prepared_data_dir / EXAMPLE_TEAMS_FOLDER / datetime.now(UTC).strftime(DOWNLOAD_TIME_FORMAT)
+    )
+    for file_name, table in tables.items():
+        path = directory / file_name
+        write_table(as_text_table(table), path)
+        provenance_run.record_event(
+            event_type="transformation",
+            provider="sunstone",
+            source="the example company's teams, in sunstone.company_simulation",
+            destination=str(path),
+            status="success",
+            request_parameters={"Transformation": "the example company's teams alone"},
+            row_count=len(table),
+            size_bytes=path.stat().st_size,
+            sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        )
+        logger.info("Wrote %s (%d rows) to %s.", file_name, len(table), path)
+    return directory
+
+
+def load_example_teams(
+    conn: Any, teams_directory: Path, provenance_run: ProvenanceRun
+) -> list[LoadedFile]:
+    """Load write_example_teams' files into dim_division, dim_project and dim_use_case, in one
+    transaction. Upserts, so loading again changes nothing; no other table is touched."""
+    if getattr(conn, "autocommit", False) is True:
+        raise ValueError("Loading the example teams requires autocommit=False")
+    started = time.perf_counter()
+    tables = {
+        file_name: _read_csv(teams_directory / file_name) for file_name, _, _ in TEAM_FILE_LOADERS
+    }
+    try:
+        loaded_files = [
+            _load_file(conn, teams_directory, file_name, destination_table, loader, tables)
+            for file_name, destination_table, loader in TEAM_FILE_LOADERS
+        ]
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        logger.exception("Loading the example teams failed; nothing was changed.")
+        raise
+    duration_seconds = time.perf_counter() - started
+    for loaded_file in loaded_files:
+        record_file_load(
+            provenance_run,
+            source_path=teams_directory / loaded_file.file_name,
+            destination_table=f"sunstone.{loaded_file.destination_table}",
+            source_system=SOURCE_SYSTEM_PREFIX + loaded_file.file_name,
+            snapshot_key=teams_directory.name,
+            dataset="example_teams",
+            focus_version=None,
+            billing_period=None,
+            row_count=loaded_file.row_count,
+            duration_seconds=duration_seconds,
+        )
+    return loaded_files
 
 
 # Measurement periods -----------------------------------------------------------------------

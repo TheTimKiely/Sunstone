@@ -14,20 +14,28 @@ from evidence_tab import render_evidence_tab
 
 from sunstone import company_tables
 from sunstone import metrics as sunstone_metrics
+from sunstone.cost_allocation import ALLOCATION_RULES_PATH
 
-five_answers = dashboard_data.five_answers()
+if not company_tables.has_operations_data(dashboard_data.load_company_tables()):
+    st.info(
+        f"{dashboard_data.NO_OPERATIONS_DATA} The rules behind the answers and the total cost "
+        "of AI appear once it is loaded. Where the bills come from is below.",
+        icon=":material/info:",
+    )
+else:
+    five_answers = dashboard_data.five_answers()
 
-st.markdown(
-    "How each answer on these pages is worked out, and where its data comes from. Every rule "
-    "is calculated in one place: `src/sunstone/metric_core/value_calculations.py`, and "
-    "`total_cost_of_ai.py` beside it for what AI costs."
-)
-
-# --- The rules ---------------------------------------------------------------------------
-with st.container(border=True):
-    st.subheader("The rules, in plain words")
     st.markdown(
-        f"""
+        "How each answer on these pages is worked out, and where its data comes from. Every rule "
+        "is calculated in one place: `src/sunstone/metric_core/value_calculations.py`, and "
+        "`total_cost_of_ai.py` beside it for what AI costs."
+    )
+
+    # --- The rules ---------------------------------------------------------------------------
+    with st.container(border=True):
+        st.subheader("The rules, in plain words")
+        st.markdown(
+            f"""
 - **AI spend**: billed cost (FOCUS `BilledCost`) of AI seats and AI model usage, since AI
   started ({five_answers.period_label}). AI charges with no team tag or allocation rule still
   count.
@@ -78,43 +86,46 @@ with st.container(border=True):
   sales tools by Shapley values: in each combination of tools, each tool's added win rate,
   averaged over every order in which the tools could be switched on.
 """
-    )
+        )
 
-with st.container(border=True):
-    st.subheader("The total cost of AI, by cost category")
-    st.dataframe(
-        answers.cost_categories_table(five_answers.total_cost_of_ai_by_category),
-        hide_index=True,
-        column_config={"Amount (USD)": st.column_config.NumberColumn(format="dollar")},
-    )
-    st.caption(
-        f"Total cost of AI by cost category, {five_answers.period_label}, every provider. A "
-        "week's staff time counts in the month the week starts. A cost category says what the "
-        "money paid for; it is not FOCUS's ChargeCategory (usage, purchase, credit, tax)."
-    )
+    with st.container(border=True):
+        st.subheader("The total cost of AI, by cost category")
+        st.dataframe(
+            answers.cost_categories_table(five_answers.total_cost_of_ai_by_category),
+            hide_index=True,
+            column_config={"Amount (USD)": st.column_config.NumberColumn(format="dollar")},
+        )
+        st.caption(
+            f"Total cost of AI by cost category, {five_answers.period_label}, every provider. A "
+            "week's staff time counts in the month the week starts. A cost category says what the "
+            "money paid for; it is not FOCUS's ChargeCategory (usage, purchase, credit, tax)."
+        )
 
-with st.container(border=True):
-    st.subheader("AI seats: two ways to split them")
-    use_cases = five_answers.savings.set_index("use_case_id")[["Use case", "Team"]]
-    seats = dashboard_data.seat_cost_by_use_case().set_index("use_case_id")
-    st.dataframe(
-        use_cases.join(seats).rename(
-            columns={
-                "by_ai_requests_usd": "Split by AI requests (used)",
-                "equal_split_usd": "Split equally (for comparison)",
-            }
-        ),
-        hide_index=True,
-        column_config={
-            column: st.column_config.NumberColumn(f"{column}, billed cost (USD)", format="%,.0f")
-            for column in ("Split by AI requests (used)", "Split equally (for comparison)")
-        },
-    )
-    st.caption(
-        f"AI seat cost per use case, {five_answers.period_label}. A person who used AI for "
-        "only one of their team's use cases puts all of their seat on it when split by AI "
-        "requests, and an equal share on each when split equally."
-    )
+    with st.container(border=True):
+        st.subheader("AI seats: two ways to split them")
+        use_cases = five_answers.savings.set_index("use_case_id")[["Use case", "Team"]]
+        seats = dashboard_data.seat_cost_by_use_case().set_index("use_case_id")
+        st.dataframe(
+            use_cases.join(seats).rename(
+                columns={
+                    "by_ai_requests_usd": "Split by AI requests (used)",
+                    "equal_split_usd": "Split equally (for comparison)",
+                }
+            ),
+            hide_index=True,
+            column_config={
+                column: st.column_config.NumberColumn(
+                    f"{column}, billed cost (USD)", format="%,.0f"
+                )
+                for column in ("Split by AI requests (used)", "Split equally (for comparison)")
+            },
+        )
+        st.caption(
+            f"AI seat cost per use case, {five_answers.period_label}. A person who used AI for "
+            "only one of their team's use cases puts all of their seat on it when split by AI "
+            "requests, and an equal share on each when split equally."
+        )
+
 
 # --- Where the data comes from -----------------------------------------------------------
 st.subheader("Where the data comes from")
@@ -151,7 +162,7 @@ with st.container(border=True):
     st.markdown(f"#### Allocation coverage · {billing_period}")
     st.caption(
         "How much spend is allocated to a team: by its own tags, by an allocation rule "
-        "(src/sunstone/config/allocation_rules.toml), or left Untagged. Usage cost before "
+        f"({ALLOCATION_RULES_PATH}), or left Untagged. Usage cost before "
         f"credits, {billing_period}, every provider. A share is n/a when credits or discounts "
         "make it meaningless."
     )

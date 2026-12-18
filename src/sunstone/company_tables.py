@@ -511,6 +511,12 @@ def with_spend_and_usage_in_range(
     }
 
 
+def has_operations_data(tables: dict[str, pd.DataFrame]) -> bool:
+    """Whether the company's work is loaded (tasks), not only its bills. Without it there is
+    no AI start date, no savings and no total cost of AI: only spend."""
+    return not tables["tasks"].empty
+
+
 def months_with_tasks(tables: dict[str, pd.DataFrame]) -> list[pd.Timestamp]:
     """Every month that has operations data (tasks), oldest first."""
     months = tables["tasks"]["created_at"].dt.to_period("M").unique()

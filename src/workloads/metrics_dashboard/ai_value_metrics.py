@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from sunstone import company_tables
 from sunstone.company_simulation.company import AI_ENABLEMENT_PROJECT_IDS
 from sunstone.metric_core import value_calculations
 
@@ -143,9 +144,13 @@ KIND_OF_SPEND_BY_CONTRIBUTION = {
 
 def calculate_spend_contributions(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """AI-period charges, split into AI seats, AI usage, cloud services that support AI, and
-    other cloud (KIND_OF_SPEND_BY_CONTRIBUTION). Billed cost."""
+    other cloud (KIND_OF_SPEND_BY_CONTRIBUTION). Billed cost. With no operations data there is
+    no AI start date on record, so every charge counts."""
     charges = tables["billing_charges"]
-    charges = charges[charges["charge_period_start"] >= value_calculations.ai_period_start(tables)]
+    if company_tables.has_operations_data(tables):
+        charges = charges[
+            charges["charge_period_start"] >= value_calculations.ai_period_start(tables)
+        ]
     is_ai_charge = ai_charges(charges)
     is_seat_charge = charges["ServiceName"] == AI_SEAT_SERVICE_NAME
     is_supporting_charge = charges_supporting_ai(charges)
@@ -181,10 +186,18 @@ def build_ai_spend_panel(
         amount_label=f"{spend_name} (USD)",
         amount_is_dollars=True,
         description="Billed cost from the cloud and AI bills, "
-        f"{value_calculations.ai_period_label(tables)}. "
+        f"{_period_of_spend(tables)}. "
         "AI seats are monthly licences; AI usage is billed per token.",
         amounts_by_group=spend,
     )
+
+
+def _period_of_spend(tables: dict[str, pd.DataFrame]) -> str:
+    """The months the spend panel counts, in words: the AI period, or every month with bills
+    when there is no operations data and so no AI start date on record."""
+    if company_tables.has_operations_data(tables):
+        return value_calculations.ai_period_label(tables)
+    return "every month with bills (no AI start date is on record)"
 
 
 def cloud_and_ai_spend_of_group(panel: PanelData, group_name: str) -> pd.Series:

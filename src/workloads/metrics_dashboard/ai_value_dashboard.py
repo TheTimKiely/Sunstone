@@ -28,7 +28,7 @@ import logging
 import dashboard_data
 import streamlit as st
 
-from sunstone import db
+from sunstone import company_tables, db
 from sunstone.config import Settings, title_for_install
 from sunstone.logging_setup import configure_logging
 
@@ -45,6 +45,8 @@ SUMMARY = st.Page(
     "it helps sales and renewals.",
     default=True,
 )
+# The pages that answer what AI does for the company: they need its operations data.
+PAGES_THAT_NEED_OPERATIONS_DATA = ("Summary", "Use cases", "Sales and renewals")
 PAGES = [
     SUMMARY,
     st.Page(
@@ -111,4 +113,13 @@ except Exception as error:  # noqa: BLE001 - shown in full to the person viewing
     st.stop()
 if warning := pending_migrations_warning():
     st.warning(warning, icon=":material/database:")
+if page.title in PAGES_THAT_NEED_OPERATIONS_DATA and not company_tables.has_operations_data(
+    dashboard_data.load_company_tables()
+):
+    st.info(
+        f"{dashboard_data.NO_OPERATIONS_DATA} The Spend page shows what the bills say, and How "
+        "we worked this out shows where they come from.",
+        icon=":material/info:",
+    )
+    st.stop()
 page.run()

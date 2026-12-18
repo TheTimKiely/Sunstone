@@ -413,7 +413,8 @@ To add one, such as the demo:
 
 3. In the install folder: `.\sunstone-demo.bat db init`, then load its data (for the example
    company, copy `data\raw\synthetic\company.json` and run `.\sunstone-demo.bat example
-   advance`).
+   advance`; for real bills attributed to the example company's teams, run `.\sunstone-demo.bat
+   example load-teams` and `allocation load-rules` before loading the bills).
 4. `dekit up` in the install folder, then connect Claude Code:
    `claude mcp add --transport http sunstone-demo http://localhost:8100/mcp`
 

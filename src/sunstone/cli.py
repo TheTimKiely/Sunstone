@@ -309,9 +309,36 @@ def _load_example_company(
     typer.echo(f"Loaded the example company from {company_directory}.")
 
 
+@example_app.command("load-teams")
+def example_load_teams_command() -> None:
+    """Load only the example company's divisions, projects and use cases into PostgreSQL.
+
+    For an install with real bills whose allocation rules name the example company's teams.
+    Nothing else of the example company is loaded: no people, operations or charges, and no
+    realization rates. The teams are written to data/prepared/example_teams/ first, then
+    loaded with an ingestion batch and a file_load provenance event per file. Repeatable.
+    """
+    try:
+        from sunstone.example_company import load_example_teams, write_example_teams
+
+        settings = Settings.from_env()
+        provenance_run = ProvenanceRun.start(settings.provenance_events_path)
+        teams_directory = write_example_teams(settings.prepared_data_dir, provenance_run)
+        with connection(settings) as conn:
+            loaded_files = load_example_teams(conn, teams_directory, provenance_run)
+        for loaded_file in loaded_files:
+            typer.echo(
+                f"  {loaded_file.file_name} -> sunstone.{loaded_file.destination_table} "
+                f"({loaded_file.row_count:,} rows)"
+            )
+        typer.echo(f"Loaded the example company's teams from {teams_directory}.")
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
 @allocation_app.command("load-rules")
 def allocation_load_rules_command() -> None:
-    """Load src/sunstone/config/allocation_rules.toml into sunstone.allocation_rule.
+    """Load the install's allocation_rules.toml into sunstone.allocation_rule.
 
     Repeatable: the table always ends up holding exactly the file's rules. Run it after
     editing the file; the view sunstone.v_cost_allocated uses the new rules at once.

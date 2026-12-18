@@ -45,8 +45,9 @@ def choose_filters_in_sidebar(tables: dict[str, pd.DataFrame]) -> dashboard_data
         persist_state="session",
         help="Limits spend and usage.",
     )
-    last_task_month = company_tables.months_with_tasks(tables)[-1]
-    if last_month > last_task_month:
+    task_months = company_tables.months_with_tasks(tables)
+    if task_months and last_month > task_months[-1]:
+        last_task_month = task_months[-1]
         st.sidebar.caption(
             f"Months after {last_task_month:%B %Y} hold billing data only: the company's "
             "operations data ends there."
@@ -86,7 +87,7 @@ def choose_filters_in_sidebar(tables: dict[str, pd.DataFrame]) -> dashboard_data
 def show_drill_down(
     group_name: str,
     group_by: metrics.GroupBy,
-    cost_of_ai_by_use_case: pd.DataFrame,
+    cost_of_ai_by_use_case: pd.DataFrame | None,
     spend_tables: dict[str, pd.DataFrame],
     filters: dashboard_data.Filters,
 ) -> None:
@@ -96,6 +97,11 @@ def show_drill_down(
         st.markdown(
             f"#### Total cost of AI for {group_name} by cost category, {filters.range_label}"
         )
+        if cost_of_ai_by_use_case is None:
+            st.info(
+                f"{dashboard_data.NO_OPERATIONS_DATA} Choose Cloud and AI to see what the bar is made of."
+            )
+            return
         if group_name == metrics.UNTAGGED_GROUP:
             st.info(
                 "Untagged charges have no division tag or allocation rule, so they belong to no "
@@ -151,7 +157,7 @@ def show_cloud_and_ai_drill_down(
             answers.cloud_and_ai_spend_sentence(amounts, filters.range_label, for_whom=group_name)
         )
         st.caption(
-            f"Billed cost from {filters.providers_label}, the AI-period months within "
+            f"Billed cost from {filters.providers_label}, {months_counted} within "
             f"{filters.range_label}: the same charges as the {group_name} bar you clicked, so "
             "the columns add up to it. AI seats and AI model usage are charges for services "
             "that count as AI (sunstone/ai_services.py); a seat is a monthly licence. A cloud "
@@ -201,7 +207,10 @@ cost_basis = (
 )
 group_by = metrics.GROUP_BY_OPTIONS[group_by_label]
 
-# The spend panel counts the months of the AI period that fall in the chosen range.
+# The spend panel counts the months of the AI period that fall in the chosen range, or every
+# month when there is no operations data and so no AI start date on record.
+has_operations_data = company_tables.has_operations_data(spend_tables)
+months_counted = "the AI-period months" if has_operations_data else "every month"
 spend_panel = metrics.build_ai_spend_panel(spend_tables, group_by, spend_scope)
 if spend_scope == metrics.SPEND_SCOPE_CLOUD_AND_AI:
     drill_down_hint = "what its cloud and AI spend is made of"
@@ -211,7 +220,7 @@ clicked_group = render_panel(
     spend_panel,
     location="spend",
     chart_height=SINGLE_PANEL_CHART_HEIGHT,
-    scope=f"Billed cost, the AI-period months within {filters.range_label}, "
+    scope=f"Billed cost, {months_counted} within {filters.range_label}, "
     f"{filters.providers_label}. Charges with no division tag or allocation rule are Untagged",
     click_hint=f"Click a {group_by.label.lower()}'s bar to see {drill_down_hint}, below. Click "
     "the bar again to close it.",
@@ -225,7 +234,9 @@ if ai_credits_usd:
         "credits, the monthly and service views below show AI usage without them."
     )
 
-cost_of_ai_by_use_case = value_calculations.total_cost_of_ai_by_use_case(spend_tables)
+cost_of_ai_by_use_case = (
+    value_calculations.total_cost_of_ai_by_use_case(spend_tables) if has_operations_data else None
+)
 if clicked_group is not None and spend_scope == metrics.SPEND_SCOPE_CLOUD_AND_AI:
     show_cloud_and_ai_drill_down(clicked_group, spend_panel, filters)
 elif clicked_group is not None:
@@ -240,8 +251,14 @@ st.caption(
     "and cloud services for no one use case) are spread by each use case's share of AI spend. "
     "The cost basis choice above does not apply here."
 )
-cost_of_ai_by_team = dashboard_data.total_cost_of_ai_by_team(cost_of_ai_by_use_case, spend_tables)
-if cost_of_ai_by_team.to_numpy().sum() < WHOLE_DOLLAR:
+cost_of_ai_by_team = (
+    None
+    if cost_of_ai_by_use_case is None
+    else dashboard_data.total_cost_of_ai_by_team(cost_of_ai_by_use_case, spend_tables)
+)
+if cost_of_ai_by_team is None:
+    st.info(dashboard_data.NO_OPERATIONS_DATA)
+elif cost_of_ai_by_team.to_numpy().sum() < WHOLE_DOLLAR:
     st.info(f"There is no cost of AI in {filters.range_label}.")
 else:
     st.plotly_chart(
