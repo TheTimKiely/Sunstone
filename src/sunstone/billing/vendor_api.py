@@ -229,20 +229,21 @@ class SourceNames:
 def save_month(
     names: SourceNames,
     document: dict[str, Any],
-    focus_rows: list[dict[str, str]],
-    usage_row_count: int,
+    convert_costs: Callable[[dict[str, Any]], list[dict[str, str]]],
+    read_usage: Callable[[dict[str, Any]], list[dict[str, Any]]],
     *,
     raw_data_dir: Path,
     now: datetime,
     provenance_run: ProvenanceRun,
 ) -> VendorDownload:
-    """Save the answers, then the converted FOCUS file, each with a metadata file.
+    """Save the answers first, then convert them: the costs to a FOCUS file, the usage to rows.
 
     The answers are saved as the API gave them, except that a number with a decimal point
     is written as text holding the same exact value (JSON numbers would pass through float).
-
-    Nothing is overwritten: every download has its own time in its file names. The FOCUS
-    file is checked against FOCUS 1.2 before it is written.
+    Saving them before converting keeps them as evidence even when the conversion fails:
+    the failure is then recorded as a transformation event, and the error raised. The FOCUS
+    file is checked against FOCUS 1.2 before it is written. Nothing is overwritten: every
+    download has its own time in its file names.
     """
     billing_period = document["BillingPeriod"]
     download_time = now.astimezone(UTC).strftime(DOWNLOAD_TIME_FORMAT)
@@ -251,51 +252,12 @@ def save_month(
     focus_path = folder / f"{names.focus_file_prefix}_{billing_period}_{download_time}.csv"
     snapshot_key = billing_month_snapshot_key(billing_period)
 
+    # 1. The answers, before anything can go wrong converting them.
     raw_data = json.dumps(document, indent=2, default=decimal_text).encode("utf-8")
     raw_sha256 = hashlib.sha256(raw_data).hexdigest()
-    raw_metadata = {
-        # provider_usage.ingest_provider_usage_metrics checks these against the JSON file.
-        "SourceSystem": names.usage_source_system,
-        "SnapshotKey": snapshot_key,
-        "SourceSha256": raw_sha256,
-        "RecordCount": usage_row_count,
-        "Provider": names.provider,
-        "BillingPeriod": billing_period,
-        "DownloadedAtUtc": now.astimezone(UTC).isoformat(),
-        "Regions": [NO_REGION],
-        "ProvenanceRunId": provenance_run.run_id,
-    }
-    focus_data = focus_csv(focus_rows)
-    report = validate_focus_data(focus_data, FOCUS_VERSION, target=str(focus_path))
-    if not report.ok:
-        raise ValueError(
-            f"The converted {names.display_name} costs failed FOCUS checks: "
-            + "; ".join(report.errors)
-        )
-    focus_metadata = {
-        # `sunstone billing load` reads these, so the file can be loaded by name alone.
-        "SourceSystem": names.cost_source_system,
-        "SnapshotKey": snapshot_key,
-        "FocusVersion": FOCUS_VERSION,
-        "Dataset": "CostAndUsage",
-        "BillingPeriod": billing_period,
-        "RecordCount": len(focus_rows),
-        "SourceSha256": hashlib.sha256(focus_data).hexdigest(),
-        "SnapshotMode": "complete-replacement",
-        "ConvertedBySunstone": True,
-        "ConvertedFrom": raw_path.name,
-        "ConvertedFromSha256": raw_sha256,
-        "TransformationVersion": names.transformation_version,
-        "CostBasis": "BilledCost, EffectiveCost and ContractedCost are the API's cost after "
-        "discounts and before credits; ListCost is its list-price cost.",
-        "ProviderConformanceWarnings": report.warnings,
-        "ProvenanceRunId": provenance_run.run_id,
-    }
-
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     _write_new(raw_path, raw_data)
-    _write_new(metadata_path_for(raw_path), _json_bytes(raw_metadata))
     download_event = provenance_run.record_event(
         event_type="file_download",
         provider=names.provider,
@@ -319,7 +281,72 @@ def save_month(
         human_size(len(raw_data)),
     )
 
+    # 2. The conversion, recorded as a failure if the answers cannot be converted.
     started = time.monotonic()
+    try:
+        focus_rows = convert_costs(document)
+        usage_row_count = len(read_usage(document))
+        focus_data = focus_csv(focus_rows)
+        report = validate_focus_data(focus_data, FOCUS_VERSION, target=str(focus_path))
+        if not report.ok:
+            raise ValueError(
+                f"The converted {names.display_name} costs failed FOCUS checks: "
+                + "; ".join(report.errors)
+            )
+    except Exception as err:
+        provenance_run.record_event(
+            event_type="transformation",
+            provider=names.provider,
+            source=str(raw_path),
+            destination=str(focus_path),
+            status="failure",
+            request_parameters={"TransformationVersion": names.transformation_version},
+            focus_version=FOCUS_VERSION,
+            billing_period=billing_period,
+            duration_seconds=time.monotonic() - started,
+            error_message=f"{type(err).__name__}: {err}",
+            inputs=[download_event.event_id],
+        )
+        logger.error(
+            "Could not convert the %s answers for billing period %s; they stay saved in %s.",
+            names.display_name,
+            billing_period,
+            raw_path,
+        )
+        raise
+
+    raw_metadata = {
+        # provider_usage.ingest_provider_usage_metrics checks these against the JSON file.
+        "SourceSystem": names.usage_source_system,
+        "SnapshotKey": snapshot_key,
+        "SourceSha256": raw_sha256,
+        "RecordCount": usage_row_count,
+        "Provider": names.provider,
+        "BillingPeriod": billing_period,
+        "DownloadedAtUtc": now.astimezone(UTC).isoformat(),
+        "Regions": [NO_REGION],
+        "ProvenanceRunId": provenance_run.run_id,
+    }
+    focus_metadata = {
+        # `sunstone billing load` reads these, so the file can be loaded by name alone.
+        "SourceSystem": names.cost_source_system,
+        "SnapshotKey": snapshot_key,
+        "FocusVersion": FOCUS_VERSION,
+        "Dataset": "CostAndUsage",
+        "BillingPeriod": billing_period,
+        "RecordCount": len(focus_rows),
+        "SourceSha256": hashlib.sha256(focus_data).hexdigest(),
+        "SnapshotMode": "complete-replacement",
+        "ConvertedBySunstone": True,
+        "ConvertedFrom": raw_path.name,
+        "ConvertedFromSha256": raw_sha256,
+        "TransformationVersion": names.transformation_version,
+        "CostBasis": "BilledCost, EffectiveCost and ContractedCost are the API's cost after "
+        "discounts and before credits; ListCost is its list-price cost.",
+        "ProviderConformanceWarnings": report.warnings,
+        "ProvenanceRunId": provenance_run.run_id,
+    }
+    _write_new(metadata_path_for(raw_path), _json_bytes(raw_metadata))
     _write_new(focus_path, focus_data)
     _write_new(metadata_path_for(focus_path), _json_bytes(focus_metadata))
     provenance_run.record_event(

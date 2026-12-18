@@ -427,3 +427,38 @@ def test_the_usage_loader_reads_each_providers_document() -> None:
     )
     with pytest.raises(ValueError, match="unknown"):
         provider_usage.usage_rows_of("unknown-source", {})
+
+
+def test_a_month_that_fails_to_convert_keeps_the_answers_as_evidence(tmp_path: Path) -> None:
+    euro_page = {
+        **ANTHROPIC_COST_PAGES[1],
+        "data": [
+            {
+                **ANTHROPIC_COST_PAGES[1]["data"][0],
+                "cost": {"currency": "EUR", "amount": "1.0", "list_amount": "1.0"},
+            }
+        ],
+    }
+    api = FakeApi(
+        {
+            anthropic_costs.ORGANIZATION_PATH: [ANTHROPIC_ORGANIZATION],
+            anthropic_costs.COST_PATH: [euro_page],
+            anthropic_costs.USAGE_PATH: ANTHROPIC_USAGE_PAGES,
+        }
+    )
+    run = ProvenanceRun.start(tmp_path / "events.jsonl")
+
+    with pytest.raises(ValueError, match="EUR"):
+        anthropic_costs.download_month(api, run, tmp_path / "raw", "2026-11", NOW)
+
+    (saved,) = (tmp_path / "raw").rglob("anthropic-api_*.json")
+    assert json.loads(saved.read_text(encoding="utf-8"))["Responses"]["cost"] == [euro_page]
+    assert not list((tmp_path / "raw").rglob("*.csv"))
+    events = read_provenance_events(tmp_path / "events.jsonl")
+    download_event = next(e for e in events if e.event_type == "file_download")
+    assert download_event.status == "success"
+    assert download_event.destination == str(saved)
+    transformation = next(e for e in events if e.event_type == "transformation")
+    assert transformation.status == "failure"
+    assert "EUR" in transformation.error_message
+    assert transformation.inputs == (download_event.event_id,)

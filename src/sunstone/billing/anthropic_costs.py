@@ -132,8 +132,8 @@ def download_month(
     return vendor_api.save_month(
         NAMES,
         document,
-        focus_rows(document),
-        len(usage_rows(document)),
+        focus_rows,
+        usage_rows,
         raw_data_dir=raw_data_dir,
         now=now,
         provenance_run=provenance_run,
