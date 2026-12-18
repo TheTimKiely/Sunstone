@@ -143,6 +143,7 @@ sunstone billing download aws --help
 | `sample load` | Load all three sample files | `sunstone sample load` |
 | `billing download aws` | Download one billing month of the AWS Data Exports FOCUS export from S3 and loads it into PostgreSQL | `sunstone billing download aws --billing-period 2026-11` |
 | `billing download gcp` | Download one billing month of Google Cloud's FOCUS billing export from BigQuery and loads it into PostgreSQL | `sunstone billing download gcp --billing-period 2026-11` |
+| `billing refresh` | Download and load this month, and last month until the 10th, from every provider in `[refresh]` in `config.toml`; with `--every-hours`, again and again, as an install's dekit runs it | `sunstone billing refresh --every-hours 6` |
 | `billing download anthropic` / `openai` | Download one billing month of Anthropic's or OpenAI's cost and token usage from its admin API, convert the cost to FOCUS 1.2 rows, and load both (see [AI provider costs](#ai-provider-costs-anthropic-and-openai)) | `sunstone billing download anthropic --billing-period 2026-11` |
 | `billing load` | Load one provider FOCUS file into PostgreSQL, replacing that month's earlier rows. For a downloaded file the name is enough; files from elsewhere need `--focus-version`, `--source-system` and `--snapshot-key` | `sunstone billing load <csv>` |
 | `billing check` | Check that each loaded billing month is current, complete and invoiced; prints BilledCost to compare with the provider's console | `sunstone billing check` |
@@ -439,6 +440,10 @@ To add one, such as the demo:
    example load-teams` and `allocation load-rules` before loading the bills).
 4. `dekit up` in the install folder, then connect Claude Code:
    `claude mcp add --transport http sunstone-demo http://localhost:8100/mcp`
+5. For real bills, list the providers under `[refresh]` in the install's `config.toml`, set
+   the `refresh` task's `autostart: true` in its `dekit.yaml`, and run `dekit reload --yes`:
+   dekit then downloads and loads the bills every 6 hours. An Anthropic or OpenAI month
+   that has not changed is not saved again.
 
 After a code update, run `db init` in every install: the dashboard and the MCP server warn at
 start-up about SQL files a database has not applied.

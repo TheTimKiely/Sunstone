@@ -83,10 +83,12 @@ def download_month(
     now: datetime,
     *,
     organization_id: str,
-) -> vendor_api.VendorDownload | None:
+    force: bool = False,
+) -> vendor_api.VendorDownload | vendor_api.UnchangedMonth | None:
     """Read one billing month's cost and usage, save the answers, and convert the cost.
 
-    Returns None, saving nothing, when no whole day of the month has passed yet.
+    Returns None, saving nothing, when no whole day of the month has passed yet, and an
+    UnchangedMonth, saving nothing, when the figures match the last download (unless force).
     """
     if not organization_id.strip():
         raise ValueError("organization_id must be OpenAI's organization ID, such as org-...")
@@ -135,6 +137,7 @@ def download_month(
         raw_data_dir=raw_data_dir,
         now=now,
         provenance_run=provenance_run,
+        force=force,
     )
 
 

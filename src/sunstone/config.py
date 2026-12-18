@@ -191,6 +191,9 @@ class GcpBillingExportSettings:
     query_project: str  # project that runs, and is billed for, the queries
     table: str  # project.dataset.table ID of the FOCUS billing export
     maximum_bytes_billed: int
+    # Only this FOCUS SubAccountId (Google Cloud project), or None for every project. Downloads
+    # of a month must keep the same filter: it is part of the source name the load replaces.
+    sub_account: str | None = None
 
 
 def load_aws_data_export_settings(
@@ -226,6 +229,7 @@ def load_gcp_billing_export_settings(
         config_path,
         "gcp",
         expected_types={"query_project": str, "table": str, "maximum_bytes_billed": int},
+        optional_types={"sub_account": str},
     )
     if section["maximum_bytes_billed"] <= 0:
         raise ValueError(
@@ -235,6 +239,7 @@ def load_gcp_billing_export_settings(
         query_project=section["query_project"],
         table=section["table"],
         maximum_bytes_billed=section["maximum_bytes_billed"],
+        sub_account=section.get("sub_account"),
     )
 
 
@@ -319,19 +324,50 @@ def load_openai_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> OpenAiSett
     return OpenAiSettings(organization_id=section["organization_id"])
 
 
+# The providers `sunstone billing refresh` can download, each with its own
+# `sunstone billing download <provider>` command.
+REFRESHABLE_PROVIDERS = ("aws", "gcp", "anthropic", "openai")
+
+
+@dataclass(frozen=True)
+class RefreshSettings:
+    """Which providers `sunstone billing refresh` downloads, from the [refresh] section of
+    config.toml. Each provider needs its own section ([aws], [gcp], [openai]) or key."""
+
+    providers: tuple[str, ...]
+
+
+def load_refresh_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> RefreshSettings:
+    """Read the [refresh] section of config.toml, failing fast on an unknown provider."""
+    section = _read_config_section(config_path, "refresh", expected_types={"providers": list})
+    providers = section["providers"]
+    unknown = [p for p in providers if p not in REFRESHABLE_PROVIDERS]
+    if not providers or unknown:
+        raise ValueError(
+            f"{config_path} [refresh] providers must list one or more of "
+            f"{', '.join(REFRESHABLE_PROVIDERS)}"
+            + (f"; unknown: {', '.join(map(str, unknown))}" if unknown else "")
+            + "."
+        )
+    return RefreshSettings(providers=tuple(providers))
+
+
 def _read_config_section(
     config_path: Path,
     section_name: str,
     expected_types: dict[str, type],
     may_be_blank: set[str] | None = None,
+    optional_types: dict[str, type] | None = None,
 ) -> dict[str, Any]:
     """Read one [section] of config.toml.
 
     Every expected setting must be present with the expected type, and text
-    settings must not be blank unless listed in may_be_blank. Unknown settings
-    are rejected too, so a misspelled key cannot be silently ignored.
+    settings must not be blank unless listed in may_be_blank. Settings in
+    optional_types may be left out; when present they are checked the same way.
+    Unknown settings are rejected too, so a misspelled key cannot be silently ignored.
     """
     may_be_blank = may_be_blank or set()
+    optional_types = optional_types or {}
     if not config_path.exists():
         raise FileNotFoundError(
             f"Missing {config_path}. Copy config.example.toml to config.toml in "
@@ -353,13 +389,14 @@ def _read_config_section(
         raise ValueError(
             f"{config_path} [{section_name}] is missing: {', '.join(missing_keys)}; see config.example.toml."
         )
-    unknown_keys = sorted(set(section) - set(expected_types))
+    unknown_keys = sorted(set(section) - set(expected_types) - set(optional_types))
     if unknown_keys:
         raise ValueError(
             f"{config_path} [{section_name}] has settings Sunstone does not use: {', '.join(unknown_keys)}; "
             "check their spelling against config.example.toml."
         )
-    for key, expected_type in expected_types.items():
+    present_types = {**expected_types, **{k: t for k, t in optional_types.items() if k in section}}
+    for key, expected_type in present_types.items():
         value = section[key]
         # TOML true/false load as bool, which Python also counts as an int, so reject bool explicitly.
         if isinstance(value, bool) or not isinstance(value, expected_type):

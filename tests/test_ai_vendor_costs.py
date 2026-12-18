@@ -39,7 +39,7 @@ def anthropic_cost_row(
             "workspace_id": "wrkspc_EXAMPLE",
             "api_key_id": "apikey_EXAMPLE",
             "model": model,
-            "service_tier": "standard" if model else None,
+            "speed": "standard" if model else None,
             "product": "messages_api",
             "cost_type": "tokens" if token_type else "web_search",
             "token_type": token_type,
@@ -462,3 +462,107 @@ def test_a_month_that_fails_to_convert_keeps_the_answers_as_evidence(tmp_path: P
     assert transformation.status == "failure"
     assert "EUR" in transformation.error_message
     assert transformation.inputs == (download_event.event_id,)
+
+
+# --- Unchanged months -----------------------------------------------------------------------
+
+
+def anthropic_api() -> FakeApi:
+    return FakeApi(
+        {
+            anthropic_costs.ORGANIZATION_PATH: [ANTHROPIC_ORGANIZATION],
+            anthropic_costs.COST_PATH: [dict(page) for page in ANTHROPIC_COST_PAGES],
+            anthropic_costs.USAGE_PATH: [dict(page) for page in ANTHROPIC_USAGE_PAGES],
+        }
+    )
+
+
+def test_a_month_whose_answers_are_unchanged_is_not_saved_again(tmp_path: Path) -> None:
+    run = ProvenanceRun.start(tmp_path / "events.jsonl")
+    first = anthropic_costs.download_month(anthropic_api(), run, tmp_path / "raw", "2026-11", NOW)
+    later_api = anthropic_api()
+    # Anthropic refreshed its export, but no figure changed.
+    for page in later_api.pages_by_path[anthropic_costs.COST_PATH]:
+        page["data_refreshed_at"] = "2026-12-17T16:00:00Z"
+    files_before = sorted((tmp_path / "raw").rglob("*"))
+
+    later = anthropic_costs.download_month(
+        later_api, run, tmp_path / "raw", "2026-11", NOW.replace(hour=21)
+    )
+
+    assert isinstance(later, vendor_api.UnchangedMonth)
+    assert later.previous_raw_path == first.raw_path
+    assert sorted((tmp_path / "raw").rglob("*")) == files_before
+
+
+def test_a_changed_month_or_force_saves_a_new_download(tmp_path: Path) -> None:
+    run = ProvenanceRun.start(tmp_path / "events.jsonl")
+    anthropic_costs.download_month(anthropic_api(), run, tmp_path / "raw", "2026-11", NOW)
+    changed_api = anthropic_api()
+    changed_api.pages_by_path[anthropic_costs.COST_PATH][1] = {
+        **ANTHROPIC_COST_PAGES[1],
+        "data": [anthropic_cost_row("04", None, None, "2.500000", "2.500000")],
+    }
+
+    changed = anthropic_costs.download_month(
+        changed_api, run, tmp_path / "raw", "2026-11", NOW.replace(hour=21)
+    )
+    forced = anthropic_costs.download_month(
+        anthropic_api(), run, tmp_path / "raw", "2026-11", NOW.replace(hour=22), force=True
+    )
+
+    assert isinstance(changed, vendor_api.VendorDownload)
+    assert isinstance(forced, vendor_api.VendorDownload)
+    assert len(list((tmp_path / "raw").rglob("anthropic-focus_*.csv"))) == 3
+
+
+def test_openai_skips_an_unchanged_month_too(tmp_path: Path) -> None:
+    def api() -> FakeApi:
+        return FakeApi(
+            {
+                openai_costs.COST_PATH: [openai_cost_page(Decimal("0.12"), Decimal("0.18"))],
+                openai_costs.USAGE_PATH: [OPENAI_USAGE_PAGE],
+            }
+        )
+
+    run = ProvenanceRun.start(tmp_path / "events.jsonl")
+    options = {"organization_id": OPENAI_ORGANIZATION_ID}
+    openai_costs.download_month(api(), run, tmp_path / "raw", "2026-11", NOW, **options)
+    later = openai_costs.download_month(
+        api(), run, tmp_path / "raw", "2026-11", NOW.replace(hour=21), **options
+    )
+
+    assert isinstance(later, vendor_api.UnchangedMonth)
+
+
+# --- Fast mode ------------------------------------------------------------------------------
+
+
+def test_anthropic_fast_mode_charges_are_marked(tmp_path: Path) -> None:
+    fast = anthropic_cost_row("05", "claude-opus-5", "output_tokens", "300.000000", "300.000000")
+    fast["group"]["speed"] = "fast"
+    document = anthropic_document()
+    document["Responses"] = {
+        "cost": [{"data": [fast], "has_more": False, "data_refreshed_at": None}],
+        "usage": [],
+    }
+
+    (row,) = anthropic_costs.focus_rows(document)
+
+    assert row["x_Speed"] == "fast"
+    assert "fast mode" in row["ChargeDescription"]
+    standard = anthropic_costs.focus_rows(anthropic_document())[0]
+    assert standard["x_Speed"] == "standard"
+    assert "fast mode" not in standard["ChargeDescription"]
+
+
+def test_anthropic_cost_is_asked_for_by_speed(tmp_path: Path) -> None:
+    api = anthropic_api()
+    run = ProvenanceRun.start(tmp_path / "events.jsonl")
+    anthropic_costs.download_month(api, run, tmp_path / "raw", "2026-11", NOW)
+
+    cost_params = [params for path, params in api.requests if path == anthropic_costs.COST_PATH]
+    groups = [value for name, value in cost_params[0] if name == "group_by[]"]
+    assert "speed" in groups
+    # The API takes at most 5 dimensions besides cost_type and token_type.
+    assert len([g for g in groups if g not in ("cost_type", "token_type")]) <= 5

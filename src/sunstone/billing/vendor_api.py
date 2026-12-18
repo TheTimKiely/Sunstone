@@ -214,6 +214,14 @@ class VendorDownload:
 
 
 @dataclass(frozen=True)
+class UnchangedMonth:
+    """A download whose figures match the last download of the month: nothing was saved."""
+
+    billing_period: str
+    previous_raw_path: Path  # the earlier download with the same figures
+
+
+@dataclass(frozen=True)
 class SourceNames:
     """How one provider's files and loads are named."""
 
@@ -235,7 +243,8 @@ def save_month(
     raw_data_dir: Path,
     now: datetime,
     provenance_run: ProvenanceRun,
-) -> VendorDownload:
+    force: bool = False,
+) -> VendorDownload | UnchangedMonth:
     """Save the answers first, then convert them: the costs to a FOCUS file, the usage to rows.
 
     The answers are saved as the API gave them, except that a number with a decimal point
@@ -244,8 +253,20 @@ def save_month(
     the failure is then recorded as a transformation event, and the error raised. The FOCUS
     file is checked against FOCUS 1.2 before it is written. Nothing is overwritten: every
     download has its own time in its file names.
+
+    When the figures match the month's last converted download, nothing is saved and an
+    UnchangedMonth is returned, unless force is set. The API requests are recorded either way.
     """
     billing_period = document["BillingPeriod"]
+    previous = None if force else latest_download(names, raw_data_dir, billing_period)
+    if previous is not None and has_same_figures(previous, document):
+        logger.info(
+            "%s cost and usage for billing period %s are unchanged since %s; no new files saved.",
+            names.display_name,
+            billing_period,
+            previous,
+        )
+        return UnchangedMonth(billing_period=billing_period, previous_raw_path=previous)
     download_time = now.astimezone(UTC).strftime(DOWNLOAD_TIME_FORMAT)
     folder = raw_data_dir / names.provider / billing_period
     raw_path = folder / f"{names.raw_file_prefix}_{billing_period}_{download_time}.json"
@@ -383,6 +404,40 @@ def save_month(
         charge_count=len(focus_rows),
         usage_row_count=usage_row_count,
     )
+
+
+def latest_download(names: SourceNames, raw_data_dir: Path, billing_period: str) -> Path | None:
+    """The month's most recent saved answers that were converted (they have a metadata file),
+    or None. File names end with the download time, so they sort in download order."""
+    folder = raw_data_dir / names.provider / billing_period
+    downloads = sorted(
+        path
+        for path in folder.glob(f"{names.raw_file_prefix}_{billing_period}_*.json")
+        if not path.name.endswith(".metadata.json") and metadata_path_for(path).exists()
+    )
+    return downloads[-1] if downloads else None
+
+
+def has_same_figures(previous_raw_path: Path, document: dict[str, Any]) -> bool:
+    """Whether a new download holds the same figures as a saved one: the same days, the same
+    organization and the same rows. When the provider last refreshed its data, and how the rows
+    were split into pages, do not count."""
+    previous = json.loads(previous_raw_path.read_text(encoding="utf-8"))
+    return _figures(previous) == _figures(document)
+
+
+def _figures(document: dict[str, Any]) -> Any:
+    figures = {
+        "Start": document["Start"],
+        "End": document["End"],
+        "Organization": document["Organization"],
+        "Responses": {
+            kind: [row for page in pages for row in page.get("data", [])]
+            for kind, pages in document["Responses"].items()
+        },
+    }
+    # Through JSON, so a Decimal and the text it was saved as compare equal.
+    return json.loads(json.dumps(figures, default=decimal_text))
 
 
 def _json_bytes(value: dict[str, Any]) -> bytes:

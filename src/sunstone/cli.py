@@ -22,6 +22,7 @@ from sunstone.config import (
     load_aws_usage_settings,
     load_gcp_billing_export_settings,
     load_openai_settings,
+    load_refresh_settings,
 )
 from sunstone.db import connection, initialize_database
 from sunstone.focus import convert_to_focus, focus_converter_path
@@ -1217,7 +1218,10 @@ def download_gcp_command(
         help="Refuse a query that would bill more bytes than this. Default: maximum_bytes_billed in config.toml.",
     ),
     sub_account: str | None = typer.Option(
-        None, "--sub-account", help="Only this FOCUS SubAccountId (Google Cloud project)."
+        None,
+        "--sub-account",
+        help="Only this FOCUS SubAccountId (Google Cloud project). Default: sub_account in "
+        "config.toml, else every project.",
     ),
     location: str = typer.Option(
         "US", "--location", help="BigQuery location of the billing export dataset."
@@ -1243,11 +1247,12 @@ def download_gcp_command(
         # config.toml (BigQuery table, query project, byte cap); .env gives the data folders.
         # Steps 4 to 6 (authenticate, dry run and query, land) happen in download_gcp_focus_export.
         # There is no step 7 for Google Cloud: the landed CSV is loaded as it is.
-        if table is None or query_project is None or maximum_bytes_billed is None:
+        if None in (table, query_project, maximum_bytes_billed, sub_account):
             gcp_settings = load_gcp_billing_export_settings(config)
             table = table or gcp_settings.table
             query_project = query_project or gcp_settings.query_project
             maximum_bytes_billed = maximum_bytes_billed or gcp_settings.maximum_bytes_billed
+            sub_account = sub_account or gcp_settings.sub_account
         settings = Settings.from_env()
         provenance_run = ProvenanceRun.start(settings.provenance_events_path)
         query_options = {
@@ -1304,6 +1309,46 @@ def download_gcp_command(
     )
 
 
+@billing_app.command("refresh")
+def billing_refresh_command(
+    every_hours: float | None = typer.Option(
+        None,
+        "--every-hours",
+        min=0.25,
+        help="Refresh again each time this many hours have passed, until stopped (as dekit "
+        "runs it). Left out, refresh once and exit.",
+    ),
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        dir_okay=False,
+        help="Settings file with the \\[refresh] providers.",
+    ),
+) -> None:
+    """Download and load the months providers may still change, from each listed provider.
+
+    The providers are listed in the [refresh] section of config.toml. Downloads the current
+    month (UTC), and last month too until the 10th, with `sunstone billing download
+    <provider>`, one after another; a failure is logged and the rest still run. A month
+    that has not changed is not saved again.
+
+    Exit codes (once): 0 every download succeeded or had nothing new, 1 any failed.
+    """
+    from datetime import timedelta
+
+    from sunstone.billing import refresh
+
+    try:
+        providers = load_refresh_settings(config).providers
+    except Exception as err:
+        logger.exception("Reading the [refresh] settings failed.")
+        raise typer.Exit(code=1) from err
+    if every_hours is None:
+        results = refresh.refresh_once(providers, datetime.now(UTC))
+        raise typer.Exit(code=0 if refresh.all_succeeded(results) else 1)
+    refresh.refresh_every(providers, timedelta(hours=every_hours))
+
+
 # The environment variable holding each AI provider's Admin key, read from the install's .env.
 ADMIN_KEY_VARIABLES = {"anthropic": "ANTHROPIC_ADMIN_KEY", "openai": "OPENAI_ADMIN_KEY"}
 
@@ -1320,8 +1365,14 @@ def _finish_ai_vendor_download(
     download: Any, display_name: str, billing_period: str, *, load: bool
 ) -> None:
     """Report what an Anthropic or OpenAI download saved, then load its costs and usage."""
-    from sunstone.billing.vendor_api import FOCUS_VERSION
+    from sunstone.billing.vendor_api import FOCUS_VERSION, UnchangedMonth
 
+    if isinstance(download, UnchangedMonth):
+        typer.echo(
+            f"{display_name} billing period {billing_period} is unchanged since "
+            f"{download.previous_raw_path}; nothing saved or loaded (--force saves it again)."
+        )
+        return
     if download is None:
         typer.echo(
             f"No whole day of billing period {billing_period} has passed yet; nothing to "
@@ -1349,6 +1400,7 @@ def _finish_ai_vendor_download(
 @billing_download_app.command("anthropic")
 def download_anthropic_command(
     billing_period: str | None = BILLING_PERIOD_OPTION,
+    force: bool = FORCE_OPTION,
     load: bool = typer.Option(
         True,
         "--load/--no-load",
@@ -1378,6 +1430,7 @@ def download_anthropic_command(
             settings.raw_data_dir,
             billing_period,
             datetime.now(UTC),
+            force=force,
         )
     except Exception as err:
         logger.exception("Downloading Anthropic cost and usage failed.")
@@ -1388,6 +1441,7 @@ def download_anthropic_command(
 @billing_download_app.command("openai")
 def download_openai_command(
     billing_period: str | None = BILLING_PERIOD_OPTION,
+    force: bool = FORCE_OPTION,
     load: bool = typer.Option(
         True,
         "--load/--no-load",
@@ -1424,6 +1478,7 @@ def download_openai_command(
             billing_period,
             datetime.now(UTC),
             organization_id=organization_id,
+            force=force,
         )
     except Exception as err:
         logger.exception("Downloading OpenAI cost and usage failed.")

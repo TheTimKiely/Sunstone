@@ -70,6 +70,19 @@ def test_gcp_settings_are_read(tmp_path: Path) -> None:
     )
 
 
+def test_a_gcp_project_filter_is_optional(tmp_path: Path) -> None:
+    assert (
+        load_gcp_billing_export_settings(write_config(tmp_path, GCP_SECTION)).sub_account is None
+    )
+
+    with_project = write_config(tmp_path, GCP_SECTION + 'sub_account = "example-project"\n')
+    assert load_gcp_billing_export_settings(with_project).sub_account == "example-project"
+
+    blank = write_config(tmp_path, GCP_SECTION + 'sub_account = ""\n')
+    with pytest.raises(ValueError, match="sub_account"):
+        load_gcp_billing_export_settings(blank)
+
+
 def test_the_tracked_example_file_stays_valid() -> None:
     example_path = REPO_ROOT / "config.example.toml"
 

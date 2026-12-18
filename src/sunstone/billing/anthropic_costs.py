@@ -36,7 +36,9 @@ COST_PATH = "/v1/organizations/analytics/cost"
 USAGE_PATH = "/v1/organizations/analytics/usage"
 PAGE_SIZE = "1000"  # the most rows a page may hold
 # Five dimensions, the most a request may group by; cost_type and token_type do not count.
-COST_GROUP_BY = ("workspace_id", "api_key_id", "model", "service_tier", "product")
+# At most 5 dimensions besides cost_type and token_type. speed marks fast mode, which is
+# priced higher; it takes the place of service_tier, which has only ever been standard here.
+COST_GROUP_BY = ("workspace_id", "api_key_id", "model", "speed", "product")
 USAGE_GROUP_BY = ("model",)
 SERVICE_NAME = "Claude API"
 COST_SOURCE_SYSTEM = "anthropic-cost-api"
@@ -75,10 +77,13 @@ def download_month(
     raw_data_dir: Path,
     billing_period: str,
     now: datetime,
-) -> vendor_api.VendorDownload | None:
+    *,
+    force: bool = False,
+) -> vendor_api.VendorDownload | vendor_api.UnchangedMonth | None:
     """Read one billing month's cost and usage, save the answers, and convert the cost.
 
-    Returns None, saving nothing, when no whole day of the month has passed yet.
+    Returns None, saving nothing, when no whole day of the month has passed yet, and an
+    UnchangedMonth, saving nothing, when the figures match the last download (unless force).
     """
     window = vendor_api.month_window(billing_period, now)
     if window is None:
@@ -137,6 +142,7 @@ def download_month(
         raw_data_dir=raw_data_dir,
         now=now,
         provenance_run=provenance_run,
+        force=force,
     )
 
 
@@ -157,6 +163,8 @@ def focus_rows(document: dict[str, Any]) -> list[dict[str, str]]:
                 Decimal(cost["list_amount"]) / vendor_api.CENTS_PER_DOLLAR
             )
             charge = group.get("token_type") or group.get("cost_type") or "cost"
+            if group.get("speed") == "fast":
+                charge = f"{charge}, fast mode"
             rows.append(
                 {
                     "BilledCost": amount,
@@ -185,7 +193,7 @@ def focus_rows(document: dict[str, Any]) -> list[dict[str, str]]:
                     "x_Model": group.get("model") or "",
                     "x_CostType": group.get("cost_type") or "",
                     "x_TokenType": group.get("token_type") or "",
-                    "x_ServiceTier": group.get("service_tier") or "",
+                    "x_Speed": group.get("speed") or "",
                     "x_Product": group.get("product") or "",
                 }
             )
