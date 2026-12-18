@@ -1,0 +1,47 @@
+# This install's programs, run by dekit. Run dekit commands in this folder: it is its own
+# dekit project, apart from the repository's.
+#
+#   dekit up          start them all, in the background
+#   dekit attach      the screen
+#   dekit down        stop them
+#
+# Fill in <REPO_DIR> (the Sunstone repository), <INSTALL_DIR> (this folder) and the three
+# ports, which no other install may use. Jaeger is shared: the repository's dekit.yaml runs
+# it, and this install's traces appear there under the service sunstone-mcp-<folder name>.
+
+defaults:
+  env:
+    # Chooses this install. Every task runs the repository's code against this folder.
+    SUNSTONE_INSTALL_DIR: '<INSTALL_DIR>'
+
+tasks:
+  mcp:
+    label: MCP server (http://127.0.0.1:<MCP_PORT>/mcp)
+    cmd: ['<REPO_DIR>\.venv\Scripts\sunstone.exe', mcp, serve-http, --port, '<MCP_PORT>', --reload]
+    ready: {tcp: <MCP_PORT>}
+    autostart: true
+    autorestart: never
+
+  dashboard:
+    label: AI value explorer (http://127.0.0.1:<DASHBOARD_PORT>)
+    cmd: ['<REPO_DIR>\.venv\Scripts\python.exe', -m, streamlit, run, '<REPO_DIR>\src\workloads\metrics_dashboard\ai_value_dashboard.py', '--server.address=127.0.0.1', '--server.port=<DASHBOARD_PORT>', '--server.headless=true']
+    ready: {tcp: <DASHBOARD_PORT>}
+    autostart: true
+    autorestart: on-failure
+
+  activity:
+    label: MCP activity viewer (http://127.0.0.1:<ACTIVITY_PORT>)
+    cmd: ['<REPO_DIR>\.venv\Scripts\python.exe', -m, streamlit, run, '<REPO_DIR>\src\workloads\mcp_activity\mcp_activity.py', '--server.address=127.0.0.1', '--server.port=<ACTIVITY_PORT>', '--server.headless=true']
+    ready: {tcp: <ACTIVITY_PORT>}
+    autostart: true
+    autorestart: on-failure
+
+  refresh:
+    label: Bill refresh, every 6 hours
+    # Downloads and loads this month, and last month until the 10th, from the providers in
+    # the [refresh] section of config.toml, then again every 6 hours (sunstone billing refresh).
+    cmd: ['<REPO_DIR>\.venv\Scripts\sunstone.exe', billing, refresh, --every-hours, '6']
+    # Off until config.toml has its [refresh] section; then set autostart: true and run
+    # dekit reload --yes.
+    autostart: false
+    autorestart: on-failure
