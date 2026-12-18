@@ -422,24 +422,29 @@ An install folder holds `.env` (database and the company's name), `config.toml` 
 `mcp_server.toml`, `dekit.yaml`, a launcher, and its own `data\` and `logs\`. A file missing
 from the folder stops the command that needs it: an install never borrows another's settings.
 
-To add one, such as the demo:
+The synthetic example company runs as its own install, **Kestrel Analytics**, in
+`C:\SunstoneTenants\kestrel` (MCP server 8100, dashboard 8604, activity viewer 8606): use it
+for demos. The repository's own `dekit.yaml` runs only Jaeger, the trace viewer every install
+shares; each install's `dekit.yaml` runs its programs.
 
-1. Copy `install_template\` to the new folder, such as `C:\SunstoneTenants\demo`. Rename
-   `.env.example` to `.env` and `sunstone-INSTALL.bat` to `sunstone-demo.bat`, then replace
+To add one, such as Kestrel Analytics:
+
+1. Copy `install_template\` to the new folder, such as `C:\SunstoneTenants\kestrel`. Rename
+   `.env.example` to `.env` and `sunstone-INSTALL.bat` to `sunstone-kestrel.bat`, then replace
    the `<...>` placeholders, and choose three free ports.
 2. Create its login and database. The script asks for the new login's password and writes
    the connection to the folder's `.env`:
 
    ```powershell
-   .venv\Scripts\python.exe scripts\create_install_database.py C:\SunstoneTenants\demo sunstone_demo
+   .venv\Scripts\python.exe scripts\create_install_database.py C:\SunstoneTenants\kestrel sunstone_kestrel
    ```
 
-3. In the install folder: `.\sunstone-demo.bat db init`, then load its data (for the example
-   company, copy `data\raw\synthetic\company.json` and run `.\sunstone-demo.bat example
-   advance`; for real bills attributed to the example company's teams, run `.\sunstone-demo.bat
+3. In the install folder: `.\sunstone-kestrel.bat db init`, then load its data (for the example
+   company, copy `data\raw\synthetic\company.json` and run `.\sunstone-kestrel.bat example
+   advance`; for real bills attributed to the example company's teams, run `.\sunstone-kestrel.bat
    example load-teams` and `allocation load-rules` before loading the bills).
 4. `dekit up` in the install folder, then connect Claude Code:
-   `claude mcp add --transport http sunstone-demo http://localhost:8100/mcp`
+   `claude mcp add --transport http sunstone-kestrel http://localhost:8100/mcp`
 5. For real bills, list the providers under `[refresh]` in the install's `config.toml`, set
    the `refresh` task's `autostart: true` in its `dekit.yaml`, and run `dekit reload --yes`:
    dekit then downloads and loads the bills every 6 hours. An Anthropic or OpenAI month
