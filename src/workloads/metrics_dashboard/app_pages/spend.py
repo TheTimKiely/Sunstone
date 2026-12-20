@@ -6,6 +6,9 @@ only, it shows that division's or project's total cost of AI, one column per cos
 (show_drill_down). With cloud and AI, it shows what the clicked bar is made of, one column per
 kind of spend, adding up to the bar (show_cloud_and_ai_drill_down).
 
+Clicking a provider's part of the monthly chart opens that provider's spend by month, stacked
+by model (AI providers) or service (show_provider_drill_down).
+
 The only page with filters: months, divisions and providers, in the sidebar. Every other page
 covers the whole company and every provider since AI started.
 """
@@ -25,6 +28,7 @@ from ai_value_charts import (
 from page_sections import (
     PLOTLY_CHART_CONFIG,
     SINGLE_PANEL_CHART_HEIGHT,
+    clicked_provider,
     render_panel,
 )
 
@@ -175,6 +179,35 @@ def show_cloud_and_ai_drill_down(
         )
 
 
+def show_provider_drill_down(
+    provider: str, charges: pd.DataFrame, cost_basis: str, filters: dashboard_data.Filters
+) -> None:
+    """The drill-down that opens when a provider's part of the monthly chart is clicked: that
+    provider's spend each month, stacked by model or service. Each month's bar adds up to the
+    provider's part of the bar clicked, because it comes from the same charges on the same cost
+    basis (dashboard_data.provider_spend_by_month)."""
+    with st.container(border=True):
+        st.markdown(f"#### {provider} spend by month and model or service, {filters.range_label}")
+        spend = dashboard_data.provider_spend_by_month(charges, provider, cost_basis)
+        st.caption(
+            f"{cost_basis}, {filters.range_label}: the same charges as {provider}'s part of the "
+            "monthly chart above, so each month adds up to it. A charge counts under the model "
+            "the provider names for it (Anthropic and OpenAI); a charge with no model, such as "
+            "every cloud charge, counts under its service (FOCUS ServiceName)."
+        )
+        st.plotly_chart(
+            px.bar(
+                spend,
+                x="Month",
+                y="Amount (USD)",
+                color=dashboard_data.MODEL_OR_SERVICE,
+                height=SINGLE_PANEL_CHART_HEIGHT,
+            ).update_layout(xaxis_title=None, yaxis_tickformat="$,.0f", legend_title=None),
+            config=PLOTLY_CHART_CONFIG,
+            key="spend-monthly-drill-down",
+        )
+
+
 filters = choose_filters_in_sidebar(dashboard_data.load_company_tables())
 spend_tables = dashboard_data.spend_tables(filters)
 charges = spend_tables["billing_charges"]
@@ -299,18 +332,30 @@ else:
 st.subheader(f"Spend by month: AI and other cloud, {filters.range_label}")
 st.caption(f"{cost_basis}, {filters.range_label}, {filters.providers_label}.")
 monthly = dashboard_data.monthly_spend(charges, cost_basis)
-st.plotly_chart(
+monthly_click = st.plotly_chart(
     px.bar(
         monthly,
         x="Month",
         y="Amount (USD)",
         color="Provider",
         pattern_shape="Kind",
+        custom_data=["Provider"],  # names the provider of a clicked bar (clicked_provider)
         height=SINGLE_PANEL_CHART_HEIGHT,
     ).update_layout(xaxis_title=None, yaxis_tickformat="$,.0f", legend_title=None),
     config=PLOTLY_CHART_CONFIG,
     key="spend-monthly",
+    on_select="rerun",
+    selection_mode="points",
 )
+st.caption(
+    "Click a provider's part of a bar to see its spend by model or service, below. Click it "
+    "again to close it."
+)
+monthly_clicked_provider = clicked_provider(
+    monthly_click.selection.points, list(monthly["Provider"].unique())
+)
+if monthly_clicked_provider is not None:
+    show_provider_drill_down(monthly_clicked_provider, charges, cost_basis, filters)
 
 st.subheader(f"Spend by service, {filters.range_label}")
 st.caption(

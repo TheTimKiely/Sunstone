@@ -222,6 +222,9 @@ SELECT
     billed_cost AS "BilledCost",
     effective_cost AS "EffectiveCost",
     billing_currency AS "BillingCurrency",
+    -- The FOCUS extension column x_Model: the model the provider names, or empty when none.
+    -- Not in the generator's CSV bill.
+    model AS "x_Model",
     -- The charge's own tags, with division, project and use case set to its allocation, so a
     -- charge allocated by rule carries them like a tagged one. Untagged: none.
     (

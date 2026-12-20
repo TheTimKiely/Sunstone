@@ -1,212 +1,63 @@
-# Sunstone: project instructions
+# Sunstone project agreement (Python FinOps)
 
-My general coding standards (naming, Don't Repeat Yourself, error handling,
-logging) apply here too. This file adds what is specific to Sunstone.
+Build the requested Python software so its behavior and financial results are correct, explainable, reproducible, and useful for the intended decision. Prioritize correctness, scope control, and evidence over apparent completeness.
 
-## What this project is
+These rules constrain requested work. They do not authorize implementing every FinOps capability mentioned here. Apply a rule when the task touches that concern. Do not invent requirements, project facts, financial policies, APIs, or verification results. My personal working agreement covers general scope, questions, Python practice, and verification; this file adds FinOps rules and project facts.
 
-Sunstone is a hands-on learning project. I am using it to learn FinOps (the
-practice of managing and optimizing cloud spending) with my own AWS and Google
-Cloud accounts. The focus area is **FinOps for AI**: understanding what AI and
-machine-learning workloads cost.
+## 1. Financial decisions that need my approval
 
-The pipeline:
+- Ask before choosing or changing a cost basis, currency conversion, rounding policy, allocation rule, metric definition, attribution method, or any other financial policy, unless section 6 already settles it.
+- Ask whenever the financial meaning of a field, a source, or a result is uncertain. Do not infer meaning from a column name alone.
+- Ask before changing persisted schemas or data contracts.
 
-1. **Ingest**: download usage and billing data from AWS and Google Cloud,
-   preferably in the FOCUS format.
-2. **Land**: save the downloaded files unchanged under `data/raw/<provider>/`.
-3. **Load**: load the raw files into PostgreSQL for SQL analysis.
-4. **Analyze**: calculate cost metrics.
-5. **Present**: show results in a Streamlit dashboard (`dashboard.py`).
+## 2. Structure
 
-Because this is a learning project, **the code is also my teaching material.**
-I should be able to read it, and read the logs, and understand what FinOps
-data looks like and how each number is produced.
+- Keep business calculations independently testable from storage, APIs, and presentation where relevant to the requested change. Do not redesign the application merely to impose this separation.
 
-## Domain language: use FOCUS terms
+## 3. Financial meaning and data integrity
 
-FOCUS (FinOps Open Cost and Usage Specification) is the open standard for
-cloud billing data. It is the domain language for this project.
+- Preserve distinctions among billed amounts, effective or amortized costs, list and contracted costs, estimates, forecasts, budgets, and synthetic examples. Identify the cost basis used by a calculation. Do not relabel a usage-based estimate as an invoiced charge.
+- When using FOCUS or another schema, identify the applicable dataset and specification version. Verify field meanings and validation rules against that version. Keep custom extensions distinguishable from standard fields. Do not silently migrate versions or claim compliance from column names alone.
+- Preserve enough provenance to trace results to source records, periods, ingestion batches, and transformations, using the project's established mechanisms. Retain relevant price sources, effective dates, and assumptions for estimated costs. Do not overwrite source values to hide discrepancies.
+- Make currency, consumption units, pricing units, reporting periods, and time zones explicit. Do not aggregate incompatible currencies or units without an agreed conversion. Keep billing periods and usage/charge periods distinguishable.
+- Use decimal or fixed-point representations for authoritative monetary calculations, with explicit precision and rounding policies. Do not assume two decimal places or round intermediate values prematurely. Analytical models may use floating point under a documented precision policy.
+- Preserve the difference between missing, unknown, and zero. Handle legitimate negative charges, credits, refunds, taxes, and corrections according to the data contract and agreed policy; do not silently discard them.
+- Prevent double counting across alternative cost measures, overlapping data sources, commitment purchases, covered usage, amortization, and credits. Apply the relevant accounting basis rather than summing every available monetary field.
+- For ingestion work, define duplicate, retry, and correction behavior. Treat billing data for open periods as provisional: providers restate it until the period closes, so reingesting a period must replace the earlier version rather than add to it. Reprocessing must not silently inflate totals or discard legitimate repeated charges. Reconcile comparable source and derived totals within agreed boundaries and tolerances; expose unexplained differences.
+- For allocation work, use the agreed cost pool, drivers, and policy. Retain the allocation explanation and explicit unallocated or centrally funded amounts. Within a defined pool, period, currency, and cost basis, assigned amounts plus residuals must reconcile to the source under the agreed rounding policy.
+- Treat cloud account IDs, billing account IDs, and resource identifiers as sensitive. Keep them, and real billing figures, out of logs, test fixtures, documentation, and commits unless I approve.
 
-- Use FOCUS column names exactly as the specification spells them (for
-  example `BilledCost`, `EffectiveCost`, `ListCost`, `ContractedCost`,
-  `ChargeCategory`, `ChargePeriodStart`, `BillingPeriodStart`, `ServiceName`,
-  `ServiceCategory`, `SubAccountId`, `ResourceId`, `ConsumedQuantity`,
-  `ConsumedUnit`, `PricingUnit`, `BillingCurrency`, `Tags`).
-- Python variables and functions that refer to those concepts use the same
-  words in snake case: `effective_cost`, `charge_period_start`.
-- Record which FOCUS version each file follows. AWS and Google Cloud may
-  export different versions, and column names can change between versions.
-- Where a provider's native export uses its own names instead of FOCUS names,
-  map them to FOCUS in one clearly named mapping (one per provider), with a
-  comment for each mapping.
-- **Always say which cost type a number is.** Never label anything just
-  "cost". Billed cost (what appears on the invoice), effective cost (cost
-  after discounts and spreading up-front commitments over time), list cost
-  (public on-demand price), and contracted cost (price after negotiated
-  discounts) answer different questions. Every metric name, chart title, and
-  column header must state which one it uses.
-- The first time a FinOps concept appears in a module, add a short comment or
-  docstring explaining it in plain English.
-- Keep a glossary in `docs/glossary.md`. When you introduce a new FinOps term
-  in code, add or update its entry.
+## 4. Metrics, AI costs, and business value
 
-## Data provenance (required)
+- Before implementing a metric, establish its decision purpose, formula, cost basis, inclusions, exclusions, observation period, and treatment of missing data. Define numerator, denominator, and zero-denominator behavior where applicable. Use existing approved definitions; ask about unresolved choices relevant to the task.
+- Distinguish technical efficiency metrics from business outcomes. Keep opportunity estimates, cost avoidance, measured cost reductions, capacity released, and realized financial benefits clearly labeled. Do not turn faster execution, fewer tokens, or hours saved into realized profit without supporting evidence.
+- For forecasts and ROI, identify the baseline, time horizon, cost boundary, assumptions, attribution method, and uncertainty. Make stochastic analyses reproducible where practical. Include direct and allocated costs only according to the agreed scope; disclose exclusions. Do not present an assumed relationship as demonstrated causality.
+- When calculating AI costs, use the applicable provider, model, pricing date, units, and contract terms. Include relevant token categories, retries, and supporting services according to the agreed cost boundary. Preserve estimates separately from billing evidence.
+- When LLM extraction or analysis is requested, keep outputs traceable to source evidence and validate structure and business rules independently. Use executable code for authoritative financial arithmetic; do not rely on unverified arithmetic in model-generated text. Do not treat model confidence as proof. Introduce model-based behavior only when it serves the requested task.
+- Label synthetic data, simulated outcomes, and offline demonstrations. Do not present them as customer results, live executions, or independently verified benefits.
 
-I need to be able to answer, for any number on the dashboard: where did this
-data come from, when was it retrieved, and what was done to it?
+## 5. Financial verification
 
-### Provenance event log
+- Where relevant, verify financial invariants: preservation of totals under allocation, reprocessing without duplication, unit and currency consistency, distinct treatment of missing values and zero, period boundaries, and correct treatment of credits and commitments. Do not impose invariants that conflict with the applicable schema or reporting basis.
+- Derive expected financial results from independent worked examples, not from the implementation's own logic.
+- Review the final diff for financial semantics as well as code correctness.
 
-Every data retrieval and every load or transformation step writes one event
-to an append-only log at `data/provenance/events.jsonl` (one JSON object per
-line). The same events are loaded into a PostgreSQL table named
-`provenance_events` so the dashboard can show them.
+## 6. Sunstone facts and approved decisions
 
-Each event records:
+Entries marked TO FILL come from repository evidence: fill them when I ask, and ask me about anything the repository doesn't show. Unknown entries are not permission to invent defaults; resolve only the gaps relevant to the current task.
 
-| Field | Meaning |
-|---|---|
-| `event_id` | Unique ID for this event |
-| `run_id` | ID shared by all events in one program run, so a run can be traced end to end |
-| `event_time_utc` | When the event happened, in UTC, ISO 8601 format |
-| `event_type` | What happened: `api_request`, `file_download`, `file_load`, `transformation`, `calculation` |
-| `provider` | `aws` or `gcp` |
-| `source` | Where the data came from: API endpoint and operation, S3 bucket and key, BigQuery table, or input file path |
-| `request_parameters` | The parameters used (billing period, filters), with no secrets |
-| `destination` | Where the data went: file path or PostgreSQL table name |
-| `row_count` | Number of rows produced, where applicable |
-| `size_bytes` | File size in bytes, where applicable |
-| `sha256` | Checksum of downloaded or written files, so I can tell whether a file changed |
-| `focus_version` | FOCUS version of the data, if known |
-| `billing_period` | The billing month the data covers |
-| `duration_seconds` | How long the step took |
-| `status` | `success` or `failure` |
-| `error_message` | The error, if the step failed |
-| `inputs` | For transformations and calculations: the provenance event IDs or tables used as input (this is the data lineage) |
-
-All provenance code lives in one module (`provenance.py`). Other code calls it
-rather than writing log records itself.
-
-### Downloads and raw files
-
-- Raw files in `data/raw/` are never modified after download. Any cleaning or
-  reshaping produces new tables or files; the original stays as it arrived.
-- File names include the provider, the billing period, and the download
-  timestamp, so I can tell them apart without opening them.
-- Re-downloading the same billing period must not create duplicate rows when
-  loaded. Loading is repeatable (running it twice gives the same result).
-- Billing data for the current month keeps changing until the month closes,
-  and charges can be restated after that. Record the download time with every
-  file and show the "data as of" time on the dashboard.
-
-## Transformations and calculations
-
-- For every transformation, log and record: the row count before and after,
-  and the total cost before and after (stating the cost type). If rows are
-  dropped or filtered, log how many and why. Never drop rows silently.
-- Count and log rows with missing values in key columns (cost, dates, service,
-  account) rather than quietly ignoring them.
-- **Reconciliation:** after loading, the total billed cost per billing period
-  should match what the provider's console shows for that month. Provide a
-  check that reports the totals so I can compare them, and log any mismatch
-  as a warning.
-- Each metric is defined once, in `metrics.py` (or a SQL file it uses), with a
-  docstring giving the formula in plain English, which cost type it uses, and
-  why the metric matters in FinOps. The dashboard and any reports use those
-  definitions; they do not recalculate metrics themselves.
-- SQL is formatted for reading, one clause per line, with comments explaining
-  any non-obvious step.
-
-## Money, dates, and units
-
-- Store and calculate cost with `DECIMAL` in PostgreSQL and `Decimal` in Python,
-  not floating point, so totals do not drift.
-- Always keep the currency alongside amounts. Never add amounts in different
-  currencies.
-- All timestamps are stored in UTC. Convert only for display.
-- Time ranges are start-inclusive, end-exclusive, matching FOCUS charge and
-  billing periods (`ChargePeriodStart` up to but not including
-  `ChargePeriodEnd`).
-- Keep usage quantities with their units (`ConsumedQuantity` with
-  `ConsumedUnit`). Never compare or add quantities with different units.
-
-## FinOps for AI
-
-- Make AI and machine-learning services easy to isolate (for example Amazon
-  Bedrock and Google Vertex AI), using `ServiceName`, `ServiceCategory`, and
-  tags. Keep the list of which services count as "AI" in one place, with a
-  comment explaining the choice.
-- Where billing data includes usage units for AI services (such as tokens,
-  characters, or compute hours), calculate unit costs (cost per unit of
-  usage), and label both the unit and the cost type.
-- If the billing data does not contain a detail I ask about (for example
-  per-request token counts), say so plainly rather than estimating it.
-- Report how much AI spend is covered by tags (tagged cost as a share of
-  total), since tagging is how FinOps attributes cost to teams and projects.
-
-## The cost of getting cost data
-
-Retrieving billing data can itself cost money. Keep this visible:
-
-- Prefer the providers' scheduled billing exports (AWS Data Exports, Google
-  Cloud billing export to BigQuery) over request-by-request APIs.
-- Some APIs charge per request (for example the AWS Cost Explorer API). Log
-  every such call and avoid unnecessary repeats.
-- BigQuery charges by the amount of data a query scans. Before running a
-  BigQuery query, do a dry run, log the estimated bytes to be scanned, and
-  select only the columns and date range needed.
-
-## Dashboard
-
-- Every chart and table states which cost type, which date range, and which
-  providers it covers.
-- Show a "data as of" timestamp and the source files behind the current view.
-- Include an expandable section showing the provenance events for the data on
-  screen.
-- Include an expandable section showing the SQL used for each chart, so I can
-  learn from it and run it myself.
-- Keep the existing expandable raw-data views.
-- Prefer a clear, plain layout over visual polish.
-
-## Logging specific to Sunstone
-
-- Console at `INFO` level; full detail at `DEBUG` level in `logs/sunstone.log`.
-- Every log message that describes data movement names the source,
-  destination, row count, and size, in that order, using FOCUS terms.
-- Log messages should read as plain sentences that teach me what is happening,
-  for example: "Downloaded AWS FOCUS export for billing period 2026-10 from
-  s3://bucket/path to data/raw/aws/... (48,210 rows, 12.4 MB)."
-
-## Security and version control
-
-- AWS credentials come from AWS named profiles; Google Cloud credentials come
-  from the gcloud application-default login. Never put credentials in code,
-  config files, or logs.
-- `data/`, `logs/`, and `.env` are listed in `.gitignore`. Billing data contains
-  account IDs and resource names and should not be committed.
-
-## Suggested layout
-
-```
-sunstone/
-  CLAUDE.md
-  config.toml           # paths, billing periods, provider settings
-  ingest_aws.py         # downloads from AWS
-  ingest_gcp.py         # downloads from Google Cloud
-  provenance.py         # writes and reads provenance events
-  load.py               # loads raw files into PostgreSQL
-  metrics.py            # every metric, defined once
-  dashboard.py          # Streamlit front end
-  logging_setup.py      # one place for logging configuration
-  docs/glossary.md      # FinOps terms in plain English
-  data/raw/aws/
-  data/raw/gcp/
-  data/provenance/events.jsonl
-  data/sunstone.postgresql
-  logs/sunstone.log
-  tests/
-```
-
-This is a target, not an instruction to reorganize existing code. Propose
-moves as a plan first.
+- **Purpose:** Sunstone is an AI value realization platform built on FinOps for AI, and a portfolio demo. It answers three questions: how much are we paying for AI, what do we get for it, and could we spend less for the same results. Features beyond a commercial first version are in scope when I ask for them.
+- **Python version and package manager:** TO FILL.
+- **Commands** (all tests, one test file, lint, format check, type check, run the dashboard, run the MCP server): TO FILL.
+- **Architecture:** billing and usage files land in `data/raw/`, one folder per cloud, and DuckDB queries them. Ingest code writes a provenance event, with date and time, for every API request and every Parquet or CSV download. The dashboard is `dashboard.py` (Streamlit).
+- **MCP server (planned or in progress):** a thin FastMCP adapter over four layers: data access, metric core, services, adapters. The metric core never imports Streamlit, FastMCP, or a web framework. The MCP server calls services in the same process, with no REST API in between. It is read-only and serves Streamable HTTP at `/mcp`.
+- **Authoritative documents:** the MCP build prompt and `HANDOFF.md` (written by `/handoff`). Locations: TO FILL.
+- **Data sources:** billing and usage exports from my personal AWS and Google Cloud accounts, in FOCUS format where available (FOCUS version: TO FILL from the export metadata). Vendor contracts are parsed by an AI API call into facts constrained by Pydantic models; an RDF ontology comes later.
+- **Synthetic mock company** (location, if in this repository: TO FILL): divisions Sales, Marketing, Customer Support, Engineering, and Finance Operations; 2 employees per division; 4 projects built to show strong, medium, weak, and negative AI value; 6 months of data; a pre-AI baseline, then an AI period in which 20% of tasks are a holdout with no AI help. Value-capture data covers labor savings, sales margin, sales volume, and customer retention.
+- **Cost bases:** EffectiveCost by default for trends and unit economics; BilledCost for reconciling to invoices. Currency, reporting time zone, and rounding policy: TO FILL.
+- **Allocation:** custom FOCUS columns `x_Division`, `x_Project`, and `x_UseCase`, placed after the FOCUS columns. Unallocated spend is reported as its own line, never spread silently.
+- **Value evidence:** every value figure carries an evidence grade. Measured means compared against holdout tasks in the same period, with sample sizes. Estimated means compared only against the pre-AI baseline, or modeled from stated inputs. Assumed means a stated assumption with no measurement yet. Realized and projected value are never added together.
+- **Value created versus captured:** value created is the operational gain AI produced, converted to dollars. Value captured is the part that shows up in financial results. Report the gap (created minus captured) and the capture rate (captured divided by created).
+- **Traceability:** every result carries a deterministic result ID that traces back to source files, API calls, queries, and formulas. The metric catalog is the single source of truth for metric definitions.
+- **Data protection:** real personal billing data stays private. The public demo uses synthetic data only.
+- **External services and live-call limits:** TO FILL.

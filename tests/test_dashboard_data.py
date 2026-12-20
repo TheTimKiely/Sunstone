@@ -385,3 +385,104 @@ def test_month_count_counts_both_ends_of_the_range(
     filters = dashboard_data.Filters(pd.Timestamp(first_month), pd.Timestamp(last_month), (), ())
 
     assert filters.month_count == months
+
+
+# The Spend page's monthly chart drills down from a provider to its models or services. A
+# charge's model is the FOCUS extension x_Model, kept from the provider's raw row; charges
+# without one (every cloud charge, and AI charges such as web search) count under their service.
+CHARGES_WITH_MODELS = pd.DataFrame(
+    {
+        "ServiceProviderName": ["Anthropic"] * 5 + ["AWS"] * 3,
+        "ServiceCategory": ["AI and Machine Learning"] * 5 + ["Other", "Other", "Compute"],
+        "ServiceName": ["Claude API"] * 5
+        + ["Amazon Bedrock Service", "Amazon Bedrock Service", "AWS Lambda"],
+        "x_Model": ["model-a", "model-a", "model-b", None, "model-a", None, None, None],
+        "ChargeCategory": ["Usage"] * 6 + ["Credit", "Usage"],
+        "BilledCost": [1.00, 0.50, 2.00, 0.25, 3.00, 0.10, -0.10, 0.20],
+        "EffectiveCost": [1.00, 0.50, 2.00, 0.25, 3.00, 0.10, -0.10, 0.20],
+        "charge_period_start": pd.to_datetime(
+            ["2026-11-02", "2026-11-20", "2026-11-03", "2026-11-04", "2026-12-01"]
+            + ["2026-11-02"] * 3
+        ),
+        "division_id": [None] * 8,
+        "use_case_id": [None] * 8,
+    }
+)
+
+
+def _amounts_by_month_and_item(spend: pd.DataFrame) -> dict[tuple[str, str], float]:
+    return {
+        (f"{row.Month:%Y-%m}", row.item): row.amount
+        for row in spend.rename(
+            columns={dashboard_data.MODEL_OR_SERVICE: "item", "Amount (USD)": "amount"}
+        ).itertuples()
+    }
+
+
+def test_an_ai_provider_drills_down_to_its_models_and_unnamed_charges_to_their_service() -> None:
+    spend = dashboard_data.provider_spend_by_month(
+        CHARGES_WITH_MODELS, "Anthropic", metrics.COST_BASIS_BILLED
+    )
+
+    assert _amounts_by_month_and_item(spend) == {
+        ("2026-11", "model-a"): pytest.approx(1.50),
+        ("2026-11", "model-b"): pytest.approx(2.00),
+        ("2026-11", "Claude API"): pytest.approx(0.25),
+        ("2026-12", "model-a"): pytest.approx(3.00),
+    }
+
+
+def test_a_cloud_provider_drills_down_to_its_services_on_the_chosen_cost_basis() -> None:
+    billed = dashboard_data.provider_spend_by_month(
+        CHARGES_WITH_MODELS, "AWS", metrics.COST_BASIS_BILLED
+    )
+    before_credits = dashboard_data.provider_spend_by_month(
+        CHARGES_WITH_MODELS, "AWS", metrics.COST_BASIS_USAGE_BEFORE_CREDITS
+    )
+
+    # The Bedrock credit cancels its usage in billed cost, but not in usage before credits.
+    assert _amounts_by_month_and_item(billed) == {
+        ("2026-11", "Amazon Bedrock Service"): pytest.approx(0.0),
+        ("2026-11", "AWS Lambda"): pytest.approx(0.20),
+    }
+    assert _amounts_by_month_and_item(before_credits) == {
+        ("2026-11", "Amazon Bedrock Service"): pytest.approx(0.10),
+        ("2026-11", "AWS Lambda"): pytest.approx(0.20),
+    }
+
+
+@pytest.mark.parametrize(
+    "cost_basis", [metrics.COST_BASIS_BILLED, metrics.COST_BASIS_USAGE_BEFORE_CREDITS]
+)
+def test_the_provider_drill_down_adds_up_to_the_providers_part_of_each_monthly_bar(
+    cost_basis: str,
+) -> None:
+    monthly = dashboard_data.monthly_spend(CHARGES_WITH_MODELS, cost_basis)
+    for provider in ["Anthropic", "AWS"]:
+        drill_down = dashboard_data.provider_spend_by_month(
+            CHARGES_WITH_MODELS, provider, cost_basis
+        )
+        bar = monthly[monthly["Provider"] == provider].groupby("Month")["Amount (USD)"].sum()
+        pd.testing.assert_series_equal(
+            drill_down.groupby("Month")["Amount (USD)"].sum(), bar, check_exact=False
+        )
+
+
+def test_a_provider_without_a_model_column_drills_down_to_its_services() -> None:
+    # The generator's CSV bill has no x_Model column.
+    spend = dashboard_data.provider_spend_by_month(
+        CHARGES_WITH_MODELS.drop(columns="x_Model"), "Anthropic", metrics.COST_BASIS_BILLED
+    )
+
+    assert set(spend[dashboard_data.MODEL_OR_SERVICE]) == {"Claude API"}
+
+
+def test_a_click_on_the_monthly_chart_names_the_provider_of_the_clicked_bar() -> None:
+    providers = ["AWS", "Anthropic"]
+
+    assert page_sections.clicked_provider([{"customdata": ["Anthropic"]}], providers) == (
+        "Anthropic"
+    )
+    assert page_sections.clicked_provider([], providers) is None
+    # A click left over from before the provider filter changed opens nothing.
+    assert page_sections.clicked_provider([{"customdata": ["OpenAI"]}], providers) is None

@@ -202,6 +202,9 @@ COST_BASIS_HELP = (
 AI_SPEND = "AI"
 CLOUD_SUPPORTING_AI_SPEND = tca.CLOUD_SUPPORTING_AI
 OTHER_CLOUD_SPEND = metrics.OTHER_CLOUD_SPEND
+# What a provider's drill-down splits its spend by (provider_spend_by_month).
+MODEL_OR_SERVICE = "Model or service"
+
 # FOCUS ChargeCategory of a credit: a negative charge that pays for usage (free credits).
 CHARGE_CATEGORY_CREDIT = "Credit"
 
@@ -239,6 +242,31 @@ def monthly_spend(charges: pd.DataFrame, cost_basis: str) -> pd.DataFrame:
         }
     )
     return spend.groupby(["Month", "Provider", "Kind"], as_index=False)["Amount (USD)"].sum()
+
+
+def provider_spend_by_month(charges: pd.DataFrame, provider: str, cost_basis: str) -> pd.DataFrame:
+    """One provider's spend per month and model or service, on a cost basis: the drill-down
+    from that provider's part of the monthly chart (monthly_spend), which it adds up to.
+
+    A charge counts under its model (the FOCUS extension column x_Model, from the Anthropic and
+    OpenAI downloads) when it names one, and otherwise under its FOCUS ServiceName: every cloud
+    charge, AI charges with no model such as web search, and the generator's bill, which has no
+    x_Model column.
+    """
+    of_provider = charges[charges["ServiceProviderName"] == provider]
+    service = of_provider["ServiceName"].fillna(sunstone_metrics.NOT_REPORTED)
+    if "x_Model" in of_provider.columns:
+        model_or_service = of_provider["x_Model"].fillna(service)
+    else:
+        model_or_service = service
+    spend = pd.DataFrame(
+        {
+            "Month": of_provider["charge_period_start"].dt.to_period("M").dt.to_timestamp(),
+            MODEL_OR_SERVICE: model_or_service,
+            "Amount (USD)": charge_amounts(of_provider, cost_basis),
+        }
+    )
+    return spend.groupby(["Month", MODEL_OR_SERVICE], as_index=False)["Amount (USD)"].sum()
 
 
 def spend_by_service(charges: pd.DataFrame, cost_basis: str) -> pd.DataFrame:

@@ -73,6 +73,17 @@ def render_panel(
     return clicked_group(click.selection.points, panel)
 
 
+def clicked_provider(points: list[dict], providers: list[str]) -> str | None:
+    """The provider of the clicked bar of a chart whose bars carry their provider as the first
+    item of their customdata, such as the Spend page's monthly chart. A click left over from
+    before the provider filter changed names a provider no longer shown, so it counts as no
+    click."""
+    if not points:
+        return None
+    provider = points[0]["customdata"][0]
+    return provider if provider in providers else None
+
+
 def clicked_group(points: list[dict], panel: PanelData) -> str | None:
     """The group of the clicked bar. Each bar carries its group's name as the first item of its
     customdata (build_group_bar_chart). A click left over from before the groups changed (from
