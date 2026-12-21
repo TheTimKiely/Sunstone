@@ -47,7 +47,7 @@ from sunstone.structured_answers import CaseInsensitiveEnum
 FOCUS_VERSION = "1.4"  # the latest version in src/sunstone/schemas/focus_catalog.json
 ONTOLOGY_VERSION = "3"  # raise when a class, field or rule changes, so saved extractions differ
 
-# A decimal number written as text, such as "1920000.00", so no amount passes through binary
+# A decimal number written as text, such as "3475000.00", so no amount passes through binary
 # floating point. Pydantic reads it as a Decimal.
 DecimalText = Annotated[
     Decimal,
@@ -55,7 +55,7 @@ DecimalText = Annotated[
         {
             "type": "string",
             "description": "A decimal number as text: digits, an optional decimal point, no "
-            "currency symbol or thousands separators, such as 1920000.00",
+            "currency symbol or thousands separators, such as 3475000.00",
         }
     ),
 ]
@@ -241,8 +241,8 @@ class PriceTerm(ContractFact):
         "devices')."
     )
     amount: DecimalText = Field(
-        description="The amount as written, as a decimal number: '$1,920,000.00' is "
-        "1920000.00. Never divide, multiply or convert it."
+        description="The amount as written, as a decimal number: '$3,475,000.00' is "
+        "3475000.00. Never divide, multiply or convert it."
     )
     billing_currency: str = Field(
         description="The ISO 4217 code of the amount's currency, such as USD. (FOCUS "

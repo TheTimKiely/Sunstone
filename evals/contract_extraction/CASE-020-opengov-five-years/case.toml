@@ -1,0 +1,13 @@
+id = "CASE-020"
+title = "OpenGov quote for the City of Santa Fe: five yearly price tables"
+what_it_tests = "Five yearly tables with the same products at changing prices, hourly services, and an overall start date that disagrees with the first year's."
+source = "Real public contract, from https://santafenm.gov/media/sunshine_contracts/25-0142_Vertosoft%2C_LLC.pdf (pages 31, 32, 33 of 121)."
+
+# contract.pdf is those pages, unchanged, as a shorter PDF. The rest is left out because it is long.
+# Downloaded on 2026-12-21; the downloaded file's SHA-256:
+# 50401ec3be35c65934ed994fe3f4c22120e97840afff30a3dad2771ebcdd8702
+packet_files = ["contract.pdf"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

@@ -1,0 +1,13 @@
+id = "CASE-019"
+title = "Madison AI and Cooper City: annual fees with a usage cap"
+what_it_tests = "Annual fees for three models and their total, beside a usage cap in dollars that is not a price, and an effective date written two ways."
+source = "Real public contract, from https://mccmeetingspublic.blob.core.usgovcloudapi.net/coopercity-meet-f7aa77399d654b02b2a130280cd85db7/ITEM-Attachment-001-b5eb91d2207d4f91b84bb71d13e9b16f.pdf (all 10 pages)."
+
+# contract.pdf is the file as downloaded.
+# Downloaded on 2026-12-21; the downloaded file's SHA-256:
+# 45d17f1f5a3d2990c8c1f89d1d9954eab07206189b861bea86675417f14d8c7f
+packet_files = ["contract.pdf"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

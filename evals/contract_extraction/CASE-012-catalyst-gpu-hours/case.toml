@@ -1,0 +1,15 @@
+id = "CASE-012"
+title = "Catalyst Compute and Canopy Wave: a GPU-hour price that changes"
+what_it_tests = "A price per GPU-hour that drops after three years, totals for each period, a start set by hardware setup, and payment days that disagree. Unsigned."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/2022308/000147793226004422/kidz_ex101.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# contract.md: https://www.sec.gov/Archives/edgar/data/2022308/000147793226004422/kidz_ex101.htm
+#   downloaded file's SHA-256 07a085001fa08bdf68185af029959368c6865e9dc27b67147793c741c685a40e
+packet_files = ["contract.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

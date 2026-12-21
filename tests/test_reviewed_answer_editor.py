@@ -160,6 +160,25 @@ def test_a_case_that_cannot_be_opened_says_why_and_others_still_open(folder: Pat
     assert field(app, "Vendor").value
 
 
+def test_an_answer_can_be_started_for_a_case_that_has_none(folder: Path):
+    (folder / "expected_extraction.json").unlink()
+    app = run_editor()
+    assert "has no reviewed answer yet" in page_text(app)
+    assert not (folder / "expected_extraction.json").exists()  # only the button makes one
+
+    click(app, "Start the answer")
+    assert saved_answer(folder)["price_terms"] == []
+    field(app, "Vendor").input("Example AI Vendor").run()
+    assert not app.exception
+    assert saved_answer(folder)["service_provider_name"] == "Example AI Vendor"
+
+
+def test_a_case_with_no_answer_and_no_contract_says_what_is_missing(folder: Path):
+    (folder / "expected_extraction.json").unlink()
+    (folder / "order_form.md").unlink()
+    assert "it has no order_form.md" in page_text(run_editor())
+
+
 def test_the_contract_highlights_a_quote_across_a_table_row(folder: Path):
     from contract_pane import page_html
 

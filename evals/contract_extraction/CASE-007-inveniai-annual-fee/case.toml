@@ -1,0 +1,15 @@
+id = "CASE-007"
+title = "InveniAI and Invea Therapeutics: one annual fee"
+what_it_tests = "A single annual subscription fee for a five-year term, with the first year's payment deferred, in a long license agreement."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/1906425/000121390025121387/ea023189005ex10-10_invea.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# contract.md: https://www.sec.gov/Archives/edgar/data/1906425/000121390025121387/ea023189005ex10-10_invea.htm
+#   downloaded file's SHA-256 64ea49a2f3ff935e62cd8c4139e6f643a45ce7a5c534b63b8f3be07d1339ae98
+packet_files = ["contract.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

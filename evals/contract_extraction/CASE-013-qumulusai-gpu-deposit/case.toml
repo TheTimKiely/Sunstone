@@ -1,0 +1,15 @@
+id = "CASE-013"
+title = "QumulusAI: a GPU-hour price and a deposit in installments"
+what_it_tests = "A price per GPU-hour billed monthly, a total and a deposit paid in installments that are not prices, two rules for when payment is due, and the customer's name removed."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/2084026/000143774926020200/ex_973916.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# contract.md: https://www.sec.gov/Archives/edgar/data/2084026/000143774926020200/ex_973916.htm
+#   downloaded file's SHA-256 0dfd096ed77fbc478642b60e2067cca98ae372aed5c37b2b7fb73a049d36caba
+packet_files = ["contract.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

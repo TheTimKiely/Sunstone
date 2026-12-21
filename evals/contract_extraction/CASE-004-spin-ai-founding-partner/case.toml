@@ -1,0 +1,15 @@
+id = "CASE-004"
+title = "Spin AI and Vsquared Ventures: a term that starts at signature"
+what_it_tests = "A 36-month term that starts on the last signature, charges due when processed rather than a number of days, and a prepayment discount with no amount."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/2139511/000168316826005056/spinai_ex1008.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# contract.md: https://www.sec.gov/Archives/edgar/data/2139511/000168316826005056/spinai_ex1008.htm
+#   downloaded file's SHA-256 f6cf5272e90a42df0c23e828d591981672b30e10ab2c4a3e6b4fa78a8ec88b8e
+packet_files = ["contract.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

@@ -19,10 +19,12 @@ from sunstone.contract_evaluation.cases import InvalidCaseError, load_evaluation
 from sunstone.contract_evaluation.reviewed_answer_file import (  # noqa: E402
     CaseChangedError,
     RulesBrokenError,
+    has_answer,
     mark_reviewed,
     open_case,
     save_accepted_wordings,
     save_answer,
+    start_answer,
     with_item_added,
     with_item_removed,
     with_value,
@@ -268,3 +270,68 @@ def test_a_file_without_the_shape_of_an_answer_cannot_be_opened(folder: Path, co
     (folder / "expected_extraction.json").write_bytes(content)
     with pytest.raises(InvalidCaseError, match="expected_extraction.json"):
         open_case(folder)
+
+
+@pytest.fixture
+def folder_without_answer(folder: Path) -> Path:
+    (folder / "expected_extraction.json").unlink()
+    return folder
+
+
+def test_a_started_answer_is_empty_and_not_reviewed(folder_without_answer: Path):
+    folder = folder_without_answer
+    assert not has_answer(folder)
+
+    case = start_answer(folder)
+
+    assert has_answer(folder)
+    assert json.loads(answer_bytes(folder)) == {
+        "service_provider_name": "",
+        "contract_period": None,
+        "billing_terms": [],
+        "price_terms": [],
+        "terms_not_found": [],
+    }
+    assert not case.is_reviewed
+    with pytest.raises(RulesBrokenError):
+        mark_reviewed(case, "Pat", date(2026, 12, 21))
+
+
+def test_starting_an_answer_never_replaces_one(folder: Path):
+    before = answer_bytes(folder)
+    with pytest.raises(CaseChangedError, match="already has an answer"):
+        start_answer(folder)
+    assert answer_bytes(folder) == before
+
+
+def test_a_started_answer_can_be_filled_in_one_fact_at_a_time(folder: Path):
+    whole = json.loads(answer_bytes(folder))
+    (folder / "expected_extraction.json").unlink()
+    case = start_answer(folder)
+
+    vendor = whole["service_provider_name"]
+    case = save_answer(case, with_value(case.answer, ("service_provider_name",), vendor))
+    for list_name in ("price_terms", "billing_terms", "terms_not_found"):
+        for item in whole[list_name]:
+            case = save_answer(case, with_item_added(case.answer, (list_name,), item))
+    period = whole["contract_period"]
+    case = save_answer(case, with_value(case.answer, ("contract_period",), period))
+
+    assert case.answer == whole
+    assert mark_reviewed(case, "Pat", date(2026, 12, 21)).is_reviewed
+
+
+def test_a_quote_is_checked_while_the_answer_is_unfinished(folder: Path):
+    """Otherwise a wrong quote is saved, and refused later as part of an unrelated edit."""
+    price = json.loads(answer_bytes(folder))["price_terms"][0]
+    price["evidence"][0]["quote"] = "8 seats at $40.00"
+    (folder / "expected_extraction.json").unlink()
+    case = start_answer(folder)
+    before = answer_bytes(folder)
+
+    with pytest.raises(RulesBrokenError) as refused:
+        save_answer(case, with_item_added(case.answer, ("price_terms",), price))
+
+    (broken,) = refused.value.broken_rules
+    assert "copied exactly" in broken.rule
+    assert answer_bytes(folder) == before

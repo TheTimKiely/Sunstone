@@ -1,0 +1,15 @@
+id = "CASE-010"
+title = "Dimension AI and Exascale Labs: one fee for three years of computing"
+what_it_tests = "A single fee for 36 months of GPU capacity, due a number of days after a start date that is not fixed, while another clause speaks of invoices."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/2109869/000182912626012515/exascalelabs_ex10-1.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# contract.md: https://www.sec.gov/Archives/edgar/data/2109869/000182912626012515/exascalelabs_ex10-1.htm
+#   downloaded file's SHA-256 837d508806849a63936763433ae100d012bda612ca6b743ec30394f116a2df6d
+packet_files = ["contract.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

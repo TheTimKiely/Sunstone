@@ -39,7 +39,10 @@ sunstone contract extract evals\contract_extraction\CASE-001-seat-pricing\order_
 
 For a real contract, keep the files under `data\raw\contracts\<vendor>\` and the extraction
 under `data\contracts\`. Both are inside `data\`, which is not committed: contracts hold
-prices and names that should not go into Git. Treat the files in `data\raw\` as you would
+prices and names that should not go into Git. The contracts in `evals\contract_extraction\` are
+the exception: they are fictional, samples, or already published, and each `case.toml` says where
+its contract is from. They still name real companies and people, so remove them before making
+this repository public. Treat the files in `data\raw\` as you would
 downloaded billing files: never edit them.
 
 In PyCharm, a Run configuration with **module** `sunstone` and the parameters
@@ -161,6 +164,8 @@ scripts\run_reviewed_answer_editor.bat
 
 Then open http://127.0.0.1:8508.
 
+- **A case with no answer yet** shows its contract and a **Start the answer** button. The button
+  saves an empty answer for you to fill in.
 - **An edit is saved to `expected_extraction.json`** when you leave the field or press Enter.
   Only the edited lines of the file change.
 - **An edit that breaks a rule is not saved.** A window gives the rule and how the edit breaks

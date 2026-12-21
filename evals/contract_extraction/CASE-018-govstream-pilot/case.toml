@@ -1,0 +1,13 @@
+id = "CASE-018"
+title = "Govstream AI and the City of Everett: a pilot, then an annual fee"
+what_it_tests = "A pilot that turns into a yearly subscription, a fee explained by a price per permit, and a contract period to be worked out from the last signature."
+source = "Real public contract, from https://lfportal.everettwa.gov/WebLink/0/edoc/2106379/Govstream%20ai.%20Inc%20722026.pdf (pages 1, 2, 3, 4, 10, 11 of 30)."
+
+# contract.pdf is those pages, unchanged, as a shorter PDF. The rest is left out because it is long.
+# Downloaded on 2026-12-21; the downloaded file's SHA-256:
+# 3fe5ac69f2c2f542e6a5f0bb9a081ef6f43fe424b7e01f25defa960129408025
+packet_files = ["contract.pdf"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

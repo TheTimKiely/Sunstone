@@ -20,7 +20,7 @@ from pydantic_core import ErrorDetails
 from sunstone.contract_evaluation.cases import unmatched_wordings
 from sunstone.contract_evaluation.scoring import AcceptedWording
 from sunstone.contract_extraction import ContractDocumentText, quotes_not_in_the_documents
-from sunstone.contract_ontology import NUMBER_IN_TEXT, ContractExtraction
+from sunstone.contract_ontology import NUMBER_IN_TEXT, ContractExtraction, KeyTerm
 
 # What the editor calls each field.
 FIELD_LABELS = {
@@ -108,7 +108,11 @@ def broken_rules(
     except ValidationError as error:
         for detail in error.errors():
             problems += _explain(answer, detail)
-        return problems
+        if any(detail["loc"] for detail in error.errors()):
+            return problems
+        # Every fact is valid, and the answer is only unfinished. Its quotes are checked now, or a
+        # wrong one would be saved and then refused as part of a later, unrelated edit.
+        extraction = _as_if_finished(answer)
     problems += _quotes_not_in_contract(answer, extraction, documents)
     problems += [
         BrokenRule(
@@ -121,6 +125,13 @@ def broken_rules(
         for wording in unmatched_wordings(accepted_wordings, extraction)
     ]
     return problems
+
+
+def _as_if_finished(answer: dict[str, Any]) -> ContractExtraction:
+    """An unfinished answer with every key term reported as not found, so it can be read."""
+    not_entered = [{"term": term.value, "detail": "Not entered yet"} for term in KeyTerm]
+    finished = answer | {"terms_not_found": [*answer["terms_not_found"], *not_entered]}
+    return ContractExtraction.model_validate_json(json.dumps(finished))
 
 
 def describe_place(answer: dict[str, Any], location: Sequence[int | str]) -> str:

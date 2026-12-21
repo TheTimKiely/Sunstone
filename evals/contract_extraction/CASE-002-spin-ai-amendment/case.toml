@@ -1,0 +1,17 @@
+id = "CASE-002"
+title = "Spin AI and Cambridge Innovation Capital: an amendment replaces the price"
+what_it_tests = "An agreement and its amendment: the amendment moves the start, ends the discounted rate and states a new total, so the earlier figures no longer apply."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/2139511/000168316826005056/spinai_ex1005.htm and https://www.sec.gov/Archives/edgar/data/2139511/000168316826007244/spinai_ex1005a.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# agreement.md: https://www.sec.gov/Archives/edgar/data/2139511/000168316826005056/spinai_ex1005.htm
+#   downloaded file's SHA-256 9e61cbd8888f83c8066b2cdaefa2818c756098c77879e41a889f43b86577a327
+# amendment_1.md: https://www.sec.gov/Archives/edgar/data/2139511/000168316826007244/spinai_ex1005a.htm
+#   downloaded file's SHA-256 b9a5880907327ac9c6fcadf5edba461818708a05ae44785388b325a7426b1267
+packet_files = ["agreement.md", "amendment_1.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

@@ -1,0 +1,15 @@
+id = "CASE-006"
+title = "DealMaker: about fifteen fees, some of them percentages"
+what_it_tests = "Many fee lines, including percentages and per-item charges, a monthly subscription that renews monthly, and an attached agreement with a liability amount that is not a price."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/1817371/000168316823005097/identify_ex0601.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# contract.md: https://www.sec.gov/Archives/edgar/data/1817371/000168316823005097/identify_ex0601.htm
+#   downloaded file's SHA-256 1774020e2418c15f502a16c7a838710e360fc3b5bccf69a2c3e6357360493a28
+packet_files = ["contract.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

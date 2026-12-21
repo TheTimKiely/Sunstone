@@ -1,0 +1,13 @@
+id = "CASE-016"
+title = "OpenAI and San Francisco Unified School District: seat price removed"
+what_it_tests = "The seat price and total are missing, which must be reported as not found, while the price of extra credits is written in an exhibit. Annual, quarterly and monthly billing for different charges. Unsigned."
+source = "Real public contract, from https://newspack-missionlocal.s3.amazonaws.com/mission/wp-content/uploads/2026/02/OpenAI-Redacted-Order-Form-with-SFUSD.pdf (pages 1, 2, 3 of 34)."
+
+# contract.pdf is those pages, unchanged, as a shorter PDF. The rest is left out because it is long.
+# Downloaded on 2026-12-21; the downloaded file's SHA-256:
+# f44269384e46e1d01a902ae3e5d664836c6b281397a10ea327d4138b6701191f
+packet_files = ["contract.pdf"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31

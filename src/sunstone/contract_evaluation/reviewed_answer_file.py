@@ -1,7 +1,8 @@
 """Edit a case's reviewed answer (expected_extraction.json) and its review (case.toml).
 
 For the reviewed answer editor (src/workloads/reviewed_answer_editor/), where a person makes
-every change. Nothing here writes an answer of its own, and no model output comes near it.
+every change. Nothing here writes an answer of its own, and no model output comes near it: a new
+answer starts empty (start_answer).
 
 - An edit that breaks a rule is not saved (RulesBrokenError). A file that already breaks rules
   can still be repaired step by step: an edit is refused only for a problem it adds.
@@ -57,6 +58,16 @@ SHAPE_ERRORS = {"missing", "list_type", "model_type", "string_type"}
 AnswerPath = tuple[str | int, ...]
 
 
+# A new answer: every part of it, with nothing filled in.
+EMPTY_ANSWER: dict[str, Any] = {
+    "service_provider_name": "",
+    "contract_period": None,
+    "billing_terms": [],
+    "price_terms": [],
+    "terms_not_found": [],
+}
+
+
 class CaseChangedError(Exception):
     """A file of the case was changed by another program after it was opened."""
 
@@ -86,11 +97,15 @@ class OpenedCase:
         )
 
 
-def open_case(folder: Path) -> OpenedCase:
-    """Open a case to show and edit, reviewed or not, or raise InvalidCaseError."""
-    file_sha256 = {
-        name: _sha256(file_in(folder, name)) for name in (DESCRIPTION_FILE, REVIEWED_ANSWER_FILE)
-    }
+def has_answer(folder: Path) -> bool:
+    """Whether the case has an answer file, finished or not."""
+    return (folder / REVIEWED_ANSWER_FILE).exists()
+
+
+def read_case_contract(
+    folder: Path,
+) -> tuple[CaseDescription, tuple[ContractDocumentText, ...]]:
+    """A case's description and contract, which need no answer, or raise InvalidCaseError."""
     description = read_case_description(folder)
     try:
         documents = read_contract_packet(packet_paths_of(folder, description.packet_files))
@@ -98,6 +113,29 @@ def open_case(folder: Path) -> OpenedCase:
         raise
     except ValueError as error:
         raise InvalidCaseError(str(error)) from error
+    return description, tuple(documents)
+
+
+def start_answer(folder: Path) -> OpenedCase:
+    """Write an empty answer for a person to fill in, and open the case. Raises
+    CaseChangedError when the case already has an answer, which is never replaced."""
+    path = folder / REVIEWED_ANSWER_FILE
+    content = _as_json(EMPTY_ANSWER).encode("utf-8")
+    try:
+        with path.open("xb") as file:  # "x" fails if the file exists
+            file.write(content)
+    except FileExistsError as error:
+        raise CaseChangedError(f"{folder.name} already has an answer, so it was kept.") from error
+    logger.info("Started an empty reviewed answer at %s (%s).", path, human_size(len(content)))
+    return open_case(folder)
+
+
+def open_case(folder: Path) -> OpenedCase:
+    """Open a case to show and edit, reviewed or not, or raise InvalidCaseError."""
+    file_sha256 = {
+        name: _sha256(file_in(folder, name)) for name in (DESCRIPTION_FILE, REVIEWED_ANSWER_FILE)
+    }
+    description, documents = read_case_contract(folder)
     content = (folder / REVIEWED_ANSWER_FILE).read_bytes()
     try:
         answer = json.loads(content)
@@ -108,7 +146,7 @@ def open_case(folder: Path) -> OpenedCase:
     except ValidationError as error:
         if any(detail["type"] in SHAPE_ERRORS for detail in error.errors()):
             raise InvalidCaseError(f"{REVIEWED_ANSWER_FILE}: {problems_in(error)}") from error
-    return OpenedCase(folder, description, tuple(documents), answer, file_sha256)
+    return OpenedCase(folder, description, documents, answer, file_sha256)
 
 
 def save_answer(case: OpenedCase, new_answer: dict[str, Any]) -> OpenedCase:
@@ -144,10 +182,7 @@ def save_answer(case: OpenedCase, new_answer: dict[str, Any]) -> OpenedCase:
     if case.description.reviewed_by or case.description.reviewed_on:
         _write_description(case, with_review(_description_text(case), "", None))
         logger.info("Cleared the review in %s, because its answer changed.", case.folder)
-    _write(
-        case.folder / REVIEWED_ANSWER_FILE,
-        json.dumps(new_answer, indent=2, ensure_ascii=False) + "\n",
-    )
+    _write(case.folder / REVIEWED_ANSWER_FILE, _as_json(new_answer))
     return open_case(case.folder)
 
 
@@ -217,6 +252,10 @@ def _check_unchanged(case: OpenedCase) -> None:
                 f"{name} was changed by another program after this page read it. Your edit was not "
                 "saved; make it again on the current version."
             )
+
+
+def _as_json(answer: dict[str, Any]) -> str:
+    return json.dumps(answer, indent=2, ensure_ascii=False) + "\n"
 
 
 def _description_text(case: OpenedCase) -> str:

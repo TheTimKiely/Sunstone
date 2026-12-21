@@ -32,6 +32,7 @@ from sunstone.config import REPO_ROOT, Settings
 from sunstone.contract_evaluation.answer_rules import BrokenRule, broken_rules
 from sunstone.contract_evaluation.cases import (
     CASE_FOLDER_PATTERN,
+    CaseDescription,
     InvalidCaseError,
     read_case_description,
 )
@@ -40,15 +41,19 @@ from sunstone.contract_evaluation.reviewed_answer_file import (
     CaseChangedError,
     OpenedCase,
     RulesBrokenError,
+    has_answer,
     mark_reviewed,
     open_case,
+    read_case_contract,
     save_accepted_wordings,
     save_answer,
+    start_answer,
     with_item_added,
     with_item_removed,
     with_value,
 )
 from sunstone.contract_evaluation.scoring import AcceptedWording, normalized_wording
+from sunstone.contract_extraction import ContractDocumentText
 from sunstone.contract_ontology import BillingFrequency, KeyTerm, PriceBasis, PriceType
 from sunstone.logging_setup import configure_logging
 
@@ -269,6 +274,13 @@ def review_marked(name_key: str) -> None:
     refused = save(lambda case: mark_reviewed(case, name, date.today()))
     if refused:
         state.refused = RefusedEdit(refused.broken_rules, None, None)
+
+
+def answer_started(folder: Path) -> None:
+    try:
+        start_answer(folder)
+    except CaseChangedError as error:
+        state.notice = str(error)
 
 
 def wordings_edited(key: str, field: str, reviewed: str) -> None:
@@ -795,7 +807,11 @@ def show_accepted_wordings(case: OpenedCase) -> None:
         *(("service_name", "Service", price["service_name"]) for price in answer["price_terms"]),
         *(("pricing_unit", "Unit", price["pricing_unit"]) for price in answer["price_terms"]),
     ]
-    distinct = {(field, normalized_wording(text)): (label, text) for field, label, text in names}
+    distinct = {
+        (field, normalized_wording(text)): (label, text)
+        for field, label, text in names
+        if text.strip()  # a new answer's vendor is empty until it is filled in
+    }
     saved = case.description.accepted_wordings
     _, facts = show_section("wordings", "Wordings", sum(len(each.accepted) for each in saved))
     with facts, st.expander(f"Accept other wordings for the {len(distinct)} names and units"):
@@ -825,6 +841,23 @@ def show_accepted_wordings(case: OpenedCase) -> None:
                 on_change=wordings_edited,
                 args=(key, field, text),
             )
+
+
+def show_case_without_answer(
+    folder: Path, description: CaseDescription, documents: Sequence[ContractDocumentText]
+) -> None:
+    """The contract, and the button that starts an empty answer for the reviewer to fill in."""
+    start_column, contract_column = st.columns([1, 1.8], gap="medium")
+    with start_column:
+        st.write("This contract has no reviewed answer yet.")
+        st.caption("What it tests")
+        st.text(description.what_it_tests)
+        st.caption("Where it is from")
+        st.text(description.source)
+        st.button("Start the answer", type="primary", on_click=answer_started, args=(folder,))
+        st.caption("Saves an empty answer for you to fill in from the contract.")
+    with contract_column, st.container(key="contract", gap=None):
+        st.iframe(contract_html(documents, []), height=800, alt="The contract")
 
 
 def show_contract(case: OpenedCase) -> None:
@@ -896,6 +929,12 @@ if not case_folders:
 if state.get("folder_name") not in case_folders:
     state.folder_name = next(iter(case_folders))
 try:
+    if not has_answer(case_folders[state.folder_name]):
+        state.folder = state.case = None  # nothing is open to edit
+        contract = read_case_contract(case_folders[state.folder_name])
+        show_heading(case_folders)
+        show_case_without_answer(case_folders[state.folder_name], *contract)
+        st.stop()
     open_shown_case(case_folders[state.folder_name])
 except InvalidCaseError as error:
     logger.warning("Could not open %s: %s", case_folders[state.folder_name], error)

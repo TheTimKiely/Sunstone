@@ -1,0 +1,15 @@
+id = "CASE-005"
+title = "DealMaker and Brain Scientific: one-time, monthly and per-item fees"
+what_it_tests = "A setup fee, a monthly subscription and fees per signature, payment and refund, with no fixed term and a weekday rule instead of payment days."
+source = "Real public contract, filed with the SEC: https://www.sec.gov/Archives/edgar/data/1662382/000121390020039281/ea130534ex6-2_brainscient.htm."
+
+# Each packet file is the SEC page's text as Markdown: paragraphs as lines, table rows as
+# "| a | b |". No word is changed; the SEC's filing header before the page is left out.
+# Downloaded on 2026-12-21.
+# contract.md: https://www.sec.gov/Archives/edgar/data/1662382/000121390020039281/ea130534ex6-2_brainscient.htm
+#   downloaded file's SHA-256 27db7600ae22280fdd6f3a51dc9fba5e9884bb61a907eb19642617bd3db484ec
+packet_files = ["contract.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31
