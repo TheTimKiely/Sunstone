@@ -1,0 +1,18 @@
+# The reviewed answer editor's fonts and colors; style.css has the rest of its look. Streamlit
+# reads this file because it sits next to reviewed_answer_editor.py.
+[theme]
+base = "light"
+font = "'Segoe UI', sans-serif"
+headingFont = "'Trebuchet MS', sans-serif"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef3fc"
+textColor = "#101c36"
+primaryColor = "#1c46c4"
+borderColor = "#b4c5e2"
+showWidgetBorder = true
+baseFontSize = 14
+headingFontSizes = ["1.5rem", "1.3rem", "1.1rem", "1rem"]
+
+[client]
+# Hides the Deploy button: the editor runs only on this computer.
+toolbarMode = "minimal"

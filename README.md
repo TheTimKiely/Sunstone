@@ -531,6 +531,7 @@ Sunstone/
 │   ├── finding_client.py    # `finding ask`: a question answered and checked
 │   ├── contract_ontology.py # the facts a contract extraction holds, and their rules
 │   ├── contract_extraction.py # `contract extract`: a contract's facts, read and checked
+│   ├── contract_evaluation/ # reviewed test cases for contract extraction, and their scorer
 │   ├── structured_answers.py  # Claude API answers shaped and checked by an ontology
 │   ├── cost_allocation.py   # allocation rules: which division each charge belongs to
 │   ├── example_company.py   # loads the example company's tables into PostgreSQL
@@ -553,7 +554,9 @@ Sunstone/
 │   ├── config/              # GCP project, allocation rules and token meter settings
 │   └── schemas/             # bundled FOCUS column catalog
 ├── src/workloads/           # the real AWS and GCP workloads, and the AI spend dashboard
-│   └── metrics_dashboard/   # the explorer, its spend panels and the generator
+│   ├── metrics_dashboard/   # the explorer, its spend panels and the generator
+│   └── reviewed_answer_editor/ # reads and edits the reviewed contract answers in evals/
+├── evals/                   # contract packets with reviewed answers, to measure extraction
 ├── scripts/                 # helper scripts (dashboard, workload, data refresh)
 ├── provision/               # Terraform for the lab cloud environments
 ├── data/sample/             # small sample files for local development

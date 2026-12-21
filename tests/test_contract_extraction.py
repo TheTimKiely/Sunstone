@@ -26,7 +26,7 @@ from sunstone.contract_extraction import (  # noqa: E402
 from sunstone.contract_ontology import FOCUS_VERSION, ContractExtraction  # noqa: E402
 from sunstone.structured_answers import MAXIMUM_ATTEMPTS, AnswerRefusedError  # noqa: E402
 
-SAMPLE_PACKET = REPO_ROOT / "docs" / "examples" / "contract_packet_example_ai_vendor"
+SAMPLE_PACKET = REPO_ROOT / "evals" / "contract_extraction" / "CASE-001-seat-pricing"
 SAMPLE_FILES = [SAMPLE_PACKET / "order_form.md"]
 EXPECTED = json.loads((SAMPLE_PACKET / "expected_extraction.json").read_text(encoding="utf-8"))
 

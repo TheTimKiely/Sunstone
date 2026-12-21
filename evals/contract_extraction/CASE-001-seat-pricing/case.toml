@@ -1,0 +1,13 @@
+id = "CASE-001"
+title = "Seat prices and Model API token prices"
+what_it_tests = "Unit prices for seats and tokens, a list price beside the contracted one, and onboarding with no price, which must be reported as not found."
+source = "Fictional order form, written for Sunstone's tests and documentation."
+
+# amendment_1.md (docs/examples/contract_packet_example_ai_vendor/) is not part of this case.
+packet_files = ["order_form.md"]
+
+# To be filled in by the reviewer. Until then the case is reported and skipped.
+reviewed_by = "Tim Kiely"
+reviewed_on = 2026-12-20
+
+# Other wordings the reviewer accepts go here, as shown in ../TEMPLATE/case.toml.

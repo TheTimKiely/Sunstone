@@ -588,7 +588,7 @@ def contract_extract_command(
     print them as JSON once they obey src/sunstone/contract_ontology.py and every quote is in
     the documents.
 
-    Example: sunstone contract extract docs/examples/contract_packet_example_ai_vendor/order_form.md
+    Example: sunstone contract extract evals/contract_extraction/CASE-001-seat-pricing/order_form.md
     Needs the optional "ai" dependencies (and "pdf" for PDF files) and ANTHROPIC_API_KEY;
     docs/CONTRACT_EXTRACTION.md shows how to install them.
     """

@@ -28,6 +28,20 @@
         "--server.headless=true"
       ],
       "port": 8507
+    },
+    {
+      "name": "reviewed-answer-editor",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "src/workloads/reviewed_answer_editor/reviewed_answer_editor.py",
+        "--server.address=127.0.0.1",
+        "--server.port=8508",
+        "--server.headless=true"
+      ],
+      "port": 8508
     }
   ]
 }

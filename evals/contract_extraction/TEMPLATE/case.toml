@@ -1,0 +1,25 @@
+# Copy this folder to CASE-NNN-short-name/ and add the packet files and
+# expected_extraction.json, the reviewed answer. A person writes the reviewed answer; it is
+# never filled in from a model's output, and never changed so that a model's answer passes.
+
+id = "CASE-000"          # the start of the folder's name
+title = ""               # a few words, such as "Seats and Model API prices"
+what_it_tests = ""       # what this packet makes hard, in a sentence
+source = ""              # where the packet came from, such as "Fictional, written for Sunstone"
+
+# The documents sent to the model, in order. Any other file in the folder is not sent.
+packet_files = ["order_form.md"]
+
+# Who checked expected_extraction.json against the packet, and when (YYYY-MM-DD, no quotes).
+# Until both are filled in, the case is reported and skipped.
+reviewed_by = ""
+# reviewed_on = 2026-01-31
+
+# Other wordings the reviewer accepts for a name or unit in the reviewed answer; repeat the
+# section as needed. field is service_provider_name, applies_to, service_name or pricing_unit,
+# and reviewed is the wording in expected_extraction.json.
+#
+# [[accepted_wordings]]
+# field = "pricing_unit"
+# reviewed = "user per month"
+# accepted = ["seat per month"]

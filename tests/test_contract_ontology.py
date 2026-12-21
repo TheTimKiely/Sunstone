@@ -23,7 +23,7 @@ from sunstone.contract_ontology import (
     numbers_written_in,
 )
 
-SAMPLE_PACKET = REPO_ROOT / "docs" / "examples" / "contract_packet_example_ai_vendor"
+SAMPLE_PACKET = REPO_ROOT / "evals" / "contract_extraction" / "CASE-001-seat-pricing"
 # The reviewed answer for the sample order form: what a correct extraction contains.
 EXPECTED = json.loads((SAMPLE_PACKET / "expected_extraction.json").read_text(encoding="utf-8"))
 

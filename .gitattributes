@@ -1,0 +1,3 @@
+# Contract evaluation cases are identified by the SHA-256 of their exact bytes, so Git must
+# never convert their line endings.
+evals/** -text

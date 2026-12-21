@@ -33,7 +33,7 @@ the extraction record, as JSON: the facts, and the files, model and tokens behin
 3. Run the fictional sample order form:
 
 ```powershell
-sunstone contract extract docs\examples\contract_packet_example_ai_vendor\order_form.md `
+sunstone contract extract evals\contract_extraction\CASE-001-seat-pricing\order_form.md `
     --output data\contracts\example_ai_vendor.json
 ```
 
@@ -139,7 +139,7 @@ the model, the number of attempts, and the tokens charged.
 
 ## The sample
 
-`docs/examples/contract_packet_example_ai_vendor/order_form.md` is a fictional order form from
+`evals/contract_extraction/CASE-001-seat-pricing/order_form.md` is a fictional order form from
 Example AI Vendor, the AI vendor of Sunstone's example company: seats at $40 and $60 a month,
 Model API token prices, a list price beside the contracted one, and onboarding with no price
 ("under a separate Statement of Work"), which must be reported as not found rather than given
@@ -147,8 +147,34 @@ a price. `expected_extraction.json` is its reviewed answer; the tests use it as 
 reply, so they run without an API key.
 
 The order form also has commitments and renewal terms, which this ontology does not extract
-yet. `amendment_1.md` changes one price and the notice period; it is kept for when amendments
+yet. `docs/examples/contract_packet_example_ai_vendor/amendment_1.md` changes one price and the notice period; it is kept for when amendments
 are added.
+
+## Read and edit the reviewed answers
+
+The reviewed answer editor shows any case in `evals/contract_extraction/` as a page: the facts
+as fields, beside the contract with the chosen fact's quotes highlighted. It runs only on this
+computer, and no model fills anything in.
+
+```powershell
+scripts\run_reviewed_answer_editor.bat
+```
+
+Then open http://127.0.0.1:8508.
+
+- **An edit is saved to `expected_extraction.json`** when you leave the field or press Enter.
+  Only the edited lines of the file change.
+- **An edit that breaks a rule is not saved.** A window gives the rule and how the edit breaks
+  it, and the field goes back to its saved value. The rules are the ontology's, the check that
+  each quote is in the contract, and that names are not empty.
+- **Change fields together** saves several changes to a fact as one edit, for changes that are
+  only right together, such as an amount and its quote.
+- **Mark as reviewed** writes your name and the date in `case.toml`. Any later change to the
+  answer clears them, because the review was of the earlier answer.
+- **Accepted wordings** are other names a model may use and still be right. They are saved in
+  `case.toml`.
+- **A file changed by another program** since the page read it is never overwritten. The page
+  reads it again and asks you to repeat the edit.
 
 ## Limits
 
