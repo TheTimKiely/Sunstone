@@ -108,7 +108,7 @@ Power BI is the expected executive reporting layer in a Microsoft-centric organi
 | Cost | Provider FOCUS CSV (1.0–1.4); legacy starter sample | Provider-native FOCUS or official FOCUS Converter | `fact_cost` |
 | AI usage | CSV / application logs | OpenTelemetry GenAI telemetry / gateway logs | `fact_ai_usage` |
 | Tasks | Manual experiment/task records | Workflow/CRM/ERP | `fact_task` |
-| Quality | Manual scoring | Evaluation harness / human QA | `fact_evaluation` |
+| Quality | Manual scoring | Evaluation harness / human QA (contract extraction: `eval_run`) | `fact_evaluation` |
 | Labor | Time study CSV | HRIS + process/task telemetry | `fact_labor` |
 | Outcomes | Manual extract | CRM/ERP/workflow DB | `fact_outcome` |
 | Risk | Risk register | GRC/security/eval/control systems | `fact_risk` |

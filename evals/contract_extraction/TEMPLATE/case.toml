@@ -15,11 +15,22 @@ packet_files = ["order_form.md"]
 reviewed_by = ""
 # reviewed_on = 2026-01-31
 
-# Other wordings the reviewer accepts for a name or unit in the reviewed answer; repeat the
-# section as needed. field is service_provider_name, applies_to, service_name or pricing_unit,
-# and reviewed is the wording in expected_extraction.json.
+# A name or unit a model words unlike the reviewed answer is decided by the judge model, which
+# saves its decisions and reasons in judge_decisions.json in this folder. Nothing needs to be
+# listed here. The two sections below are for the reviewer's own decisions, which win over the
+# judge's and show how often the judge is right. Repeat a section as needed. field is
+# service_provider_name, applies_to, service_name or pricing_unit.
+#
+# A wording that means a name or unit in the reviewed answer; reviewed is the wording in
+# expected_extraction.json.
 #
 # [[accepted_wordings]]
 # field = "pricing_unit"
 # reviewed = "user per month"
 # accepted = ["seat per month"]
+#
+# A wording that means none of that field's names or units in the reviewed answer.
+#
+# [[rejected_wordings]]
+# field = "service_name"
+# rejected = ["Minimum commitment"]

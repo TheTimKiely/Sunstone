@@ -8,7 +8,9 @@ the vendor bills, and the price of each service. Parts are added when they are n
 - Classes are Pydantic models: ContractPeriod, BillingTerm, PriceTerm, and the EvidenceQuote
   behind each of them.
 - Properties are fields. A field's description is part of what the Claude API reads, so each
-  one says exactly what belongs in it.
+  one says exactly what belongs in it. Its examples come from no contract in
+  evals/contract_extraction: a model could copy a reviewed answer written here, and the case
+  would then test nothing (tests/test_contract_prompts_hold_no_reviewed_answers.py).
 - Allowed values are enums, such as PriceBasis.
 - Rules are each class's broken_rules() method, run as a Pydantic validator.
 
@@ -43,7 +45,7 @@ from pydantic import BaseModel, Field, WithJsonSchema, computed_field, model_val
 from sunstone.structured_answers import CaseInsensitiveEnum
 
 FOCUS_VERSION = "1.4"  # the latest version in src/sunstone/schemas/focus_catalog.json
-ONTOLOGY_VERSION = "2"  # raise when a class, field or rule changes, so saved extractions differ
+ONTOLOGY_VERSION = "3"  # raise when a class, field or rule changes, so saved extractions differ
 
 # A decimal number written as text, such as "1920000.00", so no amount passes through binary
 # floating point. Pydantic reads it as a Decimal.
@@ -178,7 +180,7 @@ class ContractPeriod(ContractFact):
     first_day: date = Field(description="The first day of the contract period.")
     last_day: date = Field(
         description="The last day of the contract period. A contract that runs 'for twelve "
-        "months from May 1, 2026' ends on April 30, 2027."
+        "months from March 1, 2025' ends on February 28, 2026."
     )
 
     def broken_rules(self) -> list[str]:
@@ -208,15 +210,15 @@ class BillingTerm(ContractFact):
 
     applies_to: str = Field(
         description="Which charges these billing terms cover, as written, such as "
-        "'Subscription Fees', 'usage fees' or 'all fees'."
+        "'Platform Fees', 'support fees' or 'all fees'."
     )
     billing_frequency: BillingFrequency = Field(
         description="How often the vendor invoices these charges. This is the length of the "
         "billing period: the span one invoice covers."
     )
     payment_due_days: int | None = Field(
-        description="Days after the invoice date that payment is due, as written ('net 30' is "
-        "30); null if not stated."
+        description="Days after the invoice date that payment is due, as written ('net 45' is "
+        "45); null if not stated."
     )
 
 
@@ -226,17 +228,17 @@ class PriceTerm(ContractFact):
     NUMBERS_AS_WRITTEN: ClassVar[tuple[str, ...]] = ("amount", "quantity")
 
     service_name: str = Field(
-        description="The service or product priced, as written, such as 'AI Assistant Seats - "
-        "Standard' or 'Model API, large model, input tokens'."
+        description="The service or product priced, as written, such as 'Video Meetings - "
+        "Business plan' or 'Cloud storage, archive tier, data stored'."
     )
     price_type: PriceType = Field(
         description="contracted: what this customer pays. list: a public price before "
         "discount, shown for comparison."
     )
     price_basis: PriceBasis = Field(
-        description="unit_price: the amount is for one pricing unit ('$40 per user per "
-        "month'). total_price: the amount covers the whole quantity ('$12,000 per year for 100 "
-        "users')."
+        description="unit_price: the amount is for one pricing unit ('$9 per device per "
+        "month'). total_price: the amount covers the whole quantity ('$5,400 per year for 50 "
+        "devices')."
     )
     amount: DecimalText = Field(
         description="The amount as written, as a decimal number: '$1,920,000.00' is "
@@ -247,8 +249,8 @@ class PriceTerm(ContractFact):
         "BillingCurrency.)"
     )
     pricing_unit: str = Field(
-        description="What one unit is, with its time period if one is written: 'user per "
-        "month', '1M input tokens', 'user per year'. (FOCUS PricingUnit.)"
+        description="What one unit is, with its time period if one is written: 'device per "
+        "month', '1,000 text messages', 'GB per year'. (FOCUS PricingUnit.)"
     )
     quantity: DecimalText | None = Field(
         description="How many pricing units the line buys or covers, as written; null when "
@@ -289,7 +291,7 @@ class TermNotFound(OntologyClass):
     term: KeyTerm
     detail: str = Field(
         description="What is missing, in plain words, such as 'No contract period is written' "
-        "or 'The onboarding workshop has no price'."
+        "or 'The data migration has no price'."
     )
 
 

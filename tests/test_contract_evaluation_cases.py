@@ -59,6 +59,18 @@ def test_a_case_holds_its_reviewed_answer_and_the_checksum_of_every_file(tmp_pat
     assert score_extraction(case.reviewed_answer, case.reviewed_answer).fully_correct
 
 
+def test_the_judges_saved_decisions_are_not_one_of_the_cases_files(tmp_path: Path):
+    """A run changes them, so counting them would make an unchanged case look changed. The run
+    records their checksum on its own."""
+    folder = write_case(tmp_path)
+    (before,) = load_evaluation_cases(tmp_path).cases
+
+    (folder / "judge_decisions.json").write_text("{}", encoding="utf-8")
+
+    (after,) = load_evaluation_cases(tmp_path).cases
+    assert after.file_sha256 == before.file_sha256
+
+
 def change(folder: Path, name: str, old: str, new: str) -> None:
     text = (folder / name).read_text(encoding="utf-8")
     assert old in text
@@ -123,6 +135,51 @@ accepted = ["Subscription Fees"]
     (case,) = loaded.cases
     assert case.accepted_wordings[0].accepted == ["Subscription Fees"]
     assert "'Seat fees'" in loaded.skipped[0].reason
+
+
+REJECTED = """
+[[rejected_wordings]]
+field = "applies_to"
+rejected = ["{rejected}"]
+"""
+ACCEPTED_ALL_FEES = """
+[[accepted_wordings]]
+field = "applies_to"
+reviewed = "Usage Fees (Model API)"
+accepted = ["All fees"]
+"""
+
+
+def test_wordings_the_reviewer_rejects_mean_none_of_the_reviewed_ones(tmp_path: Path):
+    write_case(tmp_path, "CASE-001", CASE_TOML + REJECTED.replace("{rejected}", "all fees"))
+
+    (case,) = load_evaluation_cases(tmp_path).cases
+
+    assert case.rejected_wordings[0].rejected == ["all fees"]
+    assert [
+        (meaning.field, meaning.model_wording, meaning.reviewed_wording, meaning.decided_by.value)
+        for meaning in case.reviewer_meanings
+    ] == [("applies_to", "all fees", None, "reviewer")]
+
+
+def test_a_rejected_wording_cannot_also_be_accepted_or_be_a_reviewed_wording(tmp_path: Path):
+    write_case(
+        tmp_path,
+        "CASE-001",
+        CASE_TOML + ACCEPTED_ALL_FEES + REJECTED.replace("{rejected}", "all  FEES"),
+    )
+    write_case(
+        tmp_path,
+        "CASE-002",
+        CASE_TOML + REJECTED.replace("{rejected}", "usage fees (model api)"),
+    )
+
+    loaded = load_evaluation_cases(tmp_path)
+
+    assert loaded.cases == ()
+    both, reviewed = (skipped.reason for skipped in loaded.skipped)
+    assert "rejected_wordings" in both and "is also accepted" in both
+    assert "rejected_wordings" in reviewed and "is in expected_extraction.json" in reviewed
 
 
 def test_two_cases_with_one_id_are_an_error(tmp_path: Path):

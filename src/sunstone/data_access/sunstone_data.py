@@ -27,6 +27,7 @@ from sunstone import company_tables
 from sunstone.data_access.data_snapshot import DataLoads, DataSnapshot, data_snapshot
 from sunstone.data_access.read_only_database import read_frame, read_only_connection
 from sunstone.data_access.source_reads import SourceRead, record_source_read
+from sunstone.provenance import NOT_AN_EVALUATION_EVENT_SQL
 
 logger = logging.getLogger(__name__)
 
@@ -119,15 +120,18 @@ ORDER BY domain
 """
 
 PROVENANCE_TOTALS_SOURCE = "sunstone.provenance_events"
-PROVENANCE_TOTALS_SQL = """
+PROVENANCE_TOTALS_SQL = f"""
+-- Evaluation runs' events are left out: no spend or value figure comes from them.
 SELECT count(*) AS event_count, max(event_time_utc) AS last_event_at
 FROM sunstone.provenance_events
+WHERE {NOT_AN_EVALUATION_EVENT_SQL}
 """
 
 PROVENANCE_SUMMARY_SOURCE = "sunstone.provenance_events"
-PROVENANCE_SUMMARY_SQL = """
+PROVENANCE_SUMMARY_SQL = f"""
 -- Per provider, kind of event, outcome and billing month: how many events, and the latest.
 -- Sources (bucket names, paths, project IDs) are left out: they can identify accounts.
+-- Evaluation runs' events are left out: no spend or value figure comes from them.
 SELECT
     provider,
     event_type,
@@ -136,6 +140,7 @@ SELECT
     count(*) AS event_count,
     max(event_time_utc) AS last_event_at
 FROM sunstone.provenance_events
+WHERE {NOT_AN_EVALUATION_EVENT_SQL}
 GROUP BY provider, event_type, status, billing_period
 ORDER BY last_event_at DESC
 """

@@ -4,7 +4,8 @@ Every load writes an ingestion batch (sunstone.ingestion_batch) and provenance e
 (sunstone.provenance_events). The snapshot version is a short hash of how many batches of each
 kind of data there are, when each kind was last loaded, and how many provenance events there
 are and the latest one's time. Any new load changes it, so a result_id that names a snapshot
-says whether its answer may since have changed.
+says whether its answer may since have changed. Loads of evaluation runs do not count: no spend
+or value answer reads them.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ SNAPSHOT_VERSION_LENGTH = 12  # hex characters of SHA-256: plenty to tell loads 
 # The kinds of data (ingestion_batch.domain) each kind of answer reads.
 COST_DATA = "cost"
 OPERATIONS_DATA = "operations"
+# Read by `sunstone contract eval-report` only.
+EVALUATION_DATA = "evaluation"
 
 
 @dataclass(frozen=True)
@@ -61,7 +64,9 @@ def data_snapshot(
     fingerprint = json.dumps(
         {
             "loads": [
-                [each.kind, each.batch_count, _iso(each.last_loaded_at)] for each in ordered
+                [each.kind, each.batch_count, _iso(each.last_loaded_at)]
+                for each in ordered
+                if each.kind != EVALUATION_DATA
             ],
             "provenance_events": [provenance_event_count, _iso(last_provenance_event_at)],
         },

@@ -45,10 +45,18 @@ EVENT_TYPES = (
     "transformation",
     "calculation",
 )
-# Where data comes from: a cloud or AI provider, or "sunstone" for data Sunstone generated.
-PROVIDERS = ("aws", "gcp", "anthropic", "openai", "sunstone")
+# Where data comes from: a cloud or AI provider, "ollama" for a model on your own Ollama server,
+# or "sunstone" for data Sunstone generated.
+PROVIDERS = ("aws", "gcp", "anthropic", "openai", "ollama", "sunstone")
 STATUSES = ("success", "failure")
 BILLING_PERIOD_PATTERN = re.compile(r"\d{4}-(0[1-9]|1[0-2])")  # a billing month, YYYY-MM
+# The SourceSystem in every event of a contract extraction evaluation. The queries that trace a
+# company's figures leave these events out: they are about how well a model reads contracts, and
+# no spend or value figure comes from them.
+EVALUATION_SOURCE_SYSTEM = "sunstone-eval:contract_extraction"
+NOT_AN_EVALUATION_EVENT_SQL = (
+    f"request_parameters ->> 'SourceSystem' IS DISTINCT FROM '{EVALUATION_SOURCE_SYSTEM}'"
+)
 
 
 @dataclass(frozen=True)
@@ -76,6 +84,11 @@ class ProvenanceEvent:
     inputs: tuple[str, ...]  # event IDs or tables this step used: the data lineage
 
 
+def new_run_id() -> str:
+    """A readable run ID that sorts by start time, such as 20261117T180529Z-1a2b3c4d."""
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
+
+
 @dataclass(frozen=True)
 class ProvenanceRun:
     """One program run: its run ID and the events file its events are appended to.
@@ -89,8 +102,7 @@ class ProvenanceRun:
 
     @classmethod
     def start(cls, events_path: Path) -> ProvenanceRun:
-        # A readable run ID that sorts by start time, such as 20261117T180529Z-1a2b3c4d.
-        run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
+        run_id = new_run_id()
         logger.info(
             "Started provenance run %s; its events will be appended to %s.", run_id, events_path
         )
@@ -178,6 +190,7 @@ PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {
     "anthropic-": "anthropic",
     "openai-": "openai",
     "sunstone-example:": "sunstone",  # `sunstone example load` (example_company.py)
+    EVALUATION_SOURCE_SYSTEM: "sunstone",  # contract_evaluation/stored_runs.py
 }
 # The events that can have written a file the loader reads: a download, a transformation, or
 # a generation by Sunstone itself.
@@ -192,12 +205,14 @@ def record_file_generation(
     row_count: int,
     generation_parameters: dict[str, Any],
     duration_seconds: float,
+    inputs: Sequence[str] = (),
 ) -> ProvenanceEvent:
     """Record one file_generation event: a file Sunstone wrote itself, such as the company data.
 
     The event plays the part a file_download plays for provider data: a later file_load of the
     same file (same path and SHA-256) lists this event as its input. generation_parameters
-    says how the file was made, for example the generator's version and the random seed.
+    says how the file was made, for example the generator's version and the random seed. inputs
+    are the events the file's contents came from, if any.
     """
     file_bytes = file_path.read_bytes()
     return provenance_run.record_event(
@@ -211,6 +226,7 @@ def record_file_generation(
         size_bytes=len(file_bytes),
         sha256=hashlib.sha256(file_bytes).hexdigest(),
         duration_seconds=duration_seconds,
+        inputs=inputs,
     )
 
 
@@ -369,9 +385,10 @@ def _check_choice(field_name: str, value: str, allowed_values: tuple[str, ...]) 
         raise ValueError(f"{field_name} must be one of {', '.join(allowed_values)}; got {value!r}")
 
 
-PROVENANCE_TRAIL_SQL = """
+PROVENANCE_TRAIL_SQL = f"""
 -- For each file most recently loaded into each table: the load, the step that made the file
--- (a download, a transformation or a generation), and the step before that, if any.
+-- (a download, a transformation or a generation), and the step before that, if any. Evaluation
+-- runs are left out: fact_evaluation's score_event_id columns trace those.
 WITH latest_loads AS (
     SELECT DISTINCT ON (destination, source)
         event_id,
@@ -384,6 +401,7 @@ WITH latest_loads AS (
     FROM sunstone.provenance_events
     WHERE event_type = 'file_load'
       AND status = 'success'
+      AND {NOT_AN_EVALUATION_EVENT_SQL}
     ORDER BY destination, source, event_time_utc DESC
 )
 SELECT

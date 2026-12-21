@@ -299,3 +299,17 @@ owner = "Sunstone maintainer"
 version = 1
 code = "sunstone.metric_core.value_calculations.effect_on_renewals"
 aliases = ["retention", "renewals", "churn", "customer retention"]
+
+[metrics.contract_field_accuracy]
+title = "Contract reading accuracy"
+plain_meaning = """How much of a contract an AI model reads correctly: the share of the facts in \
+a reviewed answer (vendor, dates, billing terms, prices) that the model also gave. A name or unit \
+is right when it means the reviewed one, whatever its words."""
+formula = """Correct fields divided by all fields: correct, wrong, missing and extra, summed over \
+every scored extraction. An answer refused after the last attempt counts every field as missing. \
+A failed call is not scored. None when nothing was scored."""
+unit = "percent"
+owner = "Sunstone maintainer"
+version = 1
+code = "sunstone.metric_core.contract_accuracy.field_accuracy; sunstone.contract_evaluation.scoring"
+aliases = ["contract extraction accuracy", "contract accuracy", "extraction accuracy"]

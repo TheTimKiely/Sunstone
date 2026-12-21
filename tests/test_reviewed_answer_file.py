@@ -228,6 +228,26 @@ def test_accepted_wordings_are_saved_beside_the_rest_of_the_description(folder: 
     assert save_accepted_wordings(case, []).description.accepted_wordings == []
 
 
+def test_saving_accepted_wordings_keeps_the_wordings_the_reviewer_rejected(folder: Path):
+    rejected = '\n[[rejected_wordings]]\nfield = "applies_to"\nrejected = ["all fees", "Fees"]\n'
+    with (folder / "case.toml").open("a", encoding="utf-8") as case_toml:
+        case_toml.write(rejected)
+    accepted = AcceptedWording(
+        field="applies_to", reviewed="Usage Fees (Model API)", accepted=["Usage Fees"]
+    )
+
+    case = save_accepted_wordings(open_case(folder), [accepted])
+
+    assert case.description.accepted_wordings == [accepted]
+    assert [each.rejected for each in case.description.rejected_wordings] == [["all fees", "Fees"]]
+    case = mark_reviewed(case, "Pat", date(2026, 12, 20))
+    cleared = save_accepted_wordings(case, [])
+    assert [each.rejected for each in cleared.description.rejected_wordings] == [
+        ["all fees", "Fees"]
+    ]
+    assert load_evaluation_case(folder).rejected_wordings[0].field == "applies_to"
+
+
 def test_an_accepted_wording_and_the_answer_stay_in_step(folder: Path):
     case = open_case(folder)
     unmatched = AcceptedWording(field="applies_to", reviewed="Seat fees", accepted=["Seats"])

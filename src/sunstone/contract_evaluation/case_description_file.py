@@ -3,8 +3,8 @@ comments included.
 
 Python reads TOML but does not write it, so these functions change the text. Each result is read
 back and compared with what it should hold, so an unusual layout raises an error and is never
-saved wrongly. Only comments inside the [[accepted_wordings]] sections are lost, when the
-wordings are rewritten.
+saved wrongly. Only comments inside the [[accepted_wordings]] and [[rejected_wordings]] sections
+are lost, when the accepted wordings are rewritten.
 """
 
 from __future__ import annotations
@@ -39,7 +39,8 @@ def with_review(text: str, reviewed_by: str, reviewed_on: date | None) -> str:
 
 
 def with_accepted_wordings(text: str, wordings: Sequence[AcceptedWording]) -> str:
-    """case.toml's text with these accepted wordings in place of the ones it has."""
+    """case.toml's text with these accepted wordings in place of the ones it has. The
+    wordings the reviewer rejected are kept as they are."""
     first_table = FIRST_TABLE.search(text)
     description = text[: first_table.start()] if first_table else text
     sections = [
@@ -50,6 +51,12 @@ def with_accepted_wordings(text: str, wordings: Sequence[AcceptedWording]) -> st
         for wording in wordings
     ]
     expected = tomllib.loads(text)
+    sections += [
+        "\n[[rejected_wordings]]\n"
+        f"field = {_toml_text(rejection['field'])}\n"
+        f"rejected = [{', '.join(_toml_text(each) for each in rejection['rejected'])}]\n"
+        for rejection in expected.get("rejected_wordings", [])
+    ]
     expected.pop("accepted_wordings", None)
     if wordings:
         expected["accepted_wordings"] = [wording.model_dump() for wording in wordings]

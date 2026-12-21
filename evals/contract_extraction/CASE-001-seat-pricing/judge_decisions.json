@@ -1,0 +1,1965 @@
+{
+  "format_version": 1,
+  "about": "Which reviewed name or unit the judge model says another wording means. Written by `sunstone contract evaluate` and reused on later runs. A person's decisions go in case.toml (accepted_wordings and rejected_wordings) and win over these.",
+  "decisions": [
+    {
+      "field": "applies_to",
+      "wording": "AI Assistant Seats",
+      "same_as": "Subscription Fees (AI Assistant Seats)",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": "Subscription Fees (AI Assistant Seats)",
+          "reason": "The wording 'AI Assistant Seats' refers to the subscription charges for the AI assistant seats product, which matches the first reviewed wording."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": "Subscription Fees (AI Assistant Seats)",
+          "reason": "The wording 'AI Assistant Seats' refers to the charges for AI Assistant Seats (Subscription Fees), which matches the reviewed wording 'Subscription Fees (AI Assistant Seats)' that covers the same product and billing context."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "9db636257b93ad1d4b7ee7f6a2a48bb541dce30b8b1c86457bde51e6854abaaf",
+      "decided_at_utc": "2026-12-21T04:52:22Z",
+      "written_by": [
+        "claude-haiku-5-5",
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "AI Assistant Seats (Subscription Fees)",
+      "same_as": "Subscription Fees (AI Assistant Seats)",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": "Subscription Fees (AI Assistant Seats)",
+          "reason": "The wording 'AI Assistant Seats (Subscription Fees)' refers to the charges for AI Assistant Seats which are listed under the 'Subscription Fees' section of the contract."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": "Subscription Fees (AI Assistant Seats)",
+          "reason": "The wording 'AI Assistant Seats (Subscription Fees)' refers to the charges for AI Assistant Seats, which are explicitly listed under section 2 as 'Subscription Fees' and correspond to the reviewed wording 'Subscription Fees (AI Assistant Seats)'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "f9212b250d9ff872a7506bfacf76bb4058a30d6182617d975837823b560412ba",
+      "decided_at_utc": "2026-12-21T16:41:01Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "AI Assistant Seats - Developer",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Developer' refers specifically to the developer tier of AI assistant seats, which is a distinct product variant from the standard tier covered by 'Subscription Fees (AI Assistant Seats)' and unrelated to the usage fees for the Model API."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Developer' refers specifically to a tier of subscription fees for developer seats, which is distinct from the general category of 'Subscription Fees (AI Assistant Seats)' that also includes standard seats."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "ed4742bc3f97e7518d50d570a7f888ce73788a78800b61558bf8a52b3abb2465",
+      "decided_at_utc": "2026-12-21T04:46:26Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "AI Assistant Seats - Standard",
+      "same_as": null,
+      "judge_answers_differed": true,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": "Subscription Fees (AI Assistant Seats)",
+          "reason": "The wording 'AI Assistant Seats - Standard' refers specifically to the standard tier of AI assistant seats, which is a distinct product variant from the developer tier and is not equivalent to the broader category of all usage fees for the Model API."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Standard' refers specifically to a particular tier of AI Assistant Seats (Standard) with a price of $40.00 per user per month, whereas the reviewed wording 'Subscription Fees (AI Assistant Seats)' covers both the Standard and Developer tiers combined."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "4611bbde7c1ed6bb27e321cbb7c797aed736fdc64c28610352d3e9bbb16f5ccb",
+      "decided_at_utc": "2026-12-21T04:46:22Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "AI Assistant Seats - Standard and AI Assistant Seats - Developer",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to both 'AI Assistant Seats - Standard' and 'AI Assistant Seats - Developer', which are distinct products with different prices and quantities, whereas the reviewed wording 'Subscription Fees (AI Assistant Seats)' covers only one of these specific seat types or implies a single category that doesn't encompass both distinct variants listed in the contract."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to both 'AI Assistant Seats - Standard' and 'AI Assistant Seats - Developer', which are two distinct products with different prices and quantities, whereas the reviewed wording 'Subscription Fees (AI Assistant Seats)' covers only one of these specific seat types or implies a single category that does not encompass both distinct variants listed in the contract."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "6e9a4a23000f905ba2f074f9d7d0f3ac87494a8af805ab6d8484ae3d28b7b915",
+      "decided_at_utc": "2026-12-21T16:50:24Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "AI Assistant Seats - Standard; AI Assistant Seats - Developer",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording to check lists both 'Standard' and 'Developer' variants of AI Assistant Seats, whereas the reviewed wording 'Subscription Fees (AI Assistant Seats)' covers only one of these specific variants combined with the other, making them different things."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording to check lists both 'Standard' and 'Developer' AI Assistant Seat variants, whereas the reviewed wording 'Subscription Fees (AI Assistant Seats)' covers only a single variant at a time and does not encompass both listed variants together."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "d663b0f8456a2807167f17ec5197e76fbcb526bf2843a94422f76b20ba9e35a1",
+      "decided_at_utc": "2026-12-21T16:40:57Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "all amounts",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'all amounts' in Section 5 refers to the total monetary value of all charges (both subscription fees and usage fees) due under the agreement, whereas the reviewed wordings refer specifically to only one category of charges each."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'all amounts' in Section 5 refers to the total monetary value of all charges (both subscription and usage fees) due under the agreement, not specifically to just the Model API usage fees or just the AI Assistant Seat subscription fees."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "06e180124a025f48e637a55f48590046293aeafecff14ccd65b128324f7ab321",
+      "decided_at_utc": "2026-12-21T16:43:36Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "all fees",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'all fees' is too broad and could refer to both Subscription Fees and Usage Fees, whereas each reviewed wording refers to a specific subset of charges."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'all fees' is too broad and could refer to both the Subscription Fees for AI Assistant Seats and the Usage Fees for Model API, whereas each reviewed wording refers to only one specific category of charges."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "d165779d1186fcb9d4c2b95c1556d1e9dda51e975f3a11b49ccaafdd9e1ee534",
+      "decided_at_utc": "2026-12-21T16:40:40Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "Model API usage fees",
+      "same_as": "Usage Fees (Model API)",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": "Usage Fees (Model API)",
+          "reason": "The wording 'Model API usage fees' refers to the charges for Model API usage described in section 3 of the contract, which matches the reviewed wording 'Usage Fees (Model API)' that covers the same billing category."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": "Usage Fees (Model API)",
+          "reason": "The wording 'Model API usage fees' refers to the charges for using the Model API, which corresponds exactly to the reviewed wording 'Usage Fees (Model API)' that covers the same billing category."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "dec77c29c0dceb9e30068f56ef6b308c5f498e9303787f103156a5bdb2f6336c",
+      "decided_at_utc": "2026-12-21T04:46:30Z",
+      "written_by": [
+        "claude-haiku-5-5",
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "Model API usage fees (all invoices)",
+      "same_as": "Usage Fees (Model API)",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": "Usage Fees (Model API)",
+          "reason": "The wording 'Model API usage fees (all invoices)' refers to the charges for Model API usage described in section 3 of the contract, which matches the reviewed wording 'Usage Fees (Model API)'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": "Usage Fees (Model API)",
+          "reason": "The wording 'Model API usage fees (all invoices)' refers to the charges for Model API usage described in section 3 of the contract, which matches the reviewed wording 'Usage Fees (Model API)'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "2d499de6702de279a649bc71b744b8ed93412e2a9a2056eef4662170b96392d6",
+      "decided_at_utc": "2026-12-21T16:44:47Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "Subscription Fees",
+      "same_as": "Subscription Fees (AI Assistant Seats)",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": "Subscription Fees (AI Assistant Seats)",
+          "reason": "The wording 'Subscription Fees' in this contract refers specifically to the charges for AI Assistant Seats (Standard and Developer tiers) listed under section 2, which matches the reviewed wording 'Subscription Fees (AI Assistant Seats)' that excludes usage fees."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": "Subscription Fees (AI Assistant Seats)",
+          "reason": "The wording 'Subscription Fees' refers to the charges for AI Assistant Seats (Standard and Developer) as defined in Section 2 of the contract, which matches the reviewed wording 'Subscription Fees (AI Assistant Seats)' exactly."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "6490bb6f14a81e94d670085439f0f50f9a0f3ad8151279750ccda35c86f88381",
+      "decided_at_utc": "2026-12-21T16:40:37Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "pricing_unit",
+      "wording": "minimum commitment over the Subscription Term",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "user per month",
+            "1M tokens",
+            "1M input tokens",
+            "1M output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'minimum commitment over the Subscription Term' refers to a total dollar amount or quantity of seats/tokens for the entire contract duration, whereas all reviewed wordings refer to unit rates charged per user or per million tokens (often monthly), so none match."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "1M output tokens",
+            "1M input tokens",
+            "1M tokens",
+            "user per month"
+          ],
+          "same_as": null,
+          "reason": "The wording 'minimum commitment over the Subscription Term' refers to a monetary value (specifically $6,000.00 of Model API usage fees) or a count of seats, whereas all reviewed wordings refer to specific unit pricing metrics for tokens or users per month."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "b66968127440618acc130fe196b1e9f29e67dfb132a134f74766e8d4e359fda5",
+      "decided_at_utc": "2026-12-21T16:49:30Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "pricing_unit",
+      "wording": "Subscription Term",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "user per month",
+            "1M tokens",
+            "1M input tokens",
+            "1M output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Subscription Term' refers to the duration of the subscription agreement (May 1, 2026 to April 30, 2027), whereas the reviewed wordings refer to billing units for users or tokens per month, so none of them match."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "1M output tokens",
+            "1M input tokens",
+            "1M tokens",
+            "user per month"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Subscription Term' refers to the specific duration of the agreement (May 1, 2026 to April 30, 2027), whereas the reviewed wordings refer to units of measurement for pricing (tokens or users per month), so none of them refer to the same thing."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "92f3c980eebb6c1733ab7c4640de8cdc9ce2970add0cc85b4de59aac74b3ddf2",
+      "decided_at_utc": "2026-12-21T16:41:24Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model (Input tokens)",
+      "same_as": "Model API - Large model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model (Input tokens)' refers to the usage fees for input tokens of the Large model API, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model (Input tokens)' refers to the input token usage fees for the Large model, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "7a0a2876e330f9d2a6f92f2ec79d255ab4a3cfbe3bc96cf626db5772a189da79",
+      "decided_at_utc": "2026-12-21T04:46:34Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model (Output tokens)",
+      "same_as": "Model API - Large model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model (Output tokens)' refers to the usage fees for output tokens of the Large model, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model (Output tokens)' refers to the usage fees for output tokens of the Large model, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "47c6ac7e95cd2670426df55ef1c3e931b4cc9c4eda88013b24d3657eaa8a3e18",
+      "decided_at_utc": "2026-12-21T04:46:37Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model - input tokens",
+      "same_as": "Model API - Large model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model - input tokens' refers to the usage fees for input tokens of the Large model API, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model - input tokens' refers to the charge for Large model input tokens, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "e047a592124f51cd8db7ddaaf8ecb3899093355b452b4f466be0768f06916454",
+      "decided_at_utc": "2026-12-21T04:53:21Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model - List price (input)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model - List price (input)' refers to the list price for input tokens of the Large model, which is a different billing item than the contracted usage fees for 'Model API - Large model, input tokens' or any other reviewed wording."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model - List price (input)' refers to the list price for input tokens of the Large model, which is a different charge than the committed usage fees for Model API - Large model, input tokens listed in section 3."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "4b93d66a15506043facdf89c430ca336fe61da82766e4c4a0c519af05fdcf9dc",
+      "decided_at_utc": "2026-12-21T16:43:40Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model - List price (output)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model - List price (output)' refers to the list price for output tokens of the Large model, which is a specific reference price distinct from the actual usage fee charged for 'Model API - Large model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model - List price (output)' refers to the list price for output tokens of the Large model, which is a different item from the usage fees charged for Large model output tokens listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "9e370c548013185b9b7004e389cf5700b1fb7beacc4e6c547b47b712ed960a3c",
+      "decided_at_utc": "2026-12-21T16:43:45Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model - output tokens",
+      "same_as": "Model API - Large model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model - output tokens' refers to the usage fees for output tokens of the Large model, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model - output tokens' refers to the usage fees for output tokens of the Large model, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "a486fa9cf43405c9a2c8a3cb047bb773c9e13f315d24e7f0d37e38a6a5ad0fd0",
+      "decided_at_utc": "2026-12-21T04:53:24Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model input tokens",
+      "same_as": "Model API - Large model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model input tokens' refers to the usage fees for input tokens of the Large model API, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model input tokens' refers to the usage of the Large model's input tokens for billing purposes, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "1718d2e23c76de0027d2daaa1e8d19713acbbb3a19c2dbc48d42f0de1d3ddfb1",
+      "decided_at_utc": "2026-12-21T16:40:44Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model input tokens (list price)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model input tokens (list price)' refers to the list price for Large model input tokens, which is a different billing metric than the actual usage fee charged for 'Model API - Large model, input tokens' in the contract."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model input tokens (list price)' refers to the list price for Large model input tokens, which is a different item from the usage fees charged for Large model input tokens listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "0c4cb1bd9c52bdf9f5c9cf5f6fa824a35ab3f37f498bcc2d726a7687ed68ecc4",
+      "decided_at_utc": "2026-12-21T16:46:12Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model output tokens",
+      "same_as": "Model API - Large model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model output tokens' refers to the usage fees for output tokens of the Large model, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model output tokens' refers to the usage fees for the Large model's output tokens, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "d2625284c60a79b2f377b171a10a352003f874ca4574a430c0e9818c0b51a5af",
+      "decided_at_utc": "2026-12-21T16:40:47Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model output tokens (list price)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model output tokens (list price)' refers to the list price for Large model output tokens, which is a different billing metric than the actual usage fee charged for Model API - Large model, output tokens."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model output tokens (list price)' refers to the list price for Large model output tokens, which is a different item from the billed rates for Large model input or output tokens listed in the contract."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "31e66ba7918c6f1f343c9562e8cffec95a2fe879dbfe92dd3b000911ca5029f3",
+      "decided_at_utc": "2026-12-21T16:46:17Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model, input tokens",
+      "same_as": "Model API - Large model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model, input tokens' refers to the usage fees for input tokens of the Large model API, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Large model, input tokens' refers to the charge for input tokens used with the Large model API, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "d4fed9ce6d38e36124effcef33601a1c02699e63be8944bb48fbdbbac719f59f",
+      "decided_at_utc": "2026-12-21T16:49:44Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model, output tokens",
+      "same_as": "Model API - Large model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model, output tokens' refers to the usage fees for output tokens of the Large model API, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Large model, output tokens' refers to the usage fees for output tokens of the Large model, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "391c7c0f3e9c0891fa08c90007cd00724dd02d29c3ee55d35df29759cce1e9c8",
+      "decided_at_utc": "2026-12-21T16:49:48Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Large model, input tokens (list price)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Model API usage with the Large model's input tokens, which is a different charge than the discounted billing rate for 'Model API - Large model, input tokens' listed in the contract."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Large model input tokens, which is a different pricing tier and product variant than the standard usage fees listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "476483912361772c97da1d74d1739e4296250479c7877a81efd65445195e6495",
+      "decided_at_utc": "2026-12-21T16:50:28Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Large model, input tokens (list)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Model API usage with the Large model on input tokens, which is a different charge than the contracted usage fee for the same service."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Model API usage with the Large model's input tokens, which is a different pricing tier and metric than the standard usage fees listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "2fcf24d0e593da2200b416510d73de542103f824f3dafc17170925830d96a115",
+      "decided_at_utc": "2026-12-21T04:52:25Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Large model, output tokens (list price)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Model API output tokens from the Large model, which is a different charge than the discounted usage fee for the same product listed in the reviewed wordings."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Large model output tokens, which is a different pricing tier than the standard usage fees charged for Model API - Large model, output tokens."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "650ea191f4b423dbe8b5815a9cb33aedbb1d5ef18ff1adbcf116475b7a0f422a",
+      "decided_at_utc": "2026-12-21T16:50:31Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Large model, output tokens (list)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Model API output tokens from the Large model, which is a different charge than the usage fee for the same service listed in the reviewed wordings."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the list price for Large model output tokens, which is a different charge than the actual usage fee for Large model output tokens listed in the contract."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "c09400160407abedb0e1c5b454882d465fbf2adaaad9df47b992572dec1dd05f",
+      "decided_at_utc": "2026-12-21T04:52:28Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API minimum commitment",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Model API minimum commitment' refers to the customer's obligation to pay a minimum fee amount ($6,000.00) for Model API usage, which is a financial commitment distinct from the specific per-token pricing products listed in the reviewed wordings."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Model API minimum commitment' refers to the customer's obligation to pay a minimum fee of $6,000.00 for Model API usage over the Subscription Term, which is a specific financial commitment distinct from the per-unit pricing for input or output tokens listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "e55938b900690c4a483ca2b063cb09fe0ab9c74d48a6c3af62db97d40525e74b",
+      "decided_at_utc": "2026-12-21T16:49:26Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API usage fees (minimum commitment)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Model API usage fees (minimum commitment)' refers to the aggregate minimum dollar amount ($6,000.00) committed for Model API usage over the subscription term, whereas the reviewed wordings refer to specific per-unit pricing tiers for input or output tokens of Large or Small models."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Model API usage fees (minimum commitment)' refers to a specific contractual obligation to pay a minimum dollar amount ($6,000.00) for Model API usage, whereas the reviewed wordings refer to the specific per-unit pricing rates for input and output tokens of different model sizes."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "2446f056683b009655bec9f6875fd97be88c5d06a8b4d03f9da90248cd982864",
+      "decided_at_utc": "2026-12-21T16:41:20Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API, large model, input tokens",
+      "same_as": "Model API - Large model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording to check 'Model API, large model, input tokens' refers to the usage fees for input tokens of the Large model under the Model API, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, input tokens",
+          "reason": "The wording 'Model API, large model, input tokens' refers to the charge for using the Large model's input tokens at $3.00 per 1M tokens, which matches the reviewed wording 'Model API - Large model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "bc76f68f2cb6e1216fd91f63375f950ba47b2a14b34dd0813032df0f22157bcc",
+      "decided_at_utc": "2026-12-21T16:41:05Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API, large model, output tokens",
+      "same_as": "Model API - Large model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording to check 'Model API, large model, output tokens' refers to the usage fees for output tokens from the Large model under the Model API, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Large model, output tokens",
+          "reason": "The wording 'Model API, large model, output tokens' refers to the usage fees for the Large model's output tokens, which matches the reviewed wording 'Model API - Large model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "afce1792ca94e0ddff7c79c9763518294110972661ee46662a03891af1c96a50",
+      "decided_at_utc": "2026-12-21T16:41:08Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API, small model, input tokens",
+      "same_as": "Model API - Small model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Model API, small model, input tokens' refers to the usage fees for the Small model's input tokens, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording to check 'Model API, small model, input tokens' refers to the usage fees for the Small model's input tokens, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "b4028a6aed511f7bccf686a7789dd805d1717862fcaa21acd894e12dbc808d47",
+      "decided_at_utc": "2026-12-21T16:41:12Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API, small model, output tokens",
+      "same_as": "Model API - Small model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording to check 'Model API, small model, output tokens' refers to the usage fees for the Small model's output tokens, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording to check 'Model API, small model, output tokens' refers to the usage fees for the Small model's output tokens, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "1bb52f160fdca8e3ed1c3254bea788c225d4405920eab9318d50017617dbe984",
+      "decided_at_utc": "2026-12-21T16:41:16Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model (Input tokens)",
+      "same_as": "Model API - Small model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model (Input tokens)' refers to the usage fees for input tokens of the Small model, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model (Input tokens)' refers to the usage fees for input tokens of the Small model in the Model API, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "bb878d13c31dac22c74cd870b5990e0c313f65fea473e03d287e636986dcb04b",
+      "decided_at_utc": "2026-12-21T04:46:41Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model (Output tokens)",
+      "same_as": "Model API - Small model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model (Output tokens)' refers to the usage fees for output tokens of the Small model, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model (Output tokens)' refers to the usage fees for output tokens of the Small model in the Model API, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "3089ae6ac97cf844250a6b383511d01f654d78a1b327baf1042e64a6ac545162",
+      "decided_at_utc": "2026-12-21T04:46:45Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model - input tokens",
+      "same_as": "Model API - Small model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model - input tokens' refers to the usage fees for input tokens of the Small model, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model - input tokens' refers to the usage fees for input tokens of the Small model under the Model API, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "ed86514bef8ee45fdd57f7342dc50e2304a73f3abd79e20f4f94245d28f00414",
+      "decided_at_utc": "2026-12-21T04:53:27Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model - output tokens",
+      "same_as": "Model API - Small model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model - output tokens' refers to the usage fees for the Small model's output tokens, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model - output tokens' refers to the usage fees for the Small model's output tokens, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "0731967dcd262b91df41d8769144142661ac76f37fc88209ba5a2afe17495973",
+      "decided_at_utc": "2026-12-21T04:53:31Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model input tokens",
+      "same_as": "Model API - Small model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model input tokens' refers to the usage fees for input tokens of the Small model, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model input tokens' refers to the usage fees for input tokens of the Small model in the Model API, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "ee3a1c9700db0f2769f9b643908a444a45c302b05a0ada2c46cf73182c5e05a7",
+      "decided_at_utc": "2026-12-21T16:40:50Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model output tokens",
+      "same_as": "Model API - Small model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model output tokens' refers to the usage fees for output tokens generated by the Small model in the Model API, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model output tokens' refers to the usage fees for the Small model's output tokens, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "7a781d4d19ff5b15626d4eab4f5f2596408cd45ec3024044fc8ad5955b167117",
+      "decided_at_utc": "2026-12-21T16:40:54Z",
+      "written_by": [
+        "qwen3.5:9b"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model, input tokens",
+      "same_as": "Model API - Small model, input tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model, input tokens' refers to the usage fees for the Small model's input tokens, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, input tokens",
+          "reason": "The wording 'Small model, input tokens' refers to the usage fees for input tokens of the Small model under the Model API, which matches the reviewed wording 'Model API - Small model, input tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "5bed4f66db2854dc89aaa1e018c872629c9c181563717b768c87ae2023cea682",
+      "decided_at_utc": "2026-12-21T16:49:51Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Small model, output tokens",
+      "same_as": "Model API - Small model, output tokens",
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model, output tokens' refers to the usage fees for the Small model's output tokens, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": "Model API - Small model, output tokens",
+          "reason": "The wording 'Small model, output tokens' refers to the usage fees for output tokens of the Small model under the Model API, which matches the reviewed wording 'Model API - Small model, output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "8543a676e9cb2dfd0494f98d41b20ad7d7b2ad88aaea5ce578c43c43addfeebe",
+      "decided_at_utc": "2026-12-21T16:49:55Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    }
+  ],
+  "reviewed_wordings_check": [
+    {
+      "field": "applies_to",
+      "wording": "Subscription Fees (AI Assistant Seats)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to charges for AI Assistant Seats, which is a distinct product from the Model API usage fees covered by the reviewed wording."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "1faadebe19b93d9b5c2c7ef14ab3d479c5ed630004ea70b04aa3bf3bd20e0914",
+      "decided_at_utc": "2026-12-21T04:45:01Z",
+      "written_by": []
+    },
+    {
+      "field": "applies_to",
+      "wording": "Usage Fees (Model API)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Usage Fees (Model API)' refers to charges for model token usage billed monthly in arrears, which is a distinct product and billing structure from 'Subscription Fees (AI Assistant Seats)' that covers charges for AI assistant seats billed monthly in advance."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "81c2619da2258b8f722efd3fd81cad9e0dc4eb5254b44b1d448750007f4bfd55",
+      "decided_at_utc": "2026-12-21T04:45:03Z",
+      "written_by": []
+    },
+    {
+      "field": "pricing_unit",
+      "wording": "1M input tokens",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "user per month",
+            "1M tokens",
+            "1M output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording '1M input tokens' refers to the unit of measurement for input token usage fees, which is distinct from 'user per month', '1M tokens' (which could be ambiguous or refer to total tokens), and '1M output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "1M output tokens",
+            "1M tokens",
+            "user per month"
+          ],
+          "same_as": null,
+          "reason": "The wording '1M input tokens' refers to the unit of measurement for Large model input token usage fees, which is distinct from output tokens or total tokens without specification."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "3c6c60a9b2d1887932eff612b260cc79580807e59d03232d2bb6ddd1b34dc76b",
+      "decided_at_utc": "2026-12-21T04:45:31Z",
+      "written_by": []
+    },
+    {
+      "field": "pricing_unit",
+      "wording": "1M output tokens",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "user per month",
+            "1M tokens",
+            "1M input tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording '1M output tokens' refers to the unit for billing output tokens from the Model API, which is distinct from 'user per month', '1M tokens' (which typically implies input tokens based on the table context or is ambiguous), and '1M input tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "1M input tokens",
+            "1M tokens",
+            "user per month"
+          ],
+          "same_as": null,
+          "reason": "The wording '1M output tokens' refers to a specific unit of measurement for billing output tokens, which is distinct from '1M input tokens', '1M tokens' (which could be either), and 'user per month'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "b9693011a361ff7b0295b8a4c7a5a5f8d5c5e925e525e5b35b1fb9bcd9a712c8",
+      "decided_at_utc": "2026-12-21T04:45:35Z",
+      "written_by": []
+    },
+    {
+      "field": "pricing_unit",
+      "wording": "1M tokens",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "user per month",
+            "1M input tokens",
+            "1M output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording '1M tokens' is ambiguous because it could refer to either input or output tokens, whereas the reviewed wordings specifically distinguish between '1M input tokens' and '1M output tokens'."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "1M output tokens",
+            "1M input tokens",
+            "user per month"
+          ],
+          "same_as": null,
+          "reason": "The wording '1M tokens' is ambiguous because it could refer to either input or output tokens, whereas the reviewed wordings specifically distinguish between '1M input tokens' and '1M output tokens'."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "635e6da9e52378f03d93c213c578eaf4331687c22817874086faf3789df53df9",
+      "decided_at_utc": "2026-12-21T04:45:28Z",
+      "written_by": []
+    },
+    {
+      "field": "pricing_unit",
+      "wording": "user per month",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "1M tokens",
+            "1M input tokens",
+            "1M output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'user per month' refers to AI Assistant Seats (users) billed monthly, whereas the reviewed wordings refer to Model API usage tokens (input or output), which are different products and units."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "1M output tokens",
+            "1M input tokens",
+            "1M tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'user per month' refers to AI Assistant Seats (users) billed monthly, which is a different product and billing unit than the token counts ('1M output tokens', '1M input tokens', or '1M tokens') listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "c2c26a2df3b0fc5e9ca2cd122772186de55e7684fce5ce4645cd4da20e8402d2",
+      "decided_at_utc": "2026-12-21T04:45:25Z",
+      "written_by": []
+    },
+    {
+      "field": "service_name",
+      "wording": "AI Assistant Seats - Developer",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Developer' refers to a distinct product tier with a different price ($60.00 per user) and quantity (2 users) compared to the reviewed wordings which cover 'Standard' seats, Large model tokens, or Small model tokens."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Developer' refers to a distinct product tier with a different price and user count than 'AI Assistant Seats - Standard', making them different things."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "bfe478e68ce261a9e76c34f9dd5d66fb47b11f5ea794fbae929b18aec8e9c684",
+      "decided_at_utc": "2026-12-21T04:45:09Z",
+      "written_by": []
+    },
+    {
+      "field": "service_name",
+      "wording": "AI Assistant Seats - Standard",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Standard' refers to the standard tier of AI assistant seats priced at $40.00 per user per month, which is distinct from all the reviewed wordings that refer to developer seats or various Model API token tiers."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Standard' refers to the standard tier of AI assistant seats priced at $40.00 per user per month, which is distinct from all the reviewed wordings that refer to Developer seats or Model API usage fees."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "97a1ac4baad74ec8749c756804bc8fa2bd0f33fcba718e68be7a6e76bf9c8724",
+      "decided_at_utc": "2026-12-21T04:45:06Z",
+      "written_by": []
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Large model, input tokens",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to the price for input tokens of the Large model, which is a distinct product from the output tokens or small model variants listed in the reviewed wordings."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to usage fees for the Large model's input tokens, which is a distinct product from the reviewed wordings that cover output tokens or different models."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "eeb6c70f79169950cb594c7575240242b3965009942f730530099d72ee948511",
+      "decided_at_utc": "2026-12-21T04:45:12Z",
+      "written_by": []
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Large model, output tokens",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to usage fees for the Large model's output tokens, which is a distinct product from the input tokens or small model options listed in the reviewed wordings."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to usage fees for the Large model's output tokens, which is a distinct product from the input tokens or Small model options listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "7cd2d3b9df46fac9396f20a256f891e0a3ee79775c525e28acd3961b94efcffc",
+      "decided_at_utc": "2026-12-21T04:45:15Z",
+      "written_by": []
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Small model, input tokens",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Model API - Small model, input tokens' refers to the usage fees for input tokens on the Small model, which is a distinct product from the reviewed wordings that cover output tokens or different models."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to usage fees for the Small model's input tokens, which is a distinct product from the Large model or output tokens listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "7bfabd8cf09a7b5fc975fa1b77b4bf2d990fe2d876330c17db40588d03bdc764",
+      "decided_at_utc": "2026-12-21T04:45:18Z",
+      "written_by": []
+    },
+    {
+      "field": "service_name",
+      "wording": "Model API - Small model, output tokens",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to usage fees for the Small model's output tokens, which is a distinct product from the input tokens or Large model options listed in the reviewed wordings."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording to check refers to usage fees for the Small model's output tokens, which is a distinct product from the input tokens or Large model options listed in the reviewed wordings."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "d8444e7812d987ce4c920834b9028cc176ab60a47c7061744cd2af63363c85ae",
+      "decided_at_utc": "2026-12-21T04:45:21Z",
+      "written_by": []
+    }
+  ]
+}

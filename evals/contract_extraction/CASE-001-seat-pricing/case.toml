@@ -11,3 +11,37 @@ reviewed_by = "Tim Kiely"
 reviewed_on = 2026-12-20
 
 # Other wordings the reviewer accepts go here, as shown in ../TEMPLATE/case.toml.
+
+[[accepted_wordings]]
+field = "applies_to"
+reviewed = "Subscription Fees (AI Assistant Seats)"
+accepted = ["AI Assistant Seats", "AI Assistant Seats - Standard and AI Assistant Seats - Developer"]
+
+[[accepted_wordings]]
+field = "applies_to"
+reviewed = "Usage Fees (Model API)"
+accepted = ["Model API usage fees"]
+
+[[accepted_wordings]]
+field = "service_name"
+reviewed = "Model API - Large model, input tokens"
+accepted = ["Model API - Large model, input tokens (list)", "Model API - Large model, input tokens (list price)", "Large model - input tokens", "Large model (Input tokens)"]
+
+[[accepted_wordings]]
+field = "service_name"
+reviewed = "Model API - Large model, output tokens"
+accepted = ["Model API - Large model, output tokens (list)", "Model API - Large model, output tokens (list price)", "Large model - output tokens", "Large model (Output tokens)"]
+
+[[accepted_wordings]]
+field = "service_name"
+reviewed = "Model API - Small model, input tokens"
+accepted = ["Small model - input tokens", "Small model (Input tokens)"]
+
+[[accepted_wordings]]
+field = "service_name"
+reviewed = "Model API - Small model, output tokens"
+accepted = ["Small model - output tokens", "Small model (Output tokens)"]
+
+[[rejected_wordings]]
+field = "applies_to"
+rejected = ["AI Assistant Seats - Standard", "AI Assistant Seats - Developer"]

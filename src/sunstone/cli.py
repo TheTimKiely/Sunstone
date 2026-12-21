@@ -6,6 +6,7 @@ import os
 import time
 import traceback
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from sunstone.config import (
     Settings,
     load_aws_data_export_settings,
     load_aws_usage_settings,
+    load_contract_evaluation_settings,
     load_gcp_billing_export_settings,
     load_openai_settings,
     load_refresh_settings,
@@ -608,6 +610,131 @@ def contract_extract_command(
                 output,
                 human_size(len(record_json.encode("utf-8"))),
             )
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+class EvaluatedModel(StrEnum):
+    CLAUDE = "claude"
+    QWEN = "qwen"
+
+
+@contract_app.command("evaluate")
+def contract_evaluate_command(
+    cases_folder: Path = typer.Argument(
+        ..., help="The folder of reviewed cases, such as evals/contract_extraction."
+    ),
+    model: EvaluatedModel = typer.Option(..., "--model", help="Which model to measure."),
+    repetitions: int | None = typer.Option(
+        None, "--repetitions", min=1, help="Times to extract each case. Default: config.toml's."
+    ),
+    case_ids: list[str] = typer.Option(
+        [], "--case", help="Run only this case, such as CASE-001. Repeat for more."
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Check the cases and show the calls and cost; call no model."
+    ),
+    no_judge: bool = typer.Option(
+        False,
+        "--no-judge",
+        help="Do not ask the judge model what differently worded names and units mean: count "
+        "them only when worded as in the reviewed answer, or as decided in case.toml. Such a run "
+        "is not stored in PostgreSQL.",
+    ),
+    no_load: bool = typer.Option(
+        False, "--no-load", help="Keep the results in files only; do not store them in PostgreSQL."
+    ),
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        help="Settings file with the \\[contract_evaluation] section.",
+    ),
+) -> None:
+    """Extract the reviewed contract cases with a model and score every field.
+
+    Example: sunstone contract evaluate evals/contract_extraction --model qwen --dry-run
+    Costs are calculated from tokens and the price table in config.toml, never billed amounts.
+    A name or unit worded unlike the reviewed answer is decided by the judge model in
+    config.toml; its decisions are saved in each case's folder and reused.
+    The results are stored in this install's PostgreSQL database; see `sunstone contract
+    eval-report`.
+    """
+    try:
+        from sunstone.contract_evaluation.evaluate_command import evaluate_contract_extraction
+
+        # Also reads .env, where ANTHROPIC_API_KEY can be kept.
+        events_path = Settings.from_env().provenance_events_path
+        evaluate_contract_extraction(
+            cases_folder,
+            model_name=model.value,
+            settings=load_contract_evaluation_settings(config),
+            repetitions=repetitions,
+            case_ids=case_ids,
+            dry_run=dry_run,
+            use_judge=not no_judge,
+            load=not no_load,
+            events_path=events_path,
+            show=typer.echo,
+        )
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@contract_app.command("eval-load")
+def contract_eval_load_command(
+    cases_folder: Path = typer.Argument(
+        ..., help="The folder of reviewed cases, such as evals/contract_extraction."
+    ),
+    run_folders: list[Path] = typer.Argument(
+        None,
+        help="The folder of each run to store, such as "
+        "data/local/evals/contract_extraction/20261221T045144Z-95c0d0e2. None: only score the "
+        "stored answers again.",
+    ),
+    outside_trend: str | None = typer.Option(
+        None,
+        "--outside-trend",
+        help="Why these runs do not belong in the accuracy trend. They are stored and shown with "
+        "this reason. Also works for runs stored before.",
+    ),
+    config: Path = typer.Option(
+        PROVIDER_CONFIG_PATH,
+        "--config",
+        help="Settings file with the \\[contract_evaluation] section, for the judge model.",
+    ),
+) -> None:
+    """Store saved evaluation runs in PostgreSQL, and score every stored answer again with
+    today's reviewed answers and rulings. The model that was measured is not called.
+
+    Run it with no run folder after changing a ruling in a case.toml. Loading a run twice changes
+    nothing.
+    """
+    try:
+        from sunstone.contract_evaluation.evaluate_command import load_saved_runs
+
+        load_saved_runs(
+            cases_folder,
+            run_folders or [],
+            settings=load_contract_evaluation_settings(config),
+            outside_trend_because=outside_trend,
+            events_path=Settings.from_env().provenance_events_path,
+            show=typer.echo,
+        )
+    except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
+        _fail(exc)
+
+
+@contract_app.command("eval-report")
+def contract_eval_report_command(
+    run_id: str | None = typer.Option(None, "--run", help="Show this run only."),
+    markdown: bool = typer.Option(False, "--markdown", help="Print Markdown instead of text."),
+) -> None:
+    """Show how accurately each model reads contracts: the latest run of each model side by side,
+    and one line per run. Every figure comes from PostgreSQL."""
+    try:
+        from sunstone.contract_evaluation.evaluate_command import stored_accuracy_report
+
+        typer.echo(stored_accuracy_report(run_id, markdown=markdown))
     except Exception as exc:  # noqa: BLE001 - _fail() prints the traceback and exits 1
         _fail(exc)
 

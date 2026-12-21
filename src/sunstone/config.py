@@ -22,6 +22,7 @@ import logging
 import os
 import tomllib
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -352,6 +353,126 @@ def load_refresh_settings(config_path: Path = PROVIDER_CONFIG_PATH) -> RefreshSe
     return RefreshSettings(providers=tuple(providers))
 
 
+@dataclass(frozen=True)
+class ModelTokenPrice:
+    """What a provider charges for a model's tokens, in USD per million, from one
+    [[contract_evaluation.prices]] entry: the prices, where they were read, and when."""
+
+    model: str
+    input_usd_per_million: Decimal
+    cache_write_usd_per_million: Decimal
+    cache_read_usd_per_million: Decimal
+    output_usd_per_million: Decimal
+    maximum_prompt_tokens: int | None  # applies to prompts up to this long; None: any length
+    source_url: str
+    checked_on: date
+
+
+@dataclass(frozen=True)
+class ContractEvaluationSettings:
+    """The models `sunstone contract evaluate` can run, from [contract_evaluation]."""
+
+    repetitions: int  # times each case is extracted, because answers vary
+    maximum_cost_usd: Decimal  # one run's limit
+    claude_model: str
+    claude_effort: str  # how much Claude thinks before it answers
+    qwen_base_url: str  # the Ollama server
+    qwen_model: str
+    qwen_context_tokens: int  # room for the prompt and the answer together
+    qwen_thinking: bool
+    # The judge: the model that says what a differently worded name or unit means.
+    judge_base_url: str  # its Ollama server
+    judge_model: str
+    judge_context_tokens: int  # room for the contract, the question and the answer
+    prices: tuple[ModelTokenPrice, ...]
+
+
+CLAUDE_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+
+def load_contract_evaluation_settings(
+    config_path: Path = PROVIDER_CONFIG_PATH,
+) -> ContractEvaluationSettings:
+    """Read the [contract_evaluation] section of config.toml, failing fast on any invalid
+    setting. Amounts are written as text, such as "0.10", so they are read exactly."""
+    section = _read_config_section(
+        config_path,
+        "contract_evaluation",
+        expected_types={
+            "repetitions": int,
+            "maximum_cost_usd": str,
+            "claude_model": str,
+            "claude_effort": str,
+            "qwen_base_url": str,
+            "qwen_model": str,
+            "qwen_context_tokens": int,
+            "qwen_thinking": bool,
+            "judge_base_url": str,
+            "judge_model": str,
+            "judge_context_tokens": int,
+            "prices": list,
+        },
+    )
+    where = f"{config_path} [contract_evaluation]"
+    for key in ("repetitions", "qwen_context_tokens", "judge_context_tokens"):
+        if section[key] <= 0:
+            raise ValueError(f"{where} {key} must be above zero.")
+    if section["claude_effort"] not in CLAUDE_EFFORT_LEVELS:
+        raise ValueError(f"{where} claude_effort must be {', '.join(CLAUDE_EFFORT_LEVELS)}.")
+    for key in ("qwen_base_url", "judge_base_url"):
+        if not section[key].startswith(("http://", "https://")):
+            raise ValueError(f"{where} {key} must start with http:// or https://.")
+    maximum_cost_usd = _usd_amount(section["maximum_cost_usd"], f"{where} maximum_cost_usd")
+    prices = tuple(
+        _model_token_price(entry, f"{where} prices[{index}]")
+        for index, entry in enumerate(section["prices"])
+    )
+    for model in {price.model for price in prices}:
+        if sum(p.model == model and p.maximum_prompt_tokens is None for p in prices) != 1:
+            raise ValueError(
+                f"{where} prices must have exactly one entry for {model} without "
+                "maximum_prompt_tokens, so that every prompt length has a price."
+            )
+    return ContractEvaluationSettings(
+        **(section | {"maximum_cost_usd": maximum_cost_usd, "prices": prices})
+    )
+
+
+def _model_token_price(entry: Any, where: str) -> ModelTokenPrice:
+    if not isinstance(entry, dict):
+        raise ValueError(f"{where} must be a [[contract_evaluation.prices]] table.")
+    amounts = (
+        "input_usd_per_million",
+        "cache_write_usd_per_million",
+        "cache_read_usd_per_million",
+        "output_usd_per_million",
+    )
+    _check_settings(
+        entry,
+        where,
+        expected_types={
+            "model": str,
+            **dict.fromkeys(amounts, str),
+            "source_url": str,
+            "checked_on": date,
+        },
+        may_be_blank=set(),
+        optional_types={"maximum_prompt_tokens": int},
+    )
+    exact_amounts = {key: _usd_amount(entry[key], f"{where} {key}") for key in amounts}
+    return ModelTokenPrice(**({"maximum_prompt_tokens": None} | entry | exact_amounts))
+
+
+def _usd_amount(text: str, where: str) -> Decimal:
+    try:
+        amount = Decimal(text)
+    except InvalidOperation as err:
+        raise ValueError(f'{where} must be an amount such as "1.00".') from err
+    if not amount.is_finite() or amount < 0:
+        raise ValueError(f"{where} must be zero or more.")
+    return amount
+
+
 def _read_config_section(
     config_path: Path,
     section_name: str,
@@ -384,28 +505,42 @@ def _read_config_section(
         )
 
     section = config[section_name]
+    _check_settings(
+        section, f"{config_path} [{section_name}]", expected_types, may_be_blank, optional_types
+    )
+    logger.debug("Read the [%s] settings from %s.", section_name, config_path)
+    return section
+
+
+def _check_settings(
+    section: dict[str, Any],
+    where: str,
+    expected_types: dict[str, type],
+    may_be_blank: set[str],
+    optional_types: dict[str, type],
+) -> None:
+    """Raise ValueError, saying where the settings are, for a missing, unknown, blank or
+    wrongly typed setting."""
     missing_keys = sorted(set(expected_types) - set(section))
     if missing_keys:
         raise ValueError(
-            f"{config_path} [{section_name}] is missing: {', '.join(missing_keys)}; see config.example.toml."
+            f"{where} is missing: {', '.join(missing_keys)}; see config.example.toml."
         )
     unknown_keys = sorted(set(section) - set(expected_types) - set(optional_types))
     if unknown_keys:
         raise ValueError(
-            f"{config_path} [{section_name}] has settings Sunstone does not use: {', '.join(unknown_keys)}; "
+            f"{where} has settings Sunstone does not use: {', '.join(unknown_keys)}; "
             "check their spelling against config.example.toml."
         )
     present_types = {**expected_types, **{k: t for k, t in optional_types.items() if k in section}}
     for key, expected_type in present_types.items():
         value = section[key]
-        # TOML true/false load as bool, which Python also counts as an int, so reject bool explicitly.
-        if isinstance(value, bool) or not isinstance(value, expected_type):
+        # TOML true/false load as bool, which Python also counts as an int, so a bool is
+        # accepted only where one is expected.
+        unexpected_bool = isinstance(value, bool) and expected_type is not bool
+        if unexpected_bool or not isinstance(value, expected_type):
             raise ValueError(
-                f"{config_path} [{section_name}] {key} must be {expected_type.__name__}, "
-                f"not {type(value).__name__}."
+                f"{where} {key} must be {expected_type.__name__}, not {type(value).__name__}."
             )
         if expected_type is str and key not in may_be_blank and not value.strip():
-            raise ValueError(f"{config_path} [{section_name}] {key} must not be blank.")
-
-    logger.debug("Read the [%s] settings from %s.", section_name, config_path)
-    return section
+            raise ValueError(f"{where} {key} must not be blank.")

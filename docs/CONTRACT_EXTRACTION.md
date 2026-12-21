@@ -103,8 +103,7 @@ separators.
 
 A quote being in the contract shows the words exist, not that they were read correctly. The
 extraction is for a person to review, with each fact's words beside it. The way to measure how
-often it is right is to compare it with reviewed answers, as `expected_extraction.json` is for
-the sample order form.
+often it is right is to compare it with reviewed answers: see "Measuring accuracy".
 
 ## Reading the output
 
@@ -171,10 +170,195 @@ Then open http://127.0.0.1:8508.
   only right together, such as an amount and its quote.
 - **Mark as reviewed** writes your name and the date in `case.toml`. Any later change to the
   answer clears them, because the review was of the earlier answer.
-- **Accepted wordings** are other names a model may use and still be right. They are saved in
-  `case.toml`.
+- **Accepted wordings** are your own decisions that another wording means a name or unit in
+  the answer. They are saved in `case.toml`, and they win over the judge model's decisions
+  (see [Measuring accuracy](#measuring-accuracy)).
 - **A file changed by another program** since the page read it is never overwritten. The page
   reads it again and asks you to repeat the edit.
+
+## Measuring accuracy
+
+`sunstone contract evaluate` extracts every reviewed case with a model, several times each, and
+compares each answer with the reviewed one, field by field.
+
+```powershell
+sunstone contract evaluate evals\contract_extraction --model claude --dry-run
+sunstone contract evaluate evals\contract_extraction --model claude
+sunstone contract evaluate evals\contract_extraction --model qwen --case CASE-001 --repetitions 1
+```
+
+`--dry-run` checks the cases and shows the number of calls and the estimated cost, and calls no
+model. The models, repetitions, cost limit and prices are in `config.toml` under
+`[contract_evaluation]`; `config.example.toml` explains each one.
+
+**Both models get the same treatment**: the same instructions, schema, packet, rules, quote
+check and three attempts. One thing differs. The Claude API shows the model the schema, with
+its field descriptions, but Ollama only uses it to restrict the answer, so Qwen's prompt also
+has the schema written in it.
+
+**Names and units are scored by meaning.** A model can name the right thing in other words:
+"Seats, standard plan" where the reviewed answer says "Standard plan seats". Amounts, dates,
+currencies and the allowed values are compared exactly. So is a name or unit worded as in the
+reviewed answer: it is right with no further check. Any other wording goes to a judge model,
+which reads the contract and says which reviewed name or unit, if any, the wording means.
+
+- **The judge is a model on your own Ollama server** (`judge_model` in `config.toml`), so the
+  contract stays on your network and judging has no API cost. `--no-judge` leaves it out.
+- **It is asked twice**, with the reviewed wordings listed in opposite orders, because a model
+  favours an answer by its place in a list. Two answers that differ count as "different", and
+  the results list the wording for you to decide.
+- **It is not told which model wrote the wording**, or what amounts and dates the model gave
+  with it. It reads those only in the contract.
+- **Each decision is saved once**, with the judge's reasons and its exact build, in
+  `judge_decisions.json` in the case's folder, and reused on later runs. So the same answer is
+  scored the same way every time, and downloading the judge model again changes nothing. The
+  judge is asked again only when the question changes: another judge model, new instructions
+  for it, a changed contract, or other names in the reviewed answer.
+- **Your decisions win.** In `case.toml`, `accepted_wordings` says a wording means a name or
+  unit in the reviewed answer, and `rejected_wordings` says it means none of them;
+  `evals/contract_extraction/TEMPLATE/case.toml` shows both. The judge never writes `case.toml`
+  or the reviewed answer, and you never have to list wordings for the judge to work.
+- **A less exact unit is not the same unit.** "1,000 messages" is not "1,000 outbound
+  messages". A unit worded exactly like another unit in the reviewed answer means that one.
+
+**How far to trust the judge.** A judge is a model, and can be wrong. Three checks show how far:
+
+- **The reviewed answer's own names and units.** They are known to differ from one another, so
+  before a run the judge is asked about each one as if a model had written it. A judge that
+  takes one for another is too lenient for that case, and the results say which.
+- **Your decisions.** For every wording you have accepted or rejected, the results show how
+  often the judge decided as you did, for each model that wrote those wordings. A judge that is
+  also the model being measured can favour its own wording, and this is where that would show.
+  Until you have decided some wordings, how often the judge is right on your contracts is not
+  measured.
+- **Wordings whose meaning is known.** `tests/test_wording_judge_live.py` asks the judge about
+  22 wordings from the sample case, and passes when it matches none to the wrong name. Run it
+  after changing the judge model or its instructions:
+
+  ```powershell
+  $env:SUNSTONE_TEST_JUDGE_URL = "http://localhost:11434"; pytest tests\test_wording_judge_live.py
+  ```
+
+**What the results mean:**
+
+| Result | Meaning |
+| --- | --- |
+| Fields correct, by meaning | Correct fields divided by all fields: correct, wrong, missing and extra. A name or unit is correct when it means the reviewed one. Every other figure in the table is by meaning too |
+| Fields correct, by exact wording | The same, when a name or unit counts only if worded as in the reviewed answer. A list item whose name is worded differently may then pair with no reviewed item, so all its fields count as missing and as extra |
+| Names and units the judge decided | Names and units worded differently from the reviewed item they were paired with, which the judge settled: how many it called the same, how many different. A name it matched to nothing often leaves its whole item unpaired; those fields count as extra, not here |
+| Names and units you decided | Fields settled by your accepted and rejected wordings in `case.toml` |
+| Fully correct | Extractions with every field correct |
+| Refused | The answer still broke a rule after three attempts. Every field counts as missing |
+| Cut off or declined | The answer reached the token limit, or the model would not answer. Also scored as missing |
+| Calls failed, packets too long | The model was never measured, so these are not scored |
+| Judge | The judge model and its exact build, and how many wordings it decided for the first time in this run. The rest came from `judge_decisions.json` |
+| API cost | Tokens times the price table: a calculated cost, not a billed one. Refused extractions count. A model on your network has none, and its hardware and power are not counted |
+
+**The cost limit.** A run whose estimate is over `maximum_cost_usd` makes no calls. During a
+run, an extraction that could pass the limit is not started. Three failed calls in a row also
+stop a run. So does a judge that fails during a run: the answer it could not decide keeps its
+tokens and cost, and is not scored. A stopped run keeps its results and is marked `partial`.
+
+**Following accuracy over time.** Each run is stored in PostgreSQL when it ends. To see what is
+stored:
+
+```powershell
+sunstone contract eval-report
+sunstone contract eval-report --run 20261221T045144Z-95c0d0e2 --markdown
+```
+
+The first shows the latest run of each model side by side, then one line per run. Every figure
+comes from the database. The second shows one run, as Markdown to paste into a document.
+
+- **Every run is scored under the same rulings.** After you accept or reject a wording, or
+  correct a reviewed answer, score the stored answers again. The model measured is not called;
+  the judge is asked only about wordings it has not decided yet:
+
+  ```powershell
+  sunstone contract eval-load evals\contract_extraction
+  ```
+
+  Each new run does this too. The score a run first got stays beside the new one, as "When first
+  scored".
+- **Every line counts the same contracts**, so adding a contract does not move the line. The
+  first run in the list sets the contracts. A later run that did not answer all of them, or that
+  stopped early, is left out, and the report says why.
+- **When a contract file changes**, answers to the earlier file keep their last score and leave
+  the list.
+- **`--outside-trend "reason"`** on `eval-load`, with a run's folder, leaves that run out for a
+  reason of yours. It works for runs stored before, too.
+
+**Where runs are stored.** In the database of the install that runs the command: each run in
+`sunstone.eval_run`, and each contract and repetition in `sunstone.fact_evaluation`. Before any
+model is called, the command checks that the database can take the run. `--no-load` keeps the
+results in files only. A `--no-judge` run is not stored, because its scores would not compare
+with the others. To store a run that is only in files, give its folder:
+
+```powershell
+sunstone contract eval-load evals\contract_extraction data\local\evals\contract_extraction\20261221T045144Z-95c0d0e2
+```
+
+Storing a run twice changes nothing. A run is refused when its results file has changed, or when
+its rows do not add up to the totals in its `run.json`. Evaluation runs do not enter any spend or
+value figure.
+
+**Tracing one figure back to its contract.** This query starts at one extraction's score and
+follows each step to the ones it was made from: the score, the extraction, then each call to the
+model and the judge. Every step carries the SHA-256 of the contract files, which
+`Get-FileHash <case folder>\order_form.md` gives for the file itself.
+
+```sql
+WITH RECURSIVE steps AS (
+    SELECT p.* FROM sunstone.provenance_events AS p
+    JOIN sunstone.fact_evaluation AS e ON e.score_event_id_when_run = p.event_id
+    WHERE e.eval_run_id = '<run id>' AND e.case_id = 'CASE-001' AND e.repetition = 1
+    UNION
+    SELECT p.* FROM sunstone.provenance_events AS p
+    JOIN steps ON p.event_id::text = ANY(steps.inputs)
+)
+SELECT event_time_utc, event_type, source, status,
+       request_parameters ->> 'ContractSha256' AS contract_sha256
+FROM steps ORDER BY event_time_utc;
+```
+
+`score_event_id` starts at the current score instead, whose event also names the rulings and
+judge decisions it used, by SHA-256. Runs made before December 21, 2026 recorded no steps of
+their own, so their trail starts at the load.
+
+**What is saved in files**, in `data/local/evals/contract_extraction/<run id>/`, which is not
+committed:
+
+- `responses.jsonl`: every reply from the model, whole
+- `results.jsonl`: each extraction's field results, who decided each name and unit (the
+  wording, you or the judge), attempts, tokens, cost and time
+- `run.json`: the summary, the exact model and settings, the judge and its instructions, the
+  prices, the Git commit, the exact instructions and schema sent, and the SHA-256 of the case
+  files, of each case's judge decisions and of the two files above
+
+The judge's decisions are saved with the case, in
+`evals/contract_extraction/<case>/judge_decisions.json`, so that anyone who scores the same
+answers gets the same result. Run one evaluation at a time: two at once write the same file, and
+the one that saves last drops the other's new decisions, which are then asked again on a later
+run.
+
+**What the figures do not prove:**
+
+- With fewer than 20 cases, they do not show that one model is better than another.
+- Repetitions close together read Claude's prompt cache, so Claude's input can cost less than it
+  would for one contract on its own.
+- **Fields correct by meaning rests on the judge.** It is as right as the judge's decisions
+  are, and the three checks above bound that only as far as they go. Fields correct by exact
+  wording rests on no model, and is always shown beside it.
+- **A case is one contract.** A model that does well on CASE-001 may do worse on a longer or
+  less tidy packet.
+- **The judge reads the whole packet with every question.** A packet too long for
+  `judge_context_tokens` stops the run with an error. The packet is never cut short to fit.
+
+**No reviewed answer is written into a prompt.** A model reads the instructions and the field
+descriptions before it reads the contract, and could copy an answer written there. A test checks
+that no name, unit, date, price or payment term from any case's reviewed answer appears in what
+a model reads, including the judge's instructions
+(`tests/test_contract_prompts_hold_no_reviewed_answers.py`). It covers every case in the folder.
 
 ## Limits
 
@@ -202,11 +386,10 @@ Each is a class or a few fields in `contract_ontology.py`, with its rules, a key
 
 ## Next steps
 
-### Measure accuracy
+### Review more contracts
 
-The reviewed answer for the sample is the start of an evaluation set: packets with reviewed
-answers, run through the same extraction and compared field by field. That is the LangSmith use
-in `info_extraction/SUNSTONE_INFO_EXTRACTION_METHODOLOGIES.md`.
+One contract is not enough to compare models. About 20 reviewed cases are needed before the
+figures say much.
 
 ### Move to an RDF ontology
 

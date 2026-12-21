@@ -158,6 +158,9 @@ sunstone billing download aws --help
 | `focus convert` | Convert a provider's native export to FOCUS with the official focus-converter | `sunstone focus convert aws <input folder> <output folder>` |
 | `finding ask` | Answer one question with the Claude API, accepting only an answer that obeys the finding ontology (see [Findings](docs/FINDINGS.md)) | `sunstone finding ask docs/examples/finding_request_cheaper_model.toml` |
 | `contract extract` | Extract a vendor contract's contract period, billing terms and price per service with the Claude API, accepting only facts that obey the contract ontology and quote the contract exactly (see [Contract extraction](docs/CONTRACT_EXTRACTION.md)) | `sunstone contract extract order_form.pdf --output data/contracts/vendor.json` |
+| `contract evaluate` | Measure how accurately a model extracts the reviewed contract cases, with its tokens, calculated cost and refusals, and store the results in PostgreSQL. Names and units are scored by meaning: a judge model on your own Ollama server decides the ones worded unlike the reviewed answer (see [Measuring accuracy](docs/CONTRACT_EXTRACTION.md#measuring-accuracy)) | `sunstone contract evaluate evals/contract_extraction --model qwen --dry-run` |
+| `contract eval-load` | Store saved evaluation runs in PostgreSQL, and score every stored answer again with today's reviewed answers and rulings. The model measured is not called | `sunstone contract eval-load evals/contract_extraction` |
+| `contract eval-report` | Show how accurately each model reads contracts: the latest runs side by side, and one line per run | `sunstone contract eval-report` |
 | `mcp serve` | Let an AI assistant such as the Claude desktop app read Sunstone's data and metrics over MCP; the app starts it (see [the MCP server guide](docs/MCP_SERVER.md)) | `sunstone mcp serve` |
 
 The `billing download aws` and `gcp` commands share their options and behaviour; only the
@@ -531,8 +534,9 @@ Sunstone/
 │   ├── finding_client.py    # `finding ask`: a question answered and checked
 │   ├── contract_ontology.py # the facts a contract extraction holds, and their rules
 │   ├── contract_extraction.py # `contract extract`: a contract's facts, read and checked
-│   ├── contract_evaluation/ # reviewed test cases for contract extraction, and their scorer
-│   ├── structured_answers.py  # Claude API answers shaped and checked by an ontology
+│   ├── contract_evaluation/ # reviewed cases for contract extraction, their scorer, the judge of wordings, and evaluation runs with their report
+│   ├── structured_answers.py  # a model's answers, shaped and checked by an ontology
+│   ├── ollama_client.py     # asks a model on an Ollama server, such as Qwen
 │   ├── cost_allocation.py   # allocation rules: which division each charge belongs to
 │   ├── example_company.py   # loads the example company's tables into PostgreSQL
 │   ├── company_simulation/  # the example company, simulated a week at a time

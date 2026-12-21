@@ -17,14 +17,21 @@ import hashlib
 import logging
 import tomllib
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from sunstone.contract_evaluation.scoring import AcceptedWording, normalized_wording
+from sunstone.contract_evaluation.scoring import (
+    AcceptedWording,
+    RejectedWordings,
+    WordingMeaning,
+    normalized_wording,
+    reviewer_meanings,
+    wordings_in,
+)
 from sunstone.contract_extraction import quotes_not_in_the_documents, read_contract_packet
 from sunstone.contract_ontology import ContractExtraction
 from sunstone.logging_setup import human_size
@@ -34,6 +41,7 @@ logger = logging.getLogger(__name__)
 CASE_FOLDER_PATTERN = "CASE-*"
 DESCRIPTION_FILE = "case.toml"
 REVIEWED_ANSWER_FILE = "expected_extraction.json"
+JUDGE_DECISIONS_FILE = "judge_decisions.json"  # written by evaluation runs (judge_decisions.py)
 
 
 class InvalidCaseError(ValueError):
@@ -52,7 +60,9 @@ class CaseDescription(BaseModel):
     packet_files: list[str] = Field(min_length=1)
     reviewed_by: str = ""  # empty until a person has reviewed the answer
     reviewed_on: date | None = None
+    # The reviewer's own decisions about wordings. They win over the judge model's.
     accepted_wordings: list[AcceptedWording] = []
+    rejected_wordings: list[RejectedWordings] = []
 
 
 @dataclass(frozen=True)
@@ -67,7 +77,20 @@ class ContractEvaluationCase:
     packet_paths: tuple[Path, ...]  # in the order they are sent to the model
     reviewed_answer: ContractExtraction
     accepted_wordings: tuple[AcceptedWording, ...]
-    file_sha256: dict[str, str]  # every file in the folder, by name
+    rejected_wordings: tuple[RejectedWordings, ...]
+    # Every file in the folder, by name, but for the judge's saved decisions: a run changes
+    # those, and records their checksum on its own.
+    file_sha256: dict[str, str]
+
+    @property
+    def contract_sha256(self) -> dict[str, str]:
+        """The SHA-256 of each file sent to the model, which identifies the contract."""
+        return {path.name: self.file_sha256[path.name] for path in self.packet_paths}
+
+    @property
+    def reviewer_meanings(self) -> tuple[WordingMeaning, ...]:
+        """What the reviewer decided each accepted or rejected wording means."""
+        return tuple(reviewer_meanings(self.accepted_wordings, self.rejected_wordings))
 
 
 @dataclass(frozen=True)
@@ -134,9 +157,16 @@ def load_evaluation_case(folder: Path) -> ContractEvaluationCase:
                 for wording in unmatched
             )
         )
+    contradictions = contradicted_rejections(
+        description.rejected_wordings, description.accepted_wordings, reviewed_answer
+    )
+    if contradictions:
+        raise InvalidCaseError("rejected_wordings: " + "; ".join(contradictions))
 
     file_sha256, total_bytes = {}, 0
     for path in sorted(path for path in folder.iterdir() if path.is_file()):
+        if path.name == JUDGE_DECISIONS_FILE:
+            continue
         content = path.read_bytes()
         file_sha256[path.name] = hashlib.sha256(content).hexdigest()
         total_bytes += len(content)
@@ -159,6 +189,7 @@ def load_evaluation_case(folder: Path) -> ContractEvaluationCase:
         packet_paths=packet_paths,
         reviewed_answer=reviewed_answer,
         accepted_wordings=tuple(description.accepted_wordings),
+        rejected_wordings=tuple(description.rejected_wordings),
         file_sha256=file_sha256,
     )
 
@@ -213,18 +244,38 @@ def unmatched_wordings(
 ) -> list[AcceptedWording]:
     """The accepted wordings for something the reviewed answer does not say. They would never be
     used, so each is a mistake."""
-    wordings_in_answer: dict[str, Iterable[str]] = {
-        "service_provider_name": [reviewed_answer.service_provider_name],
-        "applies_to": [term.applies_to for term in reviewed_answer.billing_terms],
-        "service_name": [term.service_name for term in reviewed_answer.price_terms],
-        "pricing_unit": [term.pricing_unit for term in reviewed_answer.price_terms],
-    }
+    wordings_in_answer = wordings_in(reviewed_answer)
     return [
         wording
         for wording in accepted_wordings
         if normalized_wording(wording.reviewed)
         not in {normalized_wording(text) for text in wordings_in_answer[wording.field]}
     ]
+
+
+def contradicted_rejections(
+    rejected_wordings: Sequence[RejectedWordings],
+    accepted_wordings: Sequence[AcceptedWording],
+    reviewed_answer: ContractExtraction,
+) -> list[str]:
+    """What is wrong with the rejected wordings: one that is also accepted, or that is itself a
+    name or unit in the reviewed answer, says two things at once."""
+    wordings_in_answer = wordings_in(reviewed_answer)
+    problems = []
+    for rejection in rejected_wordings:
+        in_answer = {normalized_wording(text) for text in wordings_in_answer[rejection.field]}
+        accepted = {
+            normalized_wording(text)
+            for wording in accepted_wordings
+            if wording.field == rejection.field
+            for text in wording.accepted
+        }
+        for text in rejection.rejected:
+            if normalized_wording(text) in accepted:
+                problems.append(f"the {rejection.field} {text!r} is also accepted")
+            if normalized_wording(text) in in_answer:
+                problems.append(f"the {rejection.field} {text!r} is in {REVIEWED_ANSWER_FILE}")
+    return problems
 
 
 def _check_ids_differ(cases: list[ContractEvaluationCase]) -> None:

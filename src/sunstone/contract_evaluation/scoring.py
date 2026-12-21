@@ -7,8 +7,10 @@ the model rightly reported nothing.
 How values compare:
 - Amounts and quantities as Decimal, so 40 equals 40.00. Dates, currencies, days and the
   ontology's allowed values exactly.
-- Names and pricing units after normalized_wording(), or when the reviewer listed the model's
-  wording as accepted (AcceptedWording).
+- Names and pricing units by their wording, after normalized_wording(). A model's wording that
+  differs can still mean the reviewed one: the caller passes what the reviewer and the judge
+  model decided (WordingMeaning), and the reviewer's decision wins. Without those decisions the
+  score is by exact wording.
 - Quotes and the detail of a term not found are not compared.
 
 Price terms and billing terms are lists, so each reviewed term is first paired with the
@@ -79,6 +81,14 @@ class FieldType(StrEnum):
     TERMS_NOT_FOUND = "terms_not_found"
 
 
+class DecidedBy(StrEnum):
+    """What settled whether a model's name or unit is the reviewed one."""
+
+    WORDING = "wording"  # the two wordings were compared
+    REVIEWER = "reviewer"  # the reviewer accepted or rejected the model's wording
+    JUDGE = "judge"  # the judge model said which reviewed wording it means
+
+
 class AcceptedWording(BaseModel):
     """Other wordings the reviewer accepts for one name or unit in the reviewed answer."""
 
@@ -89,6 +99,37 @@ class AcceptedWording(BaseModel):
     accepted: list[str] = Field(min_length=1)
 
 
+class RejectedWordings(BaseModel):
+    """Wordings the reviewer says mean none of a field's names or units in the reviewed answer."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    field: WordingField
+    rejected: list[str] = Field(min_length=1)
+
+
+@dataclass(frozen=True)
+class WordingMeaning:
+    """Which reviewed name or unit a model's different wording means, and who decided."""
+
+    field: WordingField
+    model_wording: str
+    reviewed_wording: str | None  # None: it means none of the reviewed wordings
+    decided_by: DecidedBy  # the reviewer or the judge
+    # The judge's two answers differed, so the wording counts as meaning none of them.
+    judge_answers_differed: bool = False
+
+
+@dataclass(frozen=True)
+class WordingQuestion:
+    """A model's wording that differs from every reviewed wording of its field: which of them,
+    if any, does it mean?"""
+
+    field: WordingField
+    model_wording: str
+    reviewed_wordings: tuple[str, ...]  # the field's distinct wordings in the reviewed answer
+
+
 @dataclass(frozen=True)
 class FieldScore:
     field: str  # such as price_terms[Standard seats, contracted].amount
@@ -96,6 +137,7 @@ class FieldScore:
     result: FieldResult
     reviewed_value: str | None
     model_value: str | None
+    decided_by: DecidedBy | None = None  # for a name or unit that both answers have
 
 
 @dataclass(frozen=True)
@@ -141,22 +183,92 @@ def normalized_wording(text: str) -> str:
     return WHITESPACE.sub(" ", uniform).strip().casefold()
 
 
+def wordings_in(extraction: ContractExtraction) -> dict[WordingField, tuple[str, ...]]:
+    """The distinct names and units an extraction has, by field, in the order written."""
+    written: dict[WordingField, list[str]] = {
+        "service_provider_name": [extraction.service_provider_name],
+        "applies_to": [term.applies_to for term in extraction.billing_terms],
+        "service_name": [term.service_name for term in extraction.price_terms],
+        "pricing_unit": [term.pricing_unit for term in extraction.price_terms],
+    }
+    distinct: dict[WordingField, tuple[str, ...]] = {}
+    for field, texts in written.items():
+        first_written: dict[str, str] = {}
+        for text in texts:
+            first_written.setdefault(normalized_wording(text), text)
+        distinct[field] = tuple(first_written.values())
+    return distinct
+
+
+def wordings_to_decide(
+    reviewed: ContractExtraction, model: ContractExtraction
+) -> list[WordingQuestion]:
+    """The model's names and units that are worded unlike every reviewed one of their field.
+    A wording exactly like a reviewed one means that one, so it is no question."""
+    reviewed_wordings = wordings_in(reviewed)
+    return [
+        WordingQuestion(field, wording, reviewed_wordings[field])
+        for field, wordings in wordings_in(model).items()
+        for wording in wordings
+        if reviewed_wordings[field]
+        and normalized_wording(wording) not in map(normalized_wording, reviewed_wordings[field])
+    ]
+
+
+def reviewer_meanings(
+    accepted: Sequence[AcceptedWording], rejected: Sequence[RejectedWordings]
+) -> list[WordingMeaning]:
+    """The reviewer's accepted and rejected wordings, as the scorer takes them."""
+    meanings = [
+        WordingMeaning(wording.field, text, wording.reviewed, DecidedBy.REVIEWER)
+        for wording in accepted
+        for text in wording.accepted
+    ]
+    meanings += [
+        WordingMeaning(wording.field, text, None, DecidedBy.REVIEWER)
+        for wording in rejected
+        for text in wording.rejected
+    ]
+    return meanings
+
+
 def score_extraction(
     reviewed: ContractExtraction,
     model: ContractExtraction,
-    accepted_wordings: Sequence[AcceptedWording] = (),
+    meanings: Sequence[WordingMeaning] = (),
 ) -> CaseScore:
-    """Compare a model's extraction with the reviewed answer."""
+    """Compare a model's extraction with the reviewed answer.
+
+    meanings says which reviewed name or unit a differently worded one means, as the reviewer
+    and the judge decided. Without it, names and units are compared by exact wording.
+    """
+    meanings_of: dict[tuple[str, str], list[WordingMeaning]] = {}
+    for meaning in meanings:
+        key = (meaning.field, normalized_wording(meaning.model_wording))
+        meanings_of.setdefault(key, []).append(meaning)
+
+    def same_wording(field: str, reviewed_value: str, model_value: str) -> tuple[bool, DecidedBy]:
+        """Whether the model's name or unit is the reviewed one, and what settled it."""
+        reviewed_wording = normalized_wording(reviewed_value)
+        model_wording = normalized_wording(model_value)
+        if model_wording == reviewed_wording:
+            return True, DecidedBy.WORDING
+        decided = meanings_of.get((field, model_wording), [])
+        # The reviewer's decision about a wording wins over the judge's.
+        decided = [each for each in decided if each.decided_by is DecidedBy.REVIEWER] or decided
+        if not decided:
+            return False, DecidedBy.WORDING
+        means_the_reviewed_one = any(
+            each.reviewed_wording is not None
+            and normalized_wording(each.reviewed_wording) == reviewed_wording
+            for each in decided
+        )
+        return means_the_reviewed_one, decided[0].decided_by
 
     def same(field: str, reviewed_value: object, model_value: object) -> bool:
         if field not in WORDING_FIELDS:
             return reviewed_value == model_value
-        reviewed_wording = normalized_wording(str(reviewed_value))
-        wordings = {reviewed_wording}
-        for wording in accepted_wordings:
-            if wording.field == field and normalized_wording(wording.reviewed) == reviewed_wording:
-                wordings.update(normalized_wording(text) for text in wording.accepted)
-        return normalized_wording(str(model_value)) in wordings
+        return same_wording(field, str(reviewed_value), str(model_value))[0]
 
     def compare(
         label: str,
@@ -170,13 +282,17 @@ def score_extraction(
         for field in fields:
             reviewed_value = getattr(reviewed_object, field, None)
             model_value = getattr(model_object, field, None)
+            decided_by = None
             if reviewed_value is None and model_value is None:
                 result = FieldResult.CORRECT
             elif model_value is None:
                 result = FieldResult.MISSING
             elif reviewed_value is None:
                 result = FieldResult.EXTRA
-            elif same(field, reviewed_value, model_value):
+            elif field in WORDING_FIELDS:
+                is_same, decided_by = same_wording(field, str(reviewed_value), str(model_value))
+                result = FieldResult.CORRECT if is_same else FieldResult.WRONG
+            elif reviewed_value == model_value:
                 result = FieldResult.CORRECT
             else:
                 result = FieldResult.WRONG
@@ -187,6 +303,7 @@ def score_extraction(
                     result,
                     _text(reviewed_value),
                     _text(model_value),
+                    decided_by,
                 )
             )
         return scores
@@ -202,9 +319,9 @@ def score_extraction(
             label = f"{label_of(reviewed_term or model_term)}."
             compared = compare(label, field_type, fields, reviewed_term, model_term)
             if model_term is None:
-                compared = _all_as(FieldResult.MISSING, compared)
+                compared = _all_as(FieldResult.MISSING, compared, decided_by=None)
             elif reviewed_term is None:
-                compared = _all_as(FieldResult.EXTRA, compared)
+                compared = _all_as(FieldResult.EXTRA, compared, decided_by=None)
             scores += compared
         return scores
 
@@ -245,7 +362,9 @@ def score_refusal(reviewed: ContractExtraction) -> CaseScore:
     """The score of a case the model gave no accepted answer to: every reviewed field missing.
     It has as many fields as a fully correct answer."""
     fields = score_extraction(reviewed, reviewed).field_scores
-    return CaseScore(tuple(_all_as(FieldResult.MISSING, fields, model_value=None)))
+    return CaseScore(
+        tuple(_all_as(FieldResult.MISSING, fields, model_value=None, decided_by=None))
+    )
 
 
 def pair_terms(

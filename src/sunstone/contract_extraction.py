@@ -27,7 +27,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,7 +37,12 @@ from pydantic import BaseModel
 
 from sunstone.contract_ontology import FOCUS_VERSION, ONTOLOGY_VERSION, ContractExtraction
 from sunstone.logging_setup import human_size
-from sunstone.structured_answers import DEFAULT_MODEL, ask_for_structured_answer
+from sunstone.structured_answers import (
+    DEFAULT_MODEL,
+    AnswerAttempt,
+    StructuredAnswerClient,
+    ask_for_structured_answer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -56,9 +61,12 @@ terms that contracts usually have. Sunstone does the arithmetic afterwards.
 2. Every fact quotes the exact words it comes from, with the document's file name and the \
 page number. Copy each quote character for character.
 3. When the documents do not state a term, report it in terms_not_found. Never guess.
-4. Keep a price's basis as written: an amount for one unit ("$40 per user per month") is a \
-unit_price; an amount for a whole quantity ("$12,000 per year for 100 users") is a \
+4. Keep a price's basis as written: an amount for one unit ("$9 per device per month") is a \
+unit_price; an amount for a whole quantity ("$5,400 per year for 50 devices") is a \
 total_price, with its quantity."""
+
+# The examples above and in the field descriptions (contract_ontology.py) come from no contract in
+# evals/contract_extraction, so that no model can copy a reviewed answer from its instructions.
 
 # Characters that PDF text, Markdown and typed quotes often write differently, mapped to one
 # spelling.
@@ -220,10 +228,14 @@ def extract_contract(
     paths: Sequence[Path],
     claude_client: Any | None = None,
     model: str = DEFAULT_MODEL,
+    answer_client: StructuredAnswerClient | None = None,
+    on_attempt: Callable[[AnswerAttempt], None] | None = None,
 ) -> ContractExtractionRecord:
     """Extract a contract packet's commercial facts, or raise AnswerRefusedError.
 
-    claude_client is an anthropic.Anthropic client; tests pass a stand-in.
+    claude_client is an anthropic.Anthropic client; tests pass a stand-in. answer_client asks
+    another model instead, and on_attempt is called after each reply
+    (structured_answers.ask_for_structured_answer).
     """
     documents = read_contract_packet(paths)
     reply = ask_for_structured_answer(
@@ -236,6 +248,8 @@ def extract_contract(
         maximum_answer_tokens=MAXIMUM_EXTRACTION_TOKENS,
         claude_client=claude_client,
         model=model,
+        answer_client=answer_client,
+        on_attempt=on_attempt,
     )
     extraction = reply.answer
     logger.info(

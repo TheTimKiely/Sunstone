@@ -68,3 +68,50 @@ organization_id = "org-your-organization-id"
 # needs its own settings above, or its Admin key in .env. dekit runs the refresh every 6
 # hours (install_template/dekit.yaml).
 providers = ["aws", "gcp", "anthropic", "openai"]
+
+[contract_evaluation]
+# `sunstone contract evaluate` runs the reviewed cases in evals/contract_extraction through a
+# model and scores the answers (docs/CONTRACT_EXTRACTION.md, "Measuring accuracy").
+
+# Times each case is extracted. Models do not answer the same way every time.
+repetitions = 3
+# A run whose estimated cost is over this makes no calls, and a run stops before an extraction
+# that could pass it. Written as text so it is read as an exact amount.
+maximum_cost_usd = "1.00"
+# --model claude. The API key is ANTHROPIC_API_KEY in .env.
+claude_model = "claude-haiku-5-5"
+claude_effort = "medium"
+# --model qwen: a model on an Ollama server on your network.
+qwen_base_url = "http://localhost:11434"
+qwen_model = "qwen3.5:9b"
+# Room for the prompt and the answer together. More needs more memory on the server.
+qwen_context_tokens = 32768
+qwen_thinking = false
+# The judge: a model on an Ollama server that says which reviewed name or unit a differently
+# worded one means. Its decisions are saved in each case's folder and reused, and yours in
+# case.toml win. Give it the same context as qwen when it is the same model on the same server,
+# or the server loads the model again each time the size changes.
+judge_base_url = "http://localhost:11434"
+judge_model = "qwen3.5:9b"
+judge_context_tokens = 32768
+
+# What Claude charges, in USD per million tokens, copied from source_url on checked_on. Claude
+# Haiku 5.5 charges more for a prompt over 100,000 tokens. cache_write is the 5-minute cache.
+[[contract_evaluation.prices]]
+model = "claude-haiku-5-5"
+maximum_prompt_tokens = 100_000
+input_usd_per_million = "0.10"
+cache_write_usd_per_million = "0.125"
+cache_read_usd_per_million = "0.01"
+output_usd_per_million = "0.50"
+source_url = "https://platform.claude.com/docs/en/about-claude/pricing"
+checked_on = 2026-12-20
+
+[[contract_evaluation.prices]]
+model = "claude-haiku-5-5"
+input_usd_per_million = "0.50"
+cache_write_usd_per_million = "0.625"
+cache_read_usd_per_million = "0.05"
+output_usd_per_million = "2.50"
+source_url = "https://platform.claude.com/docs/en/about-claude/pricing"
+checked_on = 2026-12-20

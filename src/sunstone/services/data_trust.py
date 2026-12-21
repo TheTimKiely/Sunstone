@@ -32,6 +32,7 @@ KIND_OF_DATA_LABELS = {
     "usage": "AI usage records",
     "provider_usage_metric": "Usage metrics reported by providers, such as Amazon Bedrock tokens",
     "labor": "Labor records",
+    "evaluation": "Evaluation runs: how accurately AI models read reviewed contracts",
 }
 RECENT_BILLING_MONTHS = 3  # billing months per provider shown by check_data_freshness
 FILE_LOADS_SHOWN = 30
