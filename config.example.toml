@@ -69,6 +69,15 @@ organization_id = "org-your-organization-id"
 # hours (install_template/dekit.yaml).
 providers = ["aws", "gcp", "anthropic", "openai"]
 
+# Optional: the dashboard's Contracts page can read a contract with a model on your own Ollama
+# server, so that the contract is not sent to the Claude API. Remove the # from the four lines.
+# To read with Claude, only ANTHROPIC_API_KEY in .env is needed.
+# [contract_reading]
+# ollama_base_url = "http://localhost:11434"
+# # Room for the contract and the answer together. More needs more memory on the server.
+# ollama_context_tokens = 32768
+# ollama_thinking = false
+
 [contract_evaluation]
 # `sunstone contract evaluate` runs the reviewed cases in evals/contract_extraction through a
 # model and scores the answers (docs/CONTRACT_EXTRACTION.md, "Measuring accuracy").

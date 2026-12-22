@@ -48,8 +48,7 @@ def show_answer(
 
 
 five_answers = dashboard_data.five_answers()
-data_as_of = dashboard_data.load_data_as_of()
-last_loaded = data_as_of["last_loaded_at"].max() if len(data_as_of) else None
+last_loaded = dashboard_data.figures_last_loaded(dashboard_data.load_data_as_of())
 period = five_answers.period_label
 st.markdown(
     f"The whole company and every provider ({five_answers.providers_label}), from {period}, "

@@ -8,6 +8,7 @@ import shutil
 import sys
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -221,9 +222,16 @@ def drafted_by(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             asked.append(self.model)
             return ModelReply(facts, self.model, StopReason.FINISHED, TokenCounts(1, 0, 0, 1), {})
 
-    monkeypatch.setattr(config, "load_contract_evaluation_settings", lambda: None)
+    settings = SimpleNamespace(
+        claude_model="claude-haiku-5-5",
+        qwen_model=QWEN.name,
+        qwen_base_url="http://ollama.test",
+        qwen_context_tokens=1000,
+        qwen_thinking=False,
+    )
+    monkeypatch.setattr(config, "load_contract_evaluation_settings", lambda: settings)
     monkeypatch.setattr(
-        extraction_models, "available_models", lambda settings: AvailableModels((OPUS, QWEN), ())
+        extraction_models, "available_models", lambda *_: AvailableModels((OPUS, QWEN), ())
     )
     monkeypatch.setattr(
         extraction_models, "model_client", lambda model, settings: StandInModel(model.name)

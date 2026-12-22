@@ -74,6 +74,15 @@
 .st-key-answer input[aria-label^="Quantity,"],
 .st-key-answer input[aria-label^="Due (days),"] { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Facts that can't be changed read like text: dark, with no boxes and no arrows. */
+.st-key-answer :is(input, textarea):disabled,
+.st-key-answer [role="spinbutton"][data-disabled]:not([data-placeholder]) { color: var(--navy); -webkit-text-fill-color: var(--navy); cursor: text; }
+.st-key-answer :has(> input:disabled) ~ button:disabled,
+.st-key-answer input:disabled ~ button:disabled,
+.st-key-answer [data-testid="stDateInputCalendarButton"]:disabled { display: none; }
+.st-key-details :is([data-testid="stTextInputRootElement"], [data-testid="stSelectbox"] [role="group"], [data-testid="stTextAreaRootElement"]):has(:disabled),
+.st-key-details [data-testid="stDateInputField"]:has([data-disabled]) { background: transparent; border-color: transparent; }
+
 /* Labels beside their fields, instead of above them */
 .st-key-vendor-fields, .st-key-details-fields { --beside: flex; }
 .st-key-vendor-fields { padding: 4px 0 4px 8px; }
@@ -95,8 +104,9 @@
   [data-testid="stColumn"]:has(.st-key-answer), [data-testid="stColumn"]:has(.st-key-contract) { min-width: 100%; }
 }
 
-/* The contract stays in view, as tall as the window, while the answer scrolls. */
-[data-testid="stLayoutWrapper"]:has(> .st-key-contract) { position: sticky; top: 10px; flex: none; height: calc(100vh - 72px); }
+/* The contract stays in view, as tall as the window, while the answer scrolls. A page with a menu
+   at the top sets --contract-top to clear it. */
+[data-testid="stLayoutWrapper"]:has(> .st-key-contract) { position: sticky; top: var(--contract-top, 10px); flex: none; height: calc(100vh - 62px - var(--contract-top, 10px)); }
 .st-key-contract { background: #fff; border-radius: 7px; border-top: 5px solid var(--navy); overflow: hidden; height: 100%; }
 .st-key-contract [data-testid="stElementContainer"] { height: auto; }
-.st-key-contract iframe { height: calc(100vh - 77px); }
+.st-key-contract iframe { height: calc(100vh - 67px - var(--contract-top, 10px)); }

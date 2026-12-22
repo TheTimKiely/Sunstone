@@ -387,6 +387,43 @@ class ContractEvaluationSettings:
     prices: tuple[ModelTokenPrice, ...]
 
 
+@dataclass(frozen=True)
+class OllamaServer:
+    """An Ollama server that models are asked on, and how they are asked."""
+
+    base_url: str
+    context_tokens: int  # room for the prompt and the answer together
+    thinking: bool
+
+
+def load_contract_reading_server(config_path: Path = PROVIDER_CONFIG_PATH) -> OllamaServer | None:
+    """The company's own server for reading contracts, from the optional [contract_reading]
+    section of config.toml. None when there is no such section or no config.toml: the Claude API
+    needs neither."""
+    try:
+        section = _read_config_section(
+            config_path,
+            "contract_reading",
+            expected_types={
+                "ollama_base_url": str,
+                "ollama_context_tokens": int,
+                "ollama_thinking": bool,
+            },
+        )
+    except (FileNotFoundError, MissingSectionError):
+        return None
+    where = f"{config_path} [contract_reading]"
+    if not section["ollama_base_url"].startswith(("http://", "https://")):
+        raise ValueError(f"{where} ollama_base_url must start with http:// or https://.")
+    if section["ollama_context_tokens"] <= 0:
+        raise ValueError(f"{where} ollama_context_tokens must be above zero.")
+    return OllamaServer(
+        base_url=section["ollama_base_url"],
+        context_tokens=section["ollama_context_tokens"],
+        thinking=section["ollama_thinking"],
+    )
+
+
 CLAUDE_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 
@@ -473,6 +510,10 @@ def _usd_amount(text: str, where: str) -> Decimal:
     return amount
 
 
+class MissingSectionError(ValueError):
+    """config.toml does not have this section."""
+
+
 def _read_config_section(
     config_path: Path,
     section_name: str,
@@ -500,7 +541,7 @@ def _read_config_section(
     except tomllib.TOMLDecodeError as err:
         raise ValueError(f"{config_path} is not valid TOML: {err}") from err
     if section_name not in config:
-        raise ValueError(
+        raise MissingSectionError(
             f"{config_path} has no [{section_name}] section; see config.example.toml."
         )
 

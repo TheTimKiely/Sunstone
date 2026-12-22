@@ -83,8 +83,8 @@ def price_date_problems(
         BrokenRule(
             _place(price),
             RULE_PRICE_WITHIN_CONTRACT,
-            f"It would start on {_day(price.effective_from)} and end on "
-            f"{_day(price.effective_to - timedelta(days=1))}.",
+            f"It would start on {day_in_words(price.effective_from)} and end on "
+            f"{day_in_words(price.effective_to - timedelta(days=1))}.",
         )
         for price in prices
         if _covers_no_day(price)
@@ -131,11 +131,12 @@ def _days_between(start: date, end: date) -> str:
     if start == date.min and end == date.max:
         return "on every day"
     if start == date.min:
-        return f"until {_day(end - timedelta(days=1))}"
+        return f"until {day_in_words(end - timedelta(days=1))}"
     if end == date.max:
-        return f"from {_day(start)}"
-    return f"from {_day(start)} to {_day(end - timedelta(days=1))}"
+        return f"from {day_in_words(start)}"
+    return f"from {day_in_words(start)} to {day_in_words(end - timedelta(days=1))}"
 
 
-def _day(day: date) -> str:
+def day_in_words(day: date) -> str:
+    """Such as 30 April 2027."""
     return f"{day.day} {day:%B %Y}"

@@ -17,6 +17,7 @@ anthropic = pytest.importorskip("anthropic")
 from sample_contract_case import SAMPLE_CASE, copy_sample_case  # noqa: E402
 
 from sunstone import extraction_models  # noqa: E402
+from sunstone.config import OllamaServer  # noqa: E402
 from sunstone.contract_evaluation.answer_draft import draft_answer, read_draft  # noqa: E402
 from sunstone.contract_evaluation.cases import (  # noqa: E402
     InvalidCaseError,
@@ -216,13 +217,8 @@ def test_a_quote_is_found_on_its_lines(quote, lines):
 # --- the models to choose from ----------------------------------------------------------------
 
 
-SETTINGS = SimpleNamespace(
-    claude_model="claude-haiku-5-5",
-    qwen_model="qwen3.5:9b",
-    qwen_base_url="http://ollama.test",
-    qwen_context_tokens=1000,
-    qwen_thinking=False,
-)
+SERVER = OllamaServer("http://ollama.test", context_tokens=1000, thinking=False)
+MEASURED = ("claude-haiku-5-5", "qwen3.5:9b")
 
 
 def claude_model(name: str, can_follow_a_schema: bool = True) -> SimpleNamespace:
@@ -261,7 +257,7 @@ def servers(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 def test_the_models_are_the_ones_the_servers_have(servers):
     servers.claude.append(claude_model("claude-too-old", can_follow_a_schema=False))
 
-    found = available_models(SETTINGS)
+    found = available_models(SERVER, MEASURED)
 
     assert [(model.name, model.host, model.is_measured) for model in found.models] == [
         ("claude-opus-5-6", ModelHost.CLAUDE_API, False),
@@ -274,8 +270,17 @@ def test_the_models_are_the_ones_the_servers_have(servers):
 def test_a_server_that_does_not_answer_is_named_and_the_other_is_still_offered(servers):
     servers.ollama = ModelServerError("http://ollama.test did not answer")
 
-    found = available_models(SETTINGS)
+    found = available_models(SERVER, MEASURED)
 
     assert [model.name for model in found.models] == ["claude-opus-5-6", "claude-haiku-5-5"]
     (problem,) = found.problems
     assert "http://ollama.test did not answer" in problem
+
+
+def test_without_an_ollama_server_only_claude_is_offered(servers):
+    servers.ollama = AssertionError("there is no server to ask")
+
+    found = available_models(None)
+
+    assert [model.name for model in found.models] == ["claude-opus-5-6", "claude-haiku-5-5"]
+    assert found.problems == ()

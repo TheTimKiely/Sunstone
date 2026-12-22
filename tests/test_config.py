@@ -13,8 +13,10 @@ from sunstone.config import (
     REPO_ROOT,
     AwsDataExportSettings,
     GcpBillingExportSettings,
+    OllamaServer,
     load_aws_data_export_settings,
     load_contract_evaluation_settings,
+    load_contract_reading_server,
     load_gcp_billing_export_settings,
 )
 
@@ -231,3 +233,38 @@ def test_a_wrong_contract_evaluation_setting_is_named(
 
     with pytest.raises(ValueError, match=expected_message):
         load_contract_evaluation_settings(config_path)
+
+
+READING_SECTION = """
+[contract_reading]
+ollama_base_url = "http://192.0.2.1:11434"
+ollama_context_tokens = 32768
+ollama_thinking = false
+"""
+
+
+def test_the_contract_reading_server_is_optional(tmp_path: Path) -> None:
+    assert load_contract_reading_server(tmp_path / "config.toml") is None
+    assert load_contract_reading_server(write_config(tmp_path, AWS_SECTION)) is None
+    assert load_contract_reading_server(REPO_ROOT / "config.example.toml") is None
+
+
+def test_the_contract_reading_server_is_read(tmp_path: Path) -> None:
+    assert load_contract_reading_server(write_config(tmp_path, READING_SECTION)) == OllamaServer(
+        "http://192.0.2.1:11434", context_tokens=32768, thinking=False
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected_message"),
+    [
+        ("http://", "", "must start with http"),
+        ("32768", "0", "ollama_context_tokens must be above zero"),
+        ("ollama_thinking = false", "", "ollama_thinking"),
+    ],
+)
+def test_a_wrong_contract_reading_setting_is_named(
+    tmp_path: Path, old: str, new: str, expected_message: str
+) -> None:
+    with pytest.raises(ValueError, match=expected_message):
+        load_contract_reading_server(write_config(tmp_path, READING_SECTION.replace(old, new)))

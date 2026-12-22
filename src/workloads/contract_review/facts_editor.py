@@ -7,7 +7,8 @@ together in one edit. The rules are in sunstone.contract_fact_rules.
 
 Where an edit is saved is the page's business: it passes save_facts. The page also loads
 facts_editor.css, puts the facts in a container with key="answer", and calls show_open_window at its
-end. Used by the reviewed answer editor (reviewed_answer_editor/).
+end. With read_only, the same panels show facts that can't be changed. Used by the reviewed answer
+editor (reviewed_answer_editor/) and the dashboard's Contracts page (metrics_dashboard/).
 """
 
 from __future__ import annotations
@@ -187,6 +188,7 @@ class FactsEditor:
     # Saves edited facts and puts what was saved in .facts. False: they were changed elsewhere, so
     # nothing was saved. Raises RulesBrokenError when the edit breaks a rule.
     save_facts: Callable[[dict[str, Any]], bool] = nothing_to_save
+    read_only: bool = False  # every field is shown, and none can be changed
     version: int = 0
     selected: FactPath | None = None  # the fact whose quotes are shown
     refused: RefusedEdit | None = None  # the edit that the open window explains
@@ -301,6 +303,7 @@ class FactsEditor:
             "label_visibility": "collapsed" if label else "visible",
             "help": None if label else field.help,
             "width": width or "stretch",
+            "disabled": self.read_only,
         }
         if path is not None:
             options |= {"on_change": self.field_edited, "args": (key, path, field)}
@@ -368,6 +371,7 @@ class FactsEditor:
             height="content",
             label_visibility="collapsed",
             placeholder="Copy the exact words from the contract",
+            disabled=self.read_only,
             **options,
         )
         place_column.selectbox(
@@ -376,6 +380,7 @@ class FactsEditor:
             key=place_key,
             format_func=lambda place: f"{place[0]}, page {place[1]}",
             label_visibility="collapsed",
+            disabled=self.read_only,
             **options,
         )
         if in_row and quote and (line := self.line_in_contract(quote)):
@@ -394,9 +399,11 @@ class FactsEditor:
         return None
 
     def show_remove(self, path: FactPath, what: str, *, icon_only: bool = False) -> None:
+        if self.read_only:
+            return
         label = ":material/delete:" if icon_only else f"Remove {what}"
         with st.popover(label, type="tertiary", help=f"Remove this {what}" if icon_only else None):
-            st.write(f"Remove this {what} from the file?")
+            st.write(f"Remove this {what}?")
             st.button(
                 f"Remove {what}",
                 key=self.key_for("remove", *path),
@@ -456,6 +463,8 @@ class FactsEditor:
                             path=field_path,
                             width=width,
                         )
+                if self.read_only:
+                    return
                 with st.popover(":material/add: Quote", type="tertiary", help="Add a quote"):
                     quote_key, place_key = (
                         self.key_for(*path, "new quote"),
@@ -497,7 +506,7 @@ class FactsEditor:
         )
         def window() -> None:
             show_broken_rules(refused.broken)
-            st.write("The file still has the earlier value.")
+            st.write("The earlier value is still saved.")
             with st.container(horizontal=True):
                 if st.button("Keep the saved value", type="primary"):
                     self.close_window()
@@ -609,6 +618,9 @@ class FactsEditor:
                     self.key_for("service_provider_name"),
                     path=("service_provider_name",),
                 )
+            if period is None and self.read_only:
+                first.text("No period stated")
+                return
             if period is None:
                 with first:
                     st.button(
@@ -637,8 +649,8 @@ class FactsEditor:
         kind = FACT_KINDS[list_name]
         facts = self.facts[list_name]
         strip, rows = show_section(list_name, title, len(facts))
-        with strip:
-            st.button(
+        if not self.read_only:
+            strip.button(
                 ":material/add: Add",
                 key=self.key_for("add", list_name),
                 type="tertiary",
@@ -667,17 +679,21 @@ class FactsEditor:
     def show_terms_not_found(self) -> None:
         terms = self.facts["terms_not_found"]
         strip, rows = show_section("terms_not_found", "Not found", len(terms))
-        with strip, st.popover(":material/add: Add", type="tertiary", help="Add a term not found"):
-            term_key, detail_key = self.key_for("new term"), self.key_for("new detail")
-            self.show_field(TERM, TERM.choices[0], term_key)
-            self.show_field(DETAIL, "", detail_key)
-            st.button(
-                "Add term",
-                key=self.key_for("add term"),
-                type="primary",
-                on_click=self.term_added,
-                args=(term_key, detail_key),
-            )
+        if not self.read_only:
+            with (
+                strip,
+                st.popover(":material/add: Add", type="tertiary", help="Add a term not found"),
+            ):
+                term_key, detail_key = self.key_for("new term"), self.key_for("new detail")
+                self.show_field(TERM, TERM.choices[0], term_key)
+                self.show_field(DETAIL, "", detail_key)
+                st.button(
+                    "Add term",
+                    key=self.key_for("add term"),
+                    type="primary",
+                    on_click=self.term_added,
+                    args=(term_key, detail_key),
+                )
         with rows:
             for index, item in enumerate(terms):
                 path = ("terms_not_found", index)
@@ -717,7 +733,7 @@ def evidence_quote(quote: str, place: tuple[str, int]) -> dict[str, Any]:
 def show_broken_rules(broken: list[BrokenRule]) -> None:
     for each in broken:
         with st.container(border=True, gap="xsmall"):
-            # Text from the file is shown as written: "$" and "*" are not formatting.
+            # Text from the contract is shown as written: "$" and "*" are not formatting.
             st.text(each.where)
             for heading, text in (
                 ("The rule", each.rule),

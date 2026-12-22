@@ -4,12 +4,13 @@ server. A person corrects and approves what a model drafts."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 
 import anthropic
 
-from sunstone.config import ContractEvaluationSettings
+from sunstone.config import OllamaServer
 from sunstone.ollama_client import ModelServerError, OllamaAnswerClient, PromptTooLongError
 from sunstone.structured_answers import (
     AnswerCutOffError,
@@ -55,10 +56,12 @@ class AvailableModels:
     problems: tuple[str, ...]  # why a server's models are not among them
 
 
-def available_models(settings: ContractEvaluationSettings) -> AvailableModels:
+def available_models(
+    ollama_server: OllamaServer | None, measured_models: Collection[str] = ()
+) -> AvailableModels:
     """The models the Claude API and the Ollama server have now, the Claude API's first. Asking
     for the lists is free. A server that does not answer is a problem to show, and the other
-    server's models can still be used."""
+    server's models can still be used. measured_models are the ones an evaluation measures."""
     names: list[tuple[str, ModelHost]] = []
     problems = []
     try:
@@ -71,30 +74,34 @@ def available_models(settings: ContractEvaluationSettings) -> AvailableModels:
     except (anthropic.AnthropicError, TypeError) as error:  # TypeError: there is no API key
         logger.warning("Could not list the Claude API's models.", exc_info=True)
         problems.append(f"The Claude API's models could not be listed: {error}")
-    server = OllamaAnswerClient(
-        settings.qwen_base_url, settings.qwen_model, context_tokens=0, thinking=False
-    )
-    try:
-        names += [(name, ModelHost.OLLAMA) for name in server.installed_models()]
-    except ModelServerError as error:
-        logger.warning("Could not list the Ollama server's models.", exc_info=True)
-        problems.append(f"The Ollama server's models could not be listed: {error}")
-    measured = (settings.claude_model, settings.qwen_model)
-    models = tuple(DraftingModel(name, host, name in measured) for name, host in names)
+    if ollama_server:
+        server = OllamaAnswerClient(
+            ollama_server.base_url, model="", context_tokens=0, thinking=False
+        )
+        try:
+            names += [(name, ModelHost.OLLAMA) for name in server.installed_models()]
+        except ModelServerError as error:
+            logger.warning("Could not list the Ollama server's models.", exc_info=True)
+            problems.append(f"The Ollama server's models could not be listed: {error}")
+    models = tuple(DraftingModel(name, host, name in measured_models) for name, host in names)
     logger.info("Found %d model(s) that can draft an answer.", len(models))
     return AvailableModels(models, tuple(problems))
 
 
 def model_client(
-    model: DraftingModel, settings: ContractEvaluationSettings
+    model: DraftingModel, ollama_server: OllamaServer | None
 ) -> StructuredAnswerClient:
     """The client that asks this model: Claude as `sunstone contract extract` asks it, and a
     model on the Ollama server with the context and thinking set in config.toml."""
     if model.host is ModelHost.CLAUDE_API:
         return ClaudeAnswerClient(anthropic.Anthropic(), model.name)
+    if ollama_server is None:
+        raise ModelServerError(
+            f"No Ollama server is set in config.toml, so {model.name} can't run"
+        )
     return OllamaAnswerClient(
-        settings.qwen_base_url,
+        ollama_server.base_url,
         model.name,
-        context_tokens=settings.qwen_context_tokens,
-        thinking=settings.qwen_thinking,
+        context_tokens=ollama_server.context_tokens,
+        thinking=ollama_server.thinking,
     )

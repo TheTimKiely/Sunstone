@@ -17,6 +17,7 @@ Where to change things:
 - the words of each answer ........................ answers.py
 - how each figure is calculated ................... src/sunstone/metric_core/value_calculations.py
                                                      (spend: ai_value_metrics.py)
+- the words of the Contracts page ................. contracts_in_words.py
 - what the Spend page's filters do ................ app_pages/spend.py, dashboard_data.py
 - chart types and styling ......................... ai_value_charts.py
 """
@@ -69,6 +70,13 @@ PAGES = [
         icon=":material/handshake:",
         help="Question 5 in detail: renewals and deals won, each group's size and rate, the "
         "range of the answer, and its margin in dollars.",
+    ),
+    st.Page(
+        "app_pages/contracts.py",
+        title="Contracts",
+        icon=":material/contract:",
+        help="What your vendors' contracts say you pay, and when they end. A model reads each "
+        "contract, and you check it against the contract's own words and approve it.",
     ),
     st.Page(
         "app_pages/how_we_worked_this_out.py",

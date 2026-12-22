@@ -56,6 +56,10 @@ ORDER BY domain
 """
 
 
+# Loads that no spend or value figure comes from. They don't make the figures any newer.
+NOT_IN_THE_FIGURES = ("contract", "evaluation")
+
+
 @dataclass(frozen=True)
 class Filters:
     """The Spend page's sidebar choices."""
@@ -114,6 +118,12 @@ def load_data_as_of() -> pd.DataFrame:
         return pd.DataFrame(
             cursor.fetchall(), columns=[column.name for column in cursor.description]
         )
+
+
+def figures_last_loaded(data_as_of: pd.DataFrame) -> pd.Timestamp | None:
+    """When the data behind the figures was last loaded (UTC), or None when none is."""
+    loads = data_as_of[~data_as_of["domain"].isin(NOT_IN_THE_FIGURES)]
+    return loads["last_loaded_at"].max() if len(loads) else None
 
 
 @st.cache_data(ttl=CACHE_SECONDS)

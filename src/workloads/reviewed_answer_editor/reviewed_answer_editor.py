@@ -26,7 +26,13 @@ from typing import Any
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
-from sunstone.config import REPO_ROOT, Settings, load_contract_evaluation_settings
+from sunstone.config import (
+    REPO_ROOT,
+    ContractEvaluationSettings,
+    OllamaServer,
+    Settings,
+    load_contract_evaluation_settings,
+)
 from sunstone.contract_evaluation import answer_draft
 from sunstone.contract_evaluation.answer_rules import broken_rules
 from sunstone.contract_evaluation.cases import (
@@ -60,7 +66,6 @@ from sunstone.extraction_models import (
 )
 from sunstone.logging_setup import configure_logging
 from sunstone.provenance import ProvenanceRun
-from sunstone.structured_answers import DEFAULT_MODEL
 from workloads.contract_review.contract_pane import contract_html
 from workloads.contract_review.facts_editor import (
     STYLE_SHEET,
@@ -69,6 +74,7 @@ from workloads.contract_review.facts_editor import (
     show_broken_rules,
     show_section,
 )
+from workloads.contract_review.model_choice import choose_model
 
 logger = logging.getLogger("reviewed_answer_editor")
 
@@ -281,7 +287,16 @@ def models_to_draft_with() -> AvailableModels:
     except (FileNotFoundError, ValueError) as error:
         logger.warning("Could not read the models' settings.", exc_info=True)
         return AvailableModels((), (str(error),))
-    return available_models(settings)
+    return available_models(
+        ollama_server_of(settings), (settings.claude_model, settings.qwen_model)
+    )
+
+
+def ollama_server_of(settings: ContractEvaluationSettings) -> OllamaServer:
+    """The server and settings that `sunstone contract evaluate` asks Qwen with."""
+    return OllamaServer(
+        settings.qwen_base_url, settings.qwen_context_tokens, settings.qwen_thinking
+    )
 
 
 def show_draft_controls(folder: Path) -> tuple[DraftingModel, DeltaGenerator] | None:
@@ -294,18 +309,7 @@ def show_draft_controls(folder: Path) -> tuple[DraftingModel, DeltaGenerator] | 
     for problem in found.problems:
         st.text(problem)
     if found.models:
-        models = {model.name: model for model in found.models}
-        names = list(models)
-        name = st.selectbox(
-            "Model",
-            names,
-            # The model that `sunstone contract extract` uses, unless another is chosen.
-            index=names.index(DEFAULT_MODEL) if DEFAULT_MODEL in models else 0,
-            format_func=lambda name: f"{name} ({where_it_runs(models[name])})",
-            key="drafting_model",
-            disabled=drafting,
-        )
-        model = models[name]
+        model = choose_model(found.models, key="drafting_model", disabled=drafting)
         st.button(
             "Draft the answer",
             type="primary",
@@ -324,26 +328,22 @@ def show_draft_controls(folder: Path) -> tuple[DraftingModel, DeltaGenerator] | 
         )
         if model.is_measured:
             st.caption(
-                f":material/warning: {name} is one of the two models you evaluate. A mistake of "
+                f":material/warning: {model.name} is one of the two models you evaluate. A mistake of "
                 "its own that you miss here would later count as a right answer."
             )
     progress = st.empty()
     return (request[1], progress) if drafting else None
 
 
-def where_it_runs(model: DraftingModel) -> str:
-    return "Claude API" if model.host is ModelHost.CLAUDE_API else "your Ollama server"
-
-
 def make_draft(folder: Path, model: DraftingModel, progress: DeltaGenerator) -> None:
     """Have the model draft the answer, then show it, or why there is none."""
     with progress, st.spinner(f"{model.name} is reading the contract", show_time=True):
         try:
-            settings = load_contract_evaluation_settings()
+            server = ollama_server_of(load_contract_evaluation_settings())
             answer_draft.draft_answer(
                 folder,
                 model,
-                model_client(model, settings),
+                model_client(model, server),
                 ProvenanceRun.start(Settings.from_env().provenance_events_path),
             )
             facts_editor.select(
