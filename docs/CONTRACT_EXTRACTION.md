@@ -58,11 +58,11 @@ the tokens used), any problems sent back to the model, and the result.
 | `ContractExtraction` | The root: the vendor, the contract period, the billing terms, the price terms, and the terms not found | `ServiceProviderName` |
 | `ContractPeriod` | The contract's first and last day | `ContractPeriodStart`, `ContractPeriodEnd` (calculated) |
 | `BillingTerm` | Which charges, how often they are invoiced (the billing period), and the days until payment is due | `ContractCommitmentPaymentInterval` values |
-| `PriceTerm` | One price: the service, contracted or list, per unit or for a whole quantity, the amount, currency, pricing unit and quantity | `ContractedUnitPrice`, `ListUnitPrice`, `PricingUnit`, `BillingCurrency` |
+| `PriceTerm` | One price: the service, contracted or list, per unit or for a whole quantity, the amount, currency, pricing unit and quantity, and its own first and last day when it has them | `ContractedUnitPrice`, `ListUnitPrice`, `PricingUnit`, `BillingCurrency` |
 | `EvidenceQuote` | The document, page and exact words behind each fact | |
 | `TermNotFound` | A key term the documents do not state | |
 
-That is 25 fields. FOCUS names and allowed values are those of FOCUS 1.4, the newest version in
+That is 27 fields. FOCUS names and allowed values are those of FOCUS 1.4, the newest version in
 Sunstone's FOCUS catalog (`src/sunstone/schemas/focus_catalog.json`); a test checks that the
 billing frequencies are FOCUS's.
 
@@ -95,6 +95,7 @@ print(json.dumps(anthropic.transform_schema(ContractExtraction), indent=2))
   $120 is sent back; Sunstone does that division (`PriceTerm.unit_price`) and says so
   (`unit_price_is_calculated`).
 - A total price needs its quantity; a currency is an ISO 4217 code such as USD.
+- A price that ends must not end before it starts.
 - The contract period, billing terms and prices are each either extracted or reported in
   `terms_not_found`.
 
@@ -123,6 +124,8 @@ Each price term carries the values as written and what Sunstone calculated from 
   "billing_currency": "USD",
   "pricing_unit": "user per month",
   "quantity": "8",
+  "first_day": null,
+  "last_day": null,
   "unit_price": "40.00",
   "unit_price_is_calculated": false
 }
@@ -130,6 +133,10 @@ Each price term carries the values as written and what Sunstone calculated from 
 
 - `price_type` says which price it is: `contracted` (what this customer pays, FOCUS
   `ContractedUnitPrice`) or `list` (the public price, FOCUS `ListUnitPrice`).
+- `first_day` and `last_day` are the price's own dates, and empty when the price applies to the
+  whole contract. A price that an amendment changes is two prices: one that ends the day before
+  the change, and one that starts on it. When accuracy is measured, these two dates count only
+  for a price that has one in either answer.
 - Money is written as text (`"40.00"`), so no amount passes through floating point.
 - The contract period also has `contract_period_start` and `contract_period_end`, as FOCUS
   writes them: periods include their start and exclude their end, so a contract whose last day
@@ -503,8 +510,6 @@ a model reads, including the judge's instructions
 - **Scanned PDFs** (pictures of pages) have no text. They need OCR first.
 - **A number written only in words** ("sixty days", with no "(60)") cannot pass the check that
   numbers are written in the quotes, and the extraction is refused.
-- **Prices have no dates of their own.** A price that changes partway through the contract,
-  as in an amendment, appears as two price terms, with the dates only in the quotes.
 - **Cost.** The packet is sent in full, about one token for every four characters of text. It
   is marked for the prompt cache, so a correction attempt reads it back at about a tenth of
   the price. The tokens are in the log and in the record.
@@ -516,7 +521,7 @@ Each is a class or a few fields in `contract_ontology.py`, with its rules, a key
 
 | Part | What it adds | Why you might need it |
 | --- | --- | --- |
-| Price periods | The dates each price applies, and FOCUS `ChargeFrequency` (one-time, recurring, usage-based) | Prices that change partway through a contract |
+| Charge frequency | FOCUS `ChargeFrequency` (one-time, recurring, usage-based) | Telling a setup fee from a yearly one |
 | Commitments | Minimum spend or minimum quantity over a period (the FOCUS contract commitment columns) | What cannot be cut before renewal |
 | Renewal and notice | Automatic or not, notice period and unit, limits on cuts and on price rises | When notice is due, and what can change at renewal |
 | Amendments and conflicts | IDs on each fact, and which fact a later document replaced | Packets with amendments |

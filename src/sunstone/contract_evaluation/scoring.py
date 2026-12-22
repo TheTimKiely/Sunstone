@@ -15,7 +15,7 @@ How values compare:
 
 Price terms and billing terms are lists, so each reviewed term is first paired with the
 model's (pair_terms). An unpaired term counts every one of its fields, empty ones included, as
-missing or extra.
+missing or extra. A price's own dates are the exception: a date neither answer has is not a field.
 """
 
 from __future__ import annotations
@@ -50,6 +50,9 @@ PRICE_TERM_FIELDS = (
     "pricing_unit",
     "quantity",
 )
+# Counted only for a price that either answer gives dates. Most prices have none, and counting
+# two empty fields as correct for each would raise every score.
+PRICE_DATE_FIELDS = ("first_day", "last_day")
 BILLING_TERM_FIELDS = ("applies_to", "billing_frequency", "payment_due_days")
 CONTRACT_PERIOD_FIELDS = ("first_day", "last_day")
 
@@ -276,12 +279,16 @@ def score_extraction(
         fields: Sequence[str],
         reviewed_object: BaseModel | None,
         model_object: BaseModel | None,
+        counted_only_when_given: Sequence[str] = (),
     ) -> list[FieldScore]:
-        """The fields' results for two objects that may each be absent."""
+        """The fields' results for two objects that may each be absent. A field in
+        counted_only_when_given is left out when neither object has it."""
         scores = []
         for field in fields:
             reviewed_value = getattr(reviewed_object, field, None)
             model_value = getattr(model_object, field, None)
+            if field in counted_only_when_given and reviewed_value is model_value is None:
+                continue
             decided_by = None
             if reviewed_value is None and model_value is None:
                 result = FieldResult.CORRECT
@@ -313,11 +320,14 @@ def score_extraction(
         field_type: FieldType,
         fields: Sequence[str],
         pairs: list[tuple[Term | None, Term | None]],
+        counted_only_when_given: Sequence[str] = (),
     ) -> list[FieldScore]:
         scores = []
         for reviewed_term, model_term in pairs:
             label = f"{label_of(reviewed_term or model_term)}."
-            compared = compare(label, field_type, fields, reviewed_term, model_term)
+            compared = compare(
+                label, field_type, fields, reviewed_term, model_term, counted_only_when_given
+            )
             if model_term is None:
                 compared = _all_as(FieldResult.MISSING, compared, decided_by=None)
             elif reviewed_term is None:
@@ -352,7 +362,13 @@ def score_extraction(
             *compare_terms(
                 _billing_label, FieldType.BILLING_TERMS, BILLING_TERM_FIELDS, billing_pairs
             ),
-            *compare_terms(_price_label, FieldType.PRICES, PRICE_TERM_FIELDS, price_pairs),
+            *compare_terms(
+                _price_label,
+                FieldType.PRICES,
+                (*PRICE_TERM_FIELDS, *PRICE_DATE_FIELDS),
+                price_pairs,
+                counted_only_when_given=PRICE_DATE_FIELDS,
+            ),
             *_compare_terms_not_found(reviewed, model),
         )
     )

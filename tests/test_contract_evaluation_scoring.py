@@ -172,6 +172,46 @@ def test_an_unmatched_price_term_counts_all_seven_of_its_fields():
     assert missing.share_correct == extra.share_correct == Decimal("0.65")  # 13 of 20
 
 
+def test_a_prices_dates_count_only_when_either_answer_has_them():
+    """Most prices have no dates. Counting two empty fields as correct for every price would
+    raise every score without the model reading anything."""
+    undated = extraction(price_terms=[price("Tokens", "50.00")])
+    dated = extraction(price_terms=[price("Tokens", "50.00", first_day="2026-10-01")])
+    other_day = extraction(price_terms=[price("Tokens", "50.00", first_day="2026-11-01")])
+
+    assert counts(score_extraction(undated, undated)) == (13, 0, 0, 0)
+    assert counts(score_extraction(dated, dated)) == (14, 0, 0, 0)
+    assert not_correct(score_extraction(dated, other_day)) == {
+        "price_terms[Tokens, contracted].first_day": "wrong"
+    }
+    assert not_correct(score_extraction(dated, undated)) == {
+        "price_terms[Tokens, contracted].first_day": "missing"
+    }
+    assert not_correct(score_extraction(undated, dated)) == {
+        "price_terms[Tokens, contracted].first_day": "extra"
+    }
+
+
+def test_an_unmatched_price_counts_the_dates_it_has():
+    two_prices = [price("Seats", "40.00"), price("Tokens", "50.00", first_day="2026-10-01")]
+    one_price = extraction(price_terms=two_prices[:1])
+
+    missing = score_extraction(extraction(price_terms=two_prices), one_price)
+
+    assert counts(missing) == (13, 0, 8, 0)  # the seven fields every price has, and its first day
+
+
+def test_two_prices_for_one_service_pair_by_their_amounts_when_their_dates_differ():
+    before = price("Tokens", "60.00", last_day="2026-09-30")
+    after = price("Tokens", "50.00", first_day="2026-10-01")
+
+    score = score_extraction(
+        extraction(price_terms=[before, after]), extraction(price_terms=[after, before])
+    )
+
+    assert score.fully_correct
+
+
 def test_price_terms_match_in_any_order_and_a_list_price_is_not_a_contracted_price():
     contracted = price("Standard seats", "40.00")
     listed = price("Standard seats", "50.00", price_type="list")

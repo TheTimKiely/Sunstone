@@ -73,6 +73,7 @@ RULE_WHOLE_QUANTITY = (
     "A price for a whole quantity needs that quantity, so the price of one unit can be worked out."
 )
 RULE_PERIOD_ORDER = "The last day of the contract must be on or after its first day."
+RULE_PRICE_DATES_ORDER = "The last day of a price must be on or after its first day."
 RULE_HAS_QUOTE = "Every fact needs at least one quote from the contract."
 RULE_NOT_BLANK = "Names, units and details can't be empty."
 RULE_PLAIN_NUMBER = (
@@ -262,7 +263,8 @@ def _explain_ontology_rule(message: str, fact: Any) -> tuple[str, str]:
             f"This price is for a whole quantity, but its quantity is {state}."
         )
     if message.startswith("last_day"):
-        return RULE_PERIOD_ORDER, (
+        rule = RULE_PRICE_DATES_ORDER if "service_name" in fact else RULE_PERIOD_ORDER
+        return rule, (
             f"The last day is {fact['last_day']} and the first day is {fact['first_day']}."
         )
     if not_reported := re.match(r"no (\w+) were extracted", message):

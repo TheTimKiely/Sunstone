@@ -38,14 +38,21 @@ import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Self
 
-from pydantic import BaseModel, Field, WithJsonSchema, computed_field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    WithJsonSchema,
+    computed_field,
+    model_validator,
+)
 
 from sunstone.structured_answers import CaseInsensitiveEnum
 
 FOCUS_VERSION = "1.4"  # the latest version in src/sunstone/schemas/focus_catalog.json
-ONTOLOGY_VERSION = "3"  # raise when a class, field or rule changes, so saved extractions differ
+ONTOLOGY_VERSION = "4"  # raise when a class, field or rule changes, so saved extractions differ
 
 # A decimal number written as text, such as "3475000.00", so no amount passes through binary
 # floating point. Pydantic reads it as a Decimal.
@@ -223,7 +230,12 @@ class BillingTerm(ContractFact):
 
 
 class PriceTerm(ContractFact):
-    """A price for one service or product: one line of an order form or rate card."""
+    """A price for one service or product: one line of an order form or rate card. A price that
+    changes partway through the contract is one price for each amount, each with its dates."""
+
+    # Answers written before prices had dates lack the two fields, so they have a default. The
+    # model is still asked for both: it must say that a price has no dates, not leave them out.
+    model_config = ConfigDict(json_schema_extra=lambda schema: _require_every_property(schema))
 
     NUMBERS_AS_WRITTEN: ClassVar[tuple[str, ...]] = ("amount", "quantity")
 
@@ -256,6 +268,18 @@ class PriceTerm(ContractFact):
         description="How many pricing units the line buys or covers, as written; null when "
         "nothing is bought up front, as with a price per token used."
     )
+    first_day: date | None = Field(
+        default=None,
+        description="The first day this price applies, only when the documents give this price a "
+        "start of its own, as an amendment does; null when it applies from the start of the "
+        "contract period. Never repeat the contract period's first day here.",
+    )
+    last_day: date | None = Field(
+        default=None,
+        description="The last day this price applies, only when the documents end or replace this "
+        "price during the contract; null when it applies to the end of the contract period. A "
+        "price replaced 'from August 1, 2025' ends on July 31, 2025.",
+    )
 
     def broken_rules(self) -> list[str]:
         problems = super().broken_rules()
@@ -267,6 +291,8 @@ class PriceTerm(ContractFact):
             problems.append(f"amount {self.amount} is negative")
         if self.price_basis is PriceBasis.TOTAL_PRICE and not self.quantity:
             problems.append("a total_price covers a quantity, so quantity must be above zero")
+        if self.first_day and self.last_day and self.last_day < self.first_day:
+            problems.append(f"last_day {self.last_day} is before first_day {self.first_day}")
         return problems
 
     @computed_field
@@ -348,7 +374,7 @@ class ContractExtraction(OntologyClass):
 
 
 # --------------------------------------------------------------------------------------------
-# Helpers for the rules
+# Helpers
 # --------------------------------------------------------------------------------------------
 
 
@@ -357,6 +383,11 @@ def numbers_written_in(text: str) -> set[Decimal]:
     40,000 users" gives {1920000.00, 40000}. Decimal(40) equals Decimal("40.00"), so a number
     matches however many decimal places it was written with."""
     return {Decimal(written.replace(",", "")) for written in NUMBER_IN_TEXT.findall(text)}
+
+
+def _require_every_property(schema: dict[str, Any]) -> None:
+    """Make a JSON Schema ask for every field, those with a default value included."""
+    schema["required"] = list(schema["properties"])
 
 
 def start_of(day: date) -> datetime:

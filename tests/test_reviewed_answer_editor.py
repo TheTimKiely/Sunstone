@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -128,6 +129,23 @@ def test_an_amount_and_its_quote_can_be_changed_together(folder: Path):
     price = saved_answer(folder)["price_terms"][0]
     assert (price["amount"], price["quantity"]) == ("60.00", "2")
     assert price["evidence"] == developer["evidence"]
+
+
+def test_a_price_can_be_given_its_own_dates_and_they_can_be_cleared(folder: Path):
+    app = run_editor()  # the first price is the chosen one
+    assert field(app, "Price ends", "date_input").value is None  # the file has no such field
+
+    field(app, "Price ends", "date_input").set_value(date(2026, 9, 30)).run()
+    assert not app.exception
+    price = saved_answer(folder)["price_terms"][0]
+    assert (price.get("first_day"), price["last_day"]) == (None, "2026-09-30")
+
+    field(app, "Price starts", "date_input").set_value(date(2026, 10, 1)).run()
+    assert "The last day of a price must be on or after its first day" in page_text(app)
+    assert field(app, "Price starts", "date_input").value is None
+
+    field(app, "Price ends", "date_input").set_value(None).run()
+    assert saved_answer(folder)["price_terms"][0]["last_day"] is None
 
 
 def test_a_price_can_be_added_and_removed(folder: Path):

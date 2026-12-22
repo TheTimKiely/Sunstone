@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -123,6 +123,22 @@ def test_a_total_price_needs_a_quantity_and_a_currency_code():
     assert "billing_currency '$' must be an ISO 4217 code" in str(error.value)
 
 
+def test_a_price_can_have_its_own_first_and_last_day_and_an_older_answer_without_them_is_valid():
+    replaced_on_june_1 = price_term(first_day=None, last_day="2027-05-31")
+
+    price = PriceTerm.model_validate(replaced_on_june_1)
+
+    assert (price.first_day, price.last_day) == (None, date(2027, 5, 31))
+    # Answers reviewed before prices had dates do not have the two fields.
+    older = PriceTerm.model_validate(price_term())
+    assert (older.first_day, older.last_day) == (None, None)
+
+
+def test_a_price_cannot_end_before_it_starts():
+    with pytest.raises(ValidationError, match="last_day 2027-05-31 is before first_day"):
+        PriceTerm.model_validate(price_term(first_day="2027-06-01", last_day="2027-05-31"))
+
+
 def test_a_key_term_that_is_not_found_must_be_reported_not_left_out():
     without_period = expected_with(contract_period=None)
 
@@ -162,5 +178,7 @@ def test_the_schema_sent_to_claude_stays_within_its_documented_limits():
 
     assert optional <= MAXIMUM_OPTIONAL_PROPERTIES
     assert unions <= MAXIMUM_UNION_PROPERTIES
+    # A model must say that a price has no dates, not leave them out.
+    assert {"first_day", "last_day"} <= set(schema["$defs"]["PriceTerm"]["required"])
     # Calculated here, so never asked of the model.
     assert "unit_price" not in schema["$defs"]["PriceTerm"]["properties"]

@@ -84,14 +84,17 @@ class Field:
 
     name: str
     label: str
-    kind: str = "text"  # text, long_text, optional_text, optional_days, date or choice
+    # text, long_text, optional_text, optional_days, date, optional_date or choice
+    kind: str = "text"
     choices: tuple[str, ...] = ()
     help: str | None = None
     is_number: bool = False  # lined up at the right of its column
 
     def shown(self, value: Any) -> Any:
         """The file's value as the widget holds it."""
-        if self.kind == "date":
+        if self.kind == "optional_date" and value is None:
+            return None
+        if self.kind in ("date", "optional_date"):
             try:
                 return date.fromisoformat(value)
             except ValueError:
@@ -105,6 +108,8 @@ class Field:
         typed, so that the rules refuse it and can say what was entered."""
         if self.kind == "date":
             return value.isoformat() if value else ""
+        if self.kind == "optional_date":
+            return value.isoformat() if value else None
         if self.kind == "choice":
             return value
         text = " ".join(value.split())
@@ -145,6 +150,18 @@ DUE_DAYS = Field(
 )
 FIRST_DAY = Field("first_day", "First day", "date")
 LAST_DAY = Field("last_day", "Last day", "date")
+PRICE_FIRST_DAY = Field(
+    "first_day",
+    "Price starts",
+    "optional_date",
+    help="The first day of this price. Empty when it applies from the contract's first day.",
+)
+PRICE_LAST_DAY = Field(
+    "last_day",
+    "Price ends",
+    "optional_date",
+    help="The last day of this price. Empty when it applies until the contract's last day.",
+)
 TERM = Field("term", "Term", "choice", choices_of(KeyTerm))
 DETAIL = Field("detail", "What is missing", "long_text")
 
@@ -161,7 +178,18 @@ FACT_KINDS = {
     "contract_period": FactKind("contract period", (FIRST_DAY, LAST_DAY)),
     "billing_terms": FactKind("billing term", (APPLIES_TO, FREQUENCY, DUE_DAYS)),
     "price_terms": FactKind(
-        "price", (SERVICE, PRICE_TYPE, PRICE_BASIS, AMOUNT, CURRENCY, UNIT, QUANTITY)
+        "price",
+        (
+            SERVICE,
+            PRICE_TYPE,
+            PRICE_BASIS,
+            AMOUNT,
+            CURRENCY,
+            UNIT,
+            QUANTITY,
+            PRICE_FIRST_DAY,
+            PRICE_LAST_DAY,
+        ),
     ),
 }
 
@@ -366,7 +394,7 @@ def show_field(
     if path is not None:
         options |= {"on_change": field_edited, "args": (key, path, field)}
     label = label or field.label
-    if field.kind == "date":
+    if field.kind in ("date", "optional_date"):
         st.date_input(
             label,
             min_value=date(1990, 1, 1),
@@ -504,11 +532,16 @@ def show_fact_details(case: OpenedCase, path: AnswerPath, fact: dict[str, Any]) 
             key="details-fields", horizontal=True, vertical_alignment="center", gap="small"
         ):
             if path[0] == "price_terms":
-                for field, width in ((PRICE_BASIS, 205), (CURRENCY, 120)):
+                for field, width in (
+                    (PRICE_BASIS, 205),
+                    (CURRENCY, 120),
+                    (PRICE_FIRST_DAY, 150),
+                    (PRICE_LAST_DAY, 150),
+                ):
                     field_path = (*path, field.name)
                     show_field(
                         field,
-                        fact[field.name],
+                        fact.get(field.name),  # an older answer has no dates for a price
                         key_for(*field_path),
                         path=field_path,
                         width=width,
@@ -605,9 +638,12 @@ def show_together_fields(
     for start in range(0, len(kind.fields), 3):
         for column, field in zip(st.columns(3), kind.fields[start : start + 3], strict=False):
             keys[field.name] = key_for("together", *path, field.name)
-            new_value = field.choices[0] if field.kind == "choice" else ""
+            new_value: Any = field.choices[0] if field.kind == "choice" else ""
+            if field.kind == "optional_date":
+                new_value = None
             with column:
-                show_field(field, fact[field.name] if fact else new_value, keys[field.name])
+                value = fact.get(field.name) if fact else new_value
+                show_field(field, value, keys[field.name])
     st.caption("Quotes. An empty one is ignored.")
     quote_keys = []
     # One empty quote more than the fact has, so a quote can be added in the same edit.

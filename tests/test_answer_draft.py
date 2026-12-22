@@ -77,7 +77,11 @@ def folder(tmp_path: Path) -> Path:
 @pytest.fixture
 def facts() -> dict:
     """What the stand-in model extracts: the sample contract's facts."""
-    return json.loads((SAMPLE_CASE / "expected_extraction.json").read_bytes())
+    facts = json.loads((SAMPLE_CASE / "expected_extraction.json").read_bytes())
+    # A model is asked for every price's dates. The sample's answer was reviewed before that.
+    for price in facts["price_terms"]:
+        price |= {"first_day": None, "last_day": None}
+    return facts
 
 
 @pytest.fixture

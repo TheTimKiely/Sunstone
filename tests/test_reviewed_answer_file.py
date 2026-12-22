@@ -104,6 +104,7 @@ def test_an_amount_keeps_the_decimal_places_it_was_typed_with(folder: Path):
         (("billing_terms", 0, "payment_due_days"), "thirty", "whole number", "'thirty'"),
         (("contract_period", "last_day"), "2026-04-30", "on or after", "2026-04-30"),
         (("contract_period", "last_day"), "April 30", "real date", "'April 30'"),
+        (("price_terms", 0, "last_day"), "June", "real date", "'June'"),
         (("contract_period",), None, "found or reported", "contract period"),
         (("price_terms", 0, "evidence"), [], "at least one quote", "no quote"),
         (("price_terms", 0, "evidence", 0, "quote"), "8 seats at $40.00", "exactly", "page 1"),
