@@ -54,7 +54,6 @@ from sunstone.contract_evaluation.evaluation_run import (
     with_recorded_calls,
 )
 from sunstone.contract_evaluation.judge_decisions import SavedJudgeDecisions, wording_meanings
-from sunstone.contract_evaluation.recorded_model_calls import RecordedModelClient
 from sunstone.contract_evaluation.scoring import (
     CaseScore,
     FieldScore,
@@ -67,6 +66,7 @@ from sunstone.contract_extraction import SYSTEM_PROMPT
 from sunstone.contract_ontology import ContractExtraction
 from sunstone.logging_setup import human_size
 from sunstone.provenance import EVALUATION_SOURCE_SYSTEM, ProvenanceRun, record_file_load
+from sunstone.recorded_model_calls import RecordedModelClient
 
 logger = logging.getLogger(__name__)
 

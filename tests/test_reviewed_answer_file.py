@@ -18,18 +18,20 @@ from sunstone.contract_evaluation.answer_rules import broken_rules  # noqa: E402
 from sunstone.contract_evaluation.cases import InvalidCaseError, load_evaluation_case  # noqa: E402
 from sunstone.contract_evaluation.reviewed_answer_file import (  # noqa: E402
     CaseChangedError,
-    RulesBrokenError,
     has_answer,
     mark_reviewed,
     open_case,
     save_accepted_wordings,
     save_answer,
     start_answer,
+)
+from sunstone.contract_evaluation.scoring import AcceptedWording  # noqa: E402
+from sunstone.contract_fact_rules import (  # noqa: E402
+    RulesBrokenError,
     with_item_added,
     with_item_removed,
     with_value,
 )
-from sunstone.contract_evaluation.scoring import AcceptedWording  # noqa: E402
 
 SAMPLE_CASE = REPO_ROOT / "evals" / "contract_extraction" / "CASE-001-seat-pricing"
 SEATS_QUOTE = (

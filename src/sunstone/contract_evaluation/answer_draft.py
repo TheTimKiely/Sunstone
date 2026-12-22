@@ -1,8 +1,8 @@
 """A model's first draft of a case's reviewed answer, for a person to correct and approve.
 
 The reviewed answer editor (src/workloads/reviewed_answer_editor/) offers the models that the
-Claude API and the Ollama server have now (available_models), and runs the chosen one through the
-production extraction, contract_extraction.extract_contract (draft_answer). So a draft obeys the
+Claude API and the Ollama server have now (extraction_models.py), and runs the chosen one through
+the production extraction, contract_extraction.extract_contract (draft_answer). So a draft obeys the
 ontology's rules, and every quote in it is in the contract.
 
 Two files are saved in the case's folder:
@@ -21,16 +21,12 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import anthropic
 from pydantic import BaseModel, ValidationError
 
-from sunstone.config import ContractEvaluationSettings
 from sunstone.contract_evaluation.cases import (
     DRAFT_FILE,
     REVIEWED_ANSWER_FILE,
@@ -38,7 +34,6 @@ from sunstone.contract_evaluation.cases import (
     packet_paths_of,
     problems_in,
 )
-from sunstone.contract_evaluation.recorded_model_calls import RecordedModelClient
 from sunstone.contract_evaluation.reviewed_answer_file import (
     as_answer_file,
     check_can_be_filled_in,
@@ -53,50 +48,12 @@ from sunstone.contract_extraction import (
     lines_of_quote,
 )
 from sunstone.contract_ontology import ContractExtraction
-from sunstone.ollama_client import ModelServerError, OllamaAnswerClient, PromptTooLongError
+from sunstone.extraction_models import DraftingModel
 from sunstone.provenance import EVALUATION_SOURCE_SYSTEM, ProvenanceRun
-from sunstone.structured_answers import (
-    AnswerCutOffError,
-    AnswerDeclinedError,
-    AnswerRefusedError,
-    ClaudeAnswerClient,
-    StructuredAnswerClient,
-)
+from sunstone.recorded_model_calls import RecordedModelClient
+from sunstone.structured_answers import StructuredAnswerClient
 
 logger = logging.getLogger(__name__)
-
-LIST_MODELS_TIMEOUT_SECONDS = 15
-# The ways a model can fail to give a draft, for the page to explain.
-DRAFTING_ERRORS = (
-    AnswerRefusedError,
-    AnswerCutOffError,
-    AnswerDeclinedError,
-    PromptTooLongError,
-    ModelServerError,
-    anthropic.AnthropicError,
-)
-
-
-class ModelHost(StrEnum):
-    """Where a model runs. The values are the providers' names in the provenance log."""
-
-    CLAUDE_API = "anthropic"
-    OLLAMA = "ollama"
-
-
-@dataclass(frozen=True)
-class DraftingModel:
-    """A model that can draft an answer."""
-
-    name: str
-    host: ModelHost
-    is_measured: bool = False  # `sunstone contract evaluate` measures this model
-
-
-@dataclass(frozen=True)
-class AvailableModels:
-    models: tuple[DraftingModel, ...]
-    problems: tuple[str, ...]  # why a server's models are not among them
 
 
 class QuoteLocation(BaseModel):
@@ -124,51 +81,6 @@ class AnswerDraft(BaseModel):
     extraction: ContractExtraction  # as the model wrote it, before any correction
 
 
-def available_models(settings: ContractEvaluationSettings) -> AvailableModels:
-    """The models the Claude API and the Ollama server have now, the Claude API's first. Asking
-    for the lists is free. A server that does not answer is a problem to show, and the other
-    server's models can still be used."""
-    names: list[tuple[str, ModelHost]] = []
-    problems = []
-    try:
-        claude = anthropic.Anthropic(timeout=LIST_MODELS_TIMEOUT_SECONDS, max_retries=1)
-        names += [
-            (model.id, ModelHost.CLAUDE_API)
-            for model in claude.models.list(limit=100)
-            if model.capabilities and model.capabilities.structured_outputs.supported
-        ]
-    except (anthropic.AnthropicError, TypeError) as error:  # TypeError: there is no API key
-        logger.warning("Could not list the Claude API's models.", exc_info=True)
-        problems.append(f"The Claude API's models could not be listed: {error}")
-    server = OllamaAnswerClient(
-        settings.qwen_base_url, settings.qwen_model, context_tokens=0, thinking=False
-    )
-    try:
-        names += [(name, ModelHost.OLLAMA) for name in server.installed_models()]
-    except ModelServerError as error:
-        logger.warning("Could not list the Ollama server's models.", exc_info=True)
-        problems.append(f"The Ollama server's models could not be listed: {error}")
-    measured = (settings.claude_model, settings.qwen_model)
-    models = tuple(DraftingModel(name, host, name in measured) for name, host in names)
-    logger.info("Found %d model(s) that can draft an answer.", len(models))
-    return AvailableModels(models, tuple(problems))
-
-
-def model_client(
-    model: DraftingModel, settings: ContractEvaluationSettings
-) -> StructuredAnswerClient:
-    """The client that asks this model: Claude as `sunstone contract extract` asks it, and a
-    model on the Ollama server with the context and thinking set in config.toml."""
-    if model.host is ModelHost.CLAUDE_API:
-        return ClaudeAnswerClient(anthropic.Anthropic(), model.name)
-    return OllamaAnswerClient(
-        settings.qwen_base_url,
-        model.name,
-        context_tokens=settings.qwen_context_tokens,
-        thinking=settings.qwen_thinking,
-    )
-
-
 def draft_answer(
     folder: Path,
     model: DraftingModel,
@@ -180,7 +92,7 @@ def draft_answer(
 
     Raises CaseChangedError when the case has an answer with something in it: before the model is
     asked, or after, when it was written while the model was reading. Raises one of
-    DRAFTING_ERRORS when the model gives no accepted extraction. Nothing is saved in either case.
+    extraction_models.DRAFTING_ERRORS when the model gives no accepted extraction. Nothing is saved in either case.
     """
     check_can_be_filled_in(folder)
     description, documents = read_case_contract(folder)
@@ -190,7 +102,12 @@ def draft_answer(
         "CaseId": description.id,
         "ContractSha256": {each.document_file: each.sha256 for each in documents},
     }
-    recorded = RecordedModelClient(client, provenance_run, provider=model.host.value)
+    recorded = RecordedModelClient(
+        client,
+        provenance_run,
+        provider=model.host.value,
+        source_system=EVALUATION_SOURCE_SYSTEM,
+    )
     recorded.what_it_is_asked = about_the_draft
     logger.info("Drafting the answer of %s with %s.", folder, model.name)
     started = time.monotonic()

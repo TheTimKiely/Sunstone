@@ -16,14 +16,8 @@ anthropic = pytest.importorskip("anthropic")
 
 from sample_contract_case import SAMPLE_CASE, copy_sample_case  # noqa: E402
 
-from sunstone.contract_evaluation import answer_draft  # noqa: E402
-from sunstone.contract_evaluation.answer_draft import (  # noqa: E402
-    DraftingModel,
-    ModelHost,
-    available_models,
-    draft_answer,
-    read_draft,
-)
+from sunstone import extraction_models  # noqa: E402
+from sunstone.contract_evaluation.answer_draft import draft_answer, read_draft  # noqa: E402
 from sunstone.contract_evaluation.cases import (  # noqa: E402
     InvalidCaseError,
     load_evaluation_case,
@@ -35,9 +29,14 @@ from sunstone.contract_evaluation.reviewed_answer_file import (  # noqa: E402
     open_case,
     save_answer,
     start_answer,
-    with_value,
 )
 from sunstone.contract_extraction import lines_of_quote  # noqa: E402
+from sunstone.contract_fact_rules import with_value  # noqa: E402
+from sunstone.extraction_models import (  # noqa: E402
+    DraftingModel,
+    ModelHost,
+    available_models,
+)
 from sunstone.ollama_client import ModelServerError  # noqa: E402
 from sunstone.provenance import ProvenanceRun, read_provenance_events  # noqa: E402
 from sunstone.structured_answers import (  # noqa: E402
@@ -245,14 +244,16 @@ def servers(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         return what
 
     monkeypatch.setattr(
-        answer_draft.anthropic,
+        extraction_models.anthropic,
         "Anthropic",
         lambda **options: SimpleNamespace(
             models=SimpleNamespace(list=lambda **page: answer(answers.claude))
         ),
     )
     monkeypatch.setattr(
-        answer_draft.OllamaAnswerClient, "installed_models", lambda self: answer(answers.ollama)
+        extraction_models.OllamaAnswerClient,
+        "installed_models",
+        lambda self: answer(answers.ollama),
     )
     return answers
 

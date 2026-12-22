@@ -559,6 +559,7 @@ Sunstone/
 │   └── schemas/             # bundled FOCUS column catalog
 ├── src/workloads/           # the real AWS and GCP workloads, and the AI spend dashboard
 │   ├── metrics_dashboard/   # the explorer, its spend panels and the generator
+│   ├── contract_review/     # a contract's facts beside its text, for the pages that edit them
 │   └── reviewed_answer_editor/ # reads and edits the reviewed contract answers in evals/
 ├── evals/                   # contract packets with reviewed answers, to measure extraction
 ├── scripts/                 # helper scripts (dashboard, workload, data refresh)

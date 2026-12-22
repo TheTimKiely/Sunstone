@@ -6,7 +6,7 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from sunstone.provenance import EVALUATION_SOURCE_SYSTEM, ProvenanceRun
+from sunstone.provenance import ProvenanceRun
 from sunstone.structured_answers import ChatMessage, ModelReply, StructuredAnswerClient
 
 
@@ -19,7 +19,11 @@ class RecordedModelClient:
     """
 
     def __init__(
-        self, client: StructuredAnswerClient, provenance_run: ProvenanceRun, provider: str
+        self,
+        client: StructuredAnswerClient,
+        provenance_run: ProvenanceRun,
+        provider: str,
+        source_system: str,
     ) -> None:
         self.client = client
         self.api_name = client.api_name
@@ -27,6 +31,7 @@ class RecordedModelClient:
         self.what_it_is_asked: dict[str, Any] = {}
         self._provenance_run = provenance_run
         self._provider = provider
+        self._source_system = source_system
         self._event_ids: list[str] = []
 
     def take_event_ids(self) -> tuple[str, ...]:
@@ -45,7 +50,7 @@ class RecordedModelClient:
     ) -> ModelReply:
         started = time.monotonic()
         request_parameters = {
-            "SourceSystem": EVALUATION_SOURCE_SYSTEM,
+            "SourceSystem": self._source_system,
             "Model": self.model,
             "MaximumAnswerTokens": maximum_answer_tokens,
             **self.what_it_is_asked,

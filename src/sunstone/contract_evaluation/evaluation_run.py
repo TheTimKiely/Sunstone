@@ -58,7 +58,6 @@ from sunstone.contract_evaluation.judge_decisions import (
     SavedJudgeDecisions,
     wording_meanings,
 )
-from sunstone.contract_evaluation.recorded_model_calls import RecordedModelClient
 from sunstone.contract_evaluation.scoring import (
     CaseScore,
     DecidedBy,
@@ -86,6 +85,7 @@ from sunstone.provenance import (
     ProvenanceRun,
     record_file_generation,
 )
+from sunstone.recorded_model_calls import RecordedModelClient
 from sunstone.structured_answers import (
     MAXIMUM_ATTEMPTS,
     AnswerAttempt,
@@ -257,6 +257,7 @@ class ContractEvaluationRun:
             self.client,
             self.provenance_run,
             provider="anthropic" if self.model_name == "claude" else "ollama",
+            source_system=EVALUATION_SOURCE_SYSTEM,
         )
         self._judge_calls: RecordedModelClient | None = None
         if self.judge is not None:
@@ -758,7 +759,9 @@ def with_recorded_calls(
     judge: WordingJudge, provenance_run: ProvenanceRun
 ) -> tuple[WordingJudge, RecordedModelClient]:
     """The same judge with its calls recorded in the provenance log, and what records them."""
-    recorded = RecordedModelClient(judge.client, provenance_run, provider="ollama")
+    recorded = RecordedModelClient(
+        judge.client, provenance_run, provider="ollama", source_system=EVALUATION_SOURCE_SYSTEM
+    )
     return WordingJudge(recorded, model_digest=judge.model_digest), recorded
 
 

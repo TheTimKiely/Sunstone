@@ -17,15 +17,15 @@ pytest.importorskip("anthropic")
 import streamlit as st  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from sunstone import config  # noqa: E402
+from sunstone import config, extraction_models  # noqa: E402
 from sunstone.config import REPO_ROOT  # noqa: E402
 from sunstone.contract_evaluation import answer_draft  # noqa: E402
-from sunstone.contract_evaluation.answer_draft import (  # noqa: E402
+from sunstone.contract_evaluation.reviewed_answer_file import start_answer  # noqa: E402
+from sunstone.extraction_models import (  # noqa: E402
     AvailableModels,
     DraftingModel,
     ModelHost,
 )
-from sunstone.contract_evaluation.reviewed_answer_file import start_answer  # noqa: E402
 from sunstone.ollama_client import ModelServerError  # noqa: E402
 from sunstone.structured_answers import ModelReply, StopReason, TokenCounts  # noqa: E402
 
@@ -223,10 +223,10 @@ def drafted_by(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(config, "load_contract_evaluation_settings", lambda: None)
     monkeypatch.setattr(
-        answer_draft, "available_models", lambda settings: AvailableModels((OPUS, QWEN), ())
+        extraction_models, "available_models", lambda settings: AvailableModels((OPUS, QWEN), ())
     )
     monkeypatch.setattr(
-        answer_draft, "model_client", lambda model, settings: StandInModel(model.name)
+        extraction_models, "model_client", lambda model, settings: StandInModel(model.name)
     )
     return asked
 
@@ -306,7 +306,7 @@ def test_a_case_with_no_answer_and_no_contract_says_what_is_missing(folder: Path
 
 
 def test_the_contract_highlights_a_quote_across_a_table_row(folder: Path):
-    from contract_pane import page_html
+    from workloads.contract_review.contract_pane import page_html
 
     page = "# Fees\n\n| Seats | Price |\n|---|---|\n| Standard | $40 <each> |\n\nThe end."
     shown = page_html(page, ["| Standard | $40 <each> |"])

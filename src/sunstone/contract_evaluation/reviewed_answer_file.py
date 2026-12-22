@@ -15,12 +15,10 @@ marks it as reviewed.
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import logging
 import os
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -29,7 +27,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from sunstone.contract_evaluation.answer_rules import BrokenRule, broken_rules
+from sunstone.contract_evaluation.answer_rules import broken_rules
 from sunstone.contract_evaluation.case_description_file import (
     with_accepted_wordings,
     with_review,
@@ -46,6 +44,7 @@ from sunstone.contract_evaluation.cases import (
 )
 from sunstone.contract_evaluation.scoring import AcceptedWording
 from sunstone.contract_extraction import ContractDocumentText, read_contract_packet
+from sunstone.contract_fact_rules import RulesBrokenError, rules_an_edit_breaks
 from sunstone.contract_ontology import ContractExtraction
 from sunstone.logging_setup import human_size
 
@@ -54,9 +53,6 @@ logger = logging.getLogger(__name__)
 # Pydantic's errors for an answer without the fields and lists an editor needs to show it. Other
 # errors are wrong values, which can be shown and repaired.
 SHAPE_ERRORS = {"missing", "list_type", "model_type", "string_type"}
-
-# Where a value is in the answer, such as ("price_terms", 0, "amount").
-AnswerPath = tuple[str | int, ...]
 
 
 # A new answer: every part of it, with nothing filled in.
@@ -71,14 +67,6 @@ EMPTY_ANSWER: dict[str, Any] = {
 
 class CaseChangedError(Exception):
     """A file of the case was changed by another program after it was opened."""
-
-
-class RulesBrokenError(Exception):
-    """The edit breaks rules, so it was not saved."""
-
-    def __init__(self, broken: list[BrokenRule]) -> None:
-        super().__init__("; ".join(f"{each.where}: {each.explanation}" for each in broken))
-        self.broken_rules = broken
 
 
 @dataclass(frozen=True)
@@ -186,17 +174,10 @@ def save_answer(case: OpenedCase, new_answer: dict[str, Any]) -> OpenedCase:
     if new_answer == case.answer:
         return case
     wordings = case.description.accepted_wordings
-    before = Counter(
-        (each.rule, each.explanation)
-        for each in broken_rules(case.answer, case.documents, wordings)
+    added = rules_an_edit_breaks(
+        before=broken_rules(case.answer, case.documents, wordings),
+        after=broken_rules(new_answer, case.documents, wordings),
     )
-    added = []
-    for each in broken_rules(new_answer, case.documents, wordings):
-        problem = (each.rule, each.explanation)
-        if before[problem]:
-            before[problem] -= 1
-        else:
-            added.append(each)
     if added:
         logger.info(
             "Did not save an edit to %s: it breaks %d rule(s).",
@@ -241,35 +222,6 @@ def save_accepted_wordings(case: OpenedCase, wordings: Sequence[AcceptedWording]
     _check_unchanged(case)
     _write_description(case, with_accepted_wordings(_description_text(case), wordings))
     return open_case(case.folder)
-
-
-def with_value(answer: dict[str, Any], path: AnswerPath, value: Any) -> dict[str, Any]:
-    """A copy of the answer with one value changed."""
-    changed, parent = _copy_and_parent(answer, path)
-    parent[path[-1]] = value
-    return changed
-
-
-def with_item_added(answer: dict[str, Any], path: AnswerPath, item: Any) -> dict[str, Any]:
-    """A copy of the answer with an item added to the end of the list at path."""
-    changed, parent = _copy_and_parent(answer, path)
-    parent[path[-1]].append(item)
-    return changed
-
-
-def with_item_removed(answer: dict[str, Any], path: AnswerPath) -> dict[str, Any]:
-    """A copy of the answer without the list item at path."""
-    changed, parent = _copy_and_parent(answer, path)
-    del parent[path[-1]]
-    return changed
-
-
-def _copy_and_parent(answer: dict[str, Any], path: AnswerPath) -> tuple[dict[str, Any], Any]:
-    changed = copy.deepcopy(answer)
-    parent: Any = changed
-    for part in path[:-1]:
-        parent = parent[part]
-    return changed, parent
 
 
 def _check_unchanged(case: OpenedCase) -> None:

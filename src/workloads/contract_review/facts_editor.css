@@ -1,0 +1,102 @@
+/* How a contract's facts and the contract beside them look: each kind of fact is a panel with its
+   title on a colored strip at the left, and its fields look like text until they are pointed at or
+   chosen. The st-key-... classes come from the key= names in facts_editor.py. */
+
+:root {
+  --navy: #101c36;
+  --cobalt: #1c46c4;
+  --yellow: #ffbe0b;
+  --line: #d9e2f2;
+  --field-line: #7d98c9;
+}
+
+/* The panels, one for each kind of fact */
+.st-key-answer { gap: 10px; }
+[class*="st-key-section-"] { align-items: stretch; margin: 0; padding: 0; border-radius: 7px; overflow: hidden; background: var(--tone); }
+.st-key-section-vendor { --tone: var(--navy); }
+.st-key-section-price_terms { --tone: var(--cobalt); }
+.st-key-section-billing_terms { --tone: #0b6791; }
+.st-key-section-terms_not_found, .st-key-section-wordings { --tone: #4a5a82; }
+[class*="st-key-rail-"] { padding: 7px 6px 7px 10px; color: #fff; }
+[class*="st-key-rail-"] h2 { font: 700 15px/1.2 "Trebuchet MS", sans-serif; color: #fff; margin: 0; padding: 0; }
+[class*="st-key-rail-"] .count { font-size: 12px; line-height: 1.3; }
+[class*="st-key-rail-"] button { min-height: 22px; padding: 0; color: #ffdc73; font-weight: 600; }
+[class*="st-key-rail-"] button:hover, [class*="st-key-rail-"] button:focus-visible { color: #fff; }
+[class*="st-key-facts-"] { background: #fff; justify-content: center; }
+.st-key-facts-price_terms, .st-key-facts-billing_terms { justify-content: flex-start; }
+
+/* The rows */
+.column-heading { display: block; font-size: 12px; font-weight: 600; line-height: 24px; padding: 0 8px; color: var(--tone); white-space: nowrap; }
+.column-heading.number { text-align: right; }
+[class*="st-key-row-"], [class*="st-key-selected-row-"] { padding: 1px 0; }
+[class*="st-key-headings-"] + [class*="st-key-row-"],
+[class*="st-key-facts-"] > * + * > [class*="row-"] { border-top: 1px solid var(--line); }
+[class*="st-key-selected-row-"] { background: #fff0b8; }
+[class*="st-key-facts-"] > * > :is([class*="row-"], [class*="st-key-headings-"]) [data-testid="stColumn"] { min-width: 0; }
+.st-key-details-fields { row-gap: 0; }
+.st-key-details { background: #fff9e3; padding: 6px 10px 7px; gap: 5px; }
+
+/* The fields */
+.st-key-answer [data-testid="stTextInputRootElement"],
+.st-key-answer [data-testid="stSelectbox"] [role="group"],
+.st-key-answer [data-testid="stDateInputField"],
+.st-key-answer [data-testid="stTextAreaRootElement"],
+.st-key-answer [data-testid="stMultiSelect"] [role="group"] {
+  min-height: 28px; background: transparent; border-color: transparent; border-radius: 5px;
+}
+.st-key-answer [data-testid="stTextInputRootElement"],
+.st-key-answer [data-testid="stSelectbox"] [role="group"],
+.st-key-answer [data-testid="stDateInputField"] { height: 28px; }
+.st-key-answer [data-testid="stTextInput"] > div,
+.st-key-answer [data-testid="stSelectbox"] > div,
+.st-key-answer [data-testid="stDateInput"] > div { height: auto; }
+.st-key-answer [data-testid="stTextInputField"], .st-key-answer [data-testid="stSelectbox"] input { height: 26px; padding: 0 7px; }
+.st-key-answer [data-testid="stSelectbox"] [role="group"] button { height: 26px; }
+.st-key-answer [data-testid="stDateInputField"] [role="group"] { padding: 4px 7px; }
+/* As tall as their text; Streamlit itself never goes below three lines. */
+.st-key-answer textarea { field-sizing: content; height: auto !important; min-height: 26px !important; padding: 3px 7px; line-height: 20px; resize: none; }
+.st-key-answer [data-testid="stTextAreaRootElement"] { height: auto; }
+.st-key-answer [data-testid="stTextInputRootElement"]:hover,
+.st-key-answer [data-testid="stSelectbox"] [role="group"]:hover,
+.st-key-answer [data-testid="stDateInputField"]:hover,
+.st-key-answer [data-testid="stTextAreaRootElement"]:hover { border-color: var(--field-line); }
+.st-key-answer [data-testid="stTextInputRootElement"]:focus-within,
+.st-key-answer [data-testid="stSelectbox"] [role="group"]:focus-within,
+.st-key-answer [data-testid="stDateInputField"]:focus-within,
+.st-key-answer [data-testid="stTextAreaRootElement"]:focus-within { border-color: var(--cobalt); background: #fff; box-shadow: 0 0 0 1px var(--cobalt); }
+.st-key-details [data-testid="stTextInputRootElement"],
+.st-key-details [data-testid="stSelectbox"] [role="group"],
+.st-key-details [data-testid="stDateInputField"],
+.st-key-details [data-testid="stTextAreaRootElement"],
+.st-key-facts-wordings [data-testid="stMultiSelect"] [role="group"] { background: #fff; border-color: var(--field-line); }
+/* Numbers line up at the right. */
+.st-key-answer input[aria-label^="Amount,"],
+.st-key-answer input[aria-label^="Quantity,"],
+.st-key-answer input[aria-label^="Due (days),"] { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Labels beside their fields, instead of above them */
+.st-key-vendor-fields, .st-key-details-fields { --beside: flex; }
+.st-key-vendor-fields { padding: 4px 0 4px 8px; }
+:is(.st-key-vendor-fields, .st-key-details-fields) :is([data-testid="stTextInput"], [data-testid="stSelectbox"], [data-testid="stDateInput"]) { display: flex; align-items: center; gap: 5px; }
+:is(.st-key-vendor-fields, .st-key-details-fields) :is([data-testid="stTextInput"], [data-testid="stSelectbox"], [data-testid="stDateInput"]) > div { flex: 1; min-width: 0; }
+:is(.st-key-vendor-fields, .st-key-details-fields) [data-testid="stWidgetLabel"] { min-height: 0; margin: 0; flex: none; }
+:is(.st-key-vendor-fields, .st-key-details-fields) [data-testid="stWidgetLabel"] p { font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* The buttons in the panels */
+[class*="st-key-facts-"] :is([data-testid="stBaseButton-tertiary"], [data-testid="stPopoverButton"]) { min-height: 26px; padding: 0 4px; color: var(--tone); font-weight: 600; }
+[class*="st-key-facts-"] :is([data-testid="stBaseButton-tertiary"], [data-testid="stPopoverButton"]) p { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+/* In a narrow window the contract goes below the answer, and the tables keep their columns and
+   scroll sideways. */
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-facts-"]) { min-width: 0; }
+.st-key-facts-price_terms, .st-key-facts-billing_terms { overflow: auto hidden; }
+:is(.st-key-facts-price_terms, .st-key-facts-billing_terms) > * > :is([class*="row-"], [class*="st-key-headings-"]) { min-width: 640px; }
+@media (max-width: 1220px) {
+  [data-testid="stColumn"]:has(.st-key-answer), [data-testid="stColumn"]:has(.st-key-contract) { min-width: 100%; }
+}
+
+/* The contract stays in view, as tall as the window, while the answer scrolls. */
+[data-testid="stLayoutWrapper"]:has(> .st-key-contract) { position: sticky; top: 10px; flex: none; height: calc(100vh - 72px); }
+.st-key-contract { background: #fff; border-radius: 7px; border-top: 5px solid var(--navy); overflow: hidden; height: 100%; }
+.st-key-contract [data-testid="stElementContainer"] { height: auto; }
+.st-key-contract iframe { height: calc(100vh - 77px); }
