@@ -2,6 +2,7 @@
 Logs inputs and outputs so every number in the doc can be traced."""
 
 import logging
+
 import numpy as np
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")

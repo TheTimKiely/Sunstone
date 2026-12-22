@@ -32,19 +32,96 @@ logger = logging.getLogger("sunstone.sample_data")
 # provider, billing account, sub-account id, sub-account name, service, category, region,
 # SKU, consumed unit, list unit price (USD), typical daily quantity, owner tag, AI use case tag
 SAMPLE_SERVICES = [
-    ("AWS", "111111111111", "222222222222", "sunstone-dev", "Amazon EC2", "Compute", "us-east-1",
-     "EC2-t3.medium", "Hours", 0.0416, 48, "platform", None),
-    ("AWS", "111111111111", "222222222222", "sunstone-dev", "Amazon S3", "Storage", "us-east-1",
-     "S3-Standard-Storage", "GB-Mo", 0.023 / 30, 400, None, None),
-    ("AWS", "111111111111", "333333333333", "sunstone-ai", "Amazon Bedrock", "AI and Machine Learning",
-     "us-east-1", "Bedrock-InputTokens", "1K tokens", 0.003, 900, "ai-lab", "invoice-extraction"),
-    ("Google Cloud", "01ABCD-234567-89EFGH", "sunstone-analytics", "sunstone-analytics", "Compute Engine",
-     "Compute", "us-central1", "E2-Standard-2", "Hours", 0.067, 24, "analytics", None),
-    ("Google Cloud", "01ABCD-234567-89EFGH", "sunstone-analytics", "sunstone-analytics", "Cloud Storage",
-     "Storage", "us-central1", "Standard-Storage", "GB-Mo", 0.020 / 30, 250, None, None),
-    ("Google Cloud", "01ABCD-234567-89EFGH", "sunstone-ai", "sunstone-ai", "Vertex AI",
-     "AI and Machine Learning", "us-central1", "Gemini-Input", "1K tokens", 0.00125, 1500, "ai-lab",
-     "cost-question-answering"),
+    (
+        "AWS",
+        "111111111111",
+        "222222222222",
+        "sunstone-dev",
+        "Amazon EC2",
+        "Compute",
+        "us-east-1",
+        "EC2-t3.medium",
+        "Hours",
+        0.0416,
+        48,
+        "platform",
+        None,
+    ),
+    (
+        "AWS",
+        "111111111111",
+        "222222222222",
+        "sunstone-dev",
+        "Amazon S3",
+        "Storage",
+        "us-east-1",
+        "S3-Standard-Storage",
+        "GB-Mo",
+        0.023 / 30,
+        400,
+        None,
+        None,
+    ),
+    (
+        "AWS",
+        "111111111111",
+        "333333333333",
+        "sunstone-ai",
+        "Amazon Bedrock",
+        "AI and Machine Learning",
+        "us-east-1",
+        "Bedrock-InputTokens",
+        "1K tokens",
+        0.003,
+        900,
+        "ai-lab",
+        "invoice-extraction",
+    ),
+    (
+        "Google Cloud",
+        "01ABCD-234567-89EFGH",
+        "sunstone-analytics",
+        "sunstone-analytics",
+        "Compute Engine",
+        "Compute",
+        "us-central1",
+        "E2-Standard-2",
+        "Hours",
+        0.067,
+        24,
+        "analytics",
+        None,
+    ),
+    (
+        "Google Cloud",
+        "01ABCD-234567-89EFGH",
+        "sunstone-analytics",
+        "sunstone-analytics",
+        "Cloud Storage",
+        "Storage",
+        "us-central1",
+        "Standard-Storage",
+        "GB-Mo",
+        0.020 / 30,
+        250,
+        None,
+        None,
+    ),
+    (
+        "Google Cloud",
+        "01ABCD-234567-89EFGH",
+        "sunstone-ai",
+        "sunstone-ai",
+        "Vertex AI",
+        "AI and Machine Learning",
+        "us-central1",
+        "Gemini-Input",
+        "1K tokens",
+        0.00125,
+        1500,
+        "ai-lab",
+        "cost-question-answering",
+    ),
 ]
 
 CREATE_FOCUS_COSTS_SQL = """
@@ -122,8 +199,10 @@ def create_sample_focus_database(database_path: Path = SAMPLE_DATABASE_PATH) -> 
             )
             """
         )
-        connection.executemany("INSERT INTO sample_services VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                               SAMPLE_SERVICES)
+        connection.executemany(
+            "INSERT INTO sample_services VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            SAMPLE_SERVICES,
+        )
         connection.execute(
             CREATE_FOCUS_COSTS_SQL,
             {
@@ -141,11 +220,17 @@ def create_sample_focus_database(database_path: Path = SAMPLE_DATABASE_PATH) -> 
     logger.info(
         "Wrote table focus_costs: %d rows, $%.2f total EffectiveCost, file size %d bytes, "
         "Bedrock spike planted from %s for %d days",
-        row_count, total_cost, database_path.stat().st_size, spike_start, BEDROCK_SPIKE_LENGTH_DAYS,
+        row_count,
+        total_cost,
+        database_path.stat().st_size,
+        spike_start,
+        BEDROCK_SPIKE_LENGTH_DAYS,
     )
     return database_path
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
     create_sample_focus_database()

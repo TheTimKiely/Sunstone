@@ -25,10 +25,11 @@ import logging
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import duckdb
 
@@ -40,7 +41,7 @@ logger = logging.getLogger("sunstone.cost_database")
 PROVIDER_COLUMN_CANDIDATES = ("ServiceProviderName", "ProviderName")
 
 
-class QueryRejected(Exception):
+class QueryRejected(Exception):  # noqa: N818 - the name the server and its guide use
     """A query broke one of the guardrails, so it was never run."""
 
 
@@ -116,7 +117,9 @@ class ReadOnlyCostDatabase:
             )
         connection = duckdb.connect(str(database_path), read_only=True)
         try:
-            connection.execute("SET allowed_directories = ?", [[str(self.settings.data_directory)]])
+            connection.execute(
+                "SET allowed_directories = ?", [[str(self.settings.data_directory)]]
+            )
             connection.execute("SET enable_external_access = false")
             connection.execute("SET lock_configuration = true")
             yield connection
@@ -149,7 +152,9 @@ class ReadOnlyCostDatabase:
         max_rows = self.settings.max_rows_returned
         started = time.perf_counter()
         with self.open_guarded_connection() as connection:
-            time_limit = threading.Timer(self.settings.query_time_limit_seconds, connection.interrupt)
+            time_limit = threading.Timer(
+                self.settings.query_time_limit_seconds, connection.interrupt
+            )
             time_limit.start()
             try:
                 cursor = connection.execute(sql, parameters)
@@ -170,7 +175,10 @@ class ReadOnlyCostDatabase:
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
         logger.debug(
             "Ran query on %s (tables %s): %d rows in %.1f ms",
-            self.settings.database_path, source_tables, len(rows), duration_ms,
+            self.settings.database_path,
+            source_tables,
+            len(rows),
+            duration_ms,
         )
         return QueryResult(
             sql=sql,
@@ -203,13 +211,17 @@ class ReadOnlyCostDatabase:
                     """,
                     [table_name],
                 ).fetchall()
-                row_count = connection.execute(f'SELECT count(*) FROM "{table_name}"').fetchone()[0]
+                row_count = connection.execute(f'SELECT count(*) FROM "{table_name}"').fetchone()[
+                    0
+                ]
                 tables.append(
                     {
                         "table_name": table_name,
                         "table_type": table_type,
                         "row_count": row_count,
-                        "columns": [{"name": name, "type": data_type} for name, data_type in column_rows],
+                        "columns": [
+                            {"name": name, "type": data_type} for name, data_type in column_rows
+                        ],
                     }
                 )
         return tables

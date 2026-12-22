@@ -266,9 +266,7 @@ def test_explain_unknown_use_case(monkeypatch, tables):
     assert conn.queries[0][1] == ("UNKNOWN",)
 
 
-def test_serve_http_stops_within_a_few_seconds_even_with_a_client_connected(
-    monkeypatch, tmp_path
-):
+def test_serve_http_stops_within_a_few_seconds_even_with_a_client_connected(monkeypatch, tmp_path):
     """Claude keeps a connection open, so uvicorn's graceful shutdown must not wait forever:
     Ctrl+C has to stop the server within SHUTDOWN_WAIT_SECONDS, and the console says so."""
     import uvicorn

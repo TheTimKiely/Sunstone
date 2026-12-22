@@ -851,7 +851,7 @@ def build_division_task_records(
                     task for task in planned_tasks if task["task_type_number"] == task_type_number
                 ]
                 for planned_task, is_holdout in zip(
-                    tasks_of_type, draw_holdout_within_block(rng, len(tasks_of_type))
+                    tasks_of_type, draw_holdout_within_block(rng, len(tasks_of_type)), strict=True
                 ):
                     planned_task["assignment_group"] = HOLDOUT if is_holdout else AI_SUPPORTED
 
@@ -1065,7 +1065,7 @@ def build_ai_usage_charges(ai_usage_events: pd.DataFrame, tasks: pd.DataFrame) -
             "Tags": [
                 focus_tags(division=division_id, project=project_id)
                 for division_id, project_id in zip(
-                    daily_charges["division_id"], daily_charges["project_id"]
+                    daily_charges["division_id"], daily_charges["project_id"], strict=True
                 )
             ],
         }
@@ -1150,9 +1150,10 @@ def build_overtime_and_contractor_spend(rng: np.random.Generator) -> pd.DataFram
                 0.0 if month_start < AI_PERIOD_START else AI_PERIOD_RAMP_BY_MONTH[month_number - 6]
             )
 
+            # Called only in this turn of the loop, so it sees this month's levels and ramp.
             def monthly_hours(measure: str) -> float:
-                baseline_level, ai_period_level = levels[measure]
-                expected_hours = baseline_level + (ai_period_level - baseline_level) * ai_ramp
+                baseline_level, ai_period_level = levels[measure]  # noqa: B023
+                expected_hours = baseline_level + (ai_period_level - baseline_level) * ai_ramp  # noqa: B023
                 return expected_hours * rng.normal(1.0, 0.08)
 
             overtime_hours = monthly_hours("overtime_hours")

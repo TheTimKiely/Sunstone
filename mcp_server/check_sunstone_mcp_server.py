@@ -14,7 +14,6 @@ Run create_sample_focus_database.py first if you use the sample database.
 from __future__ import annotations
 
 import asyncio
-import datetime as dt
 import json
 import logging
 import os
@@ -34,7 +33,9 @@ logger = logging.getLogger("sunstone.mcp_check")
 def describe_tool_result(result) -> str:
     """Short, readable summary of a tool result for the console."""
     if result.is_error:
-        return "ERROR -> " + " ".join(block.text for block in result.content if hasattr(block, "text"))
+        return "ERROR -> " + " ".join(
+            block.text for block in result.content if hasattr(block, "text")
+        )
     payload = result.structured_content or json.loads(result.content[0].text)
     if "rows" in payload:
         preview = json.dumps(payload["rows"][:5], default=str)
@@ -46,7 +47,11 @@ async def check_server(database_path: Path) -> None:
     server_parameters = StdioServerParameters(
         command=sys.executable,
         args=[str(SERVER_SCRIPT_PATH)],
-        env={**os.environ, "SUNSTONE_DUCKDB_PATH": str(database_path), "SUNSTONE_SHOW_TRACEBACKS": "true"},
+        env={
+            **os.environ,
+            "SUNSTONE_DUCKDB_PATH": str(database_path),
+            "SUNSTONE_SHOW_TRACEBACKS": "true",
+        },
     )
     logger.info("Starting %s over stdio against %s", SERVER_SCRIPT_PATH, database_path)
 
@@ -55,7 +60,9 @@ async def check_server(database_path: Path) -> None:
         logger.info("Tools offered: %s", [tool.name for tool in tools.tools])
 
         resources = await client.list_resources()
-        logger.info("Resources offered: %s", [str(resource.uri) for resource in resources.resources])
+        logger.info(
+            "Resources offered: %s", [str(resource.uri) for resource in resources.resources]
+        )
         guide = await client.read_resource("sunstone://guides/focus-columns")
         logger.info("Read FOCUS column guide: %d characters", len(guide.contents[0].text))
 
@@ -92,7 +99,11 @@ async def check_server(database_path: Path) -> None:
 
 
 if __name__ == "__main__":
-    SAMPLE_DATABASE_PATH = r'C:\code\FinOps\Sunstone\mcp_server\sample_data\sunstone_sample.duckdb'
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    chosen_database_path = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else SAMPLE_DATABASE_PATH
+    SAMPLE_DATABASE_PATH = r"C:\code\FinOps\Sunstone\mcp_server\sample_data\sunstone_sample.duckdb"
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    chosen_database_path = (
+        Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else SAMPLE_DATABASE_PATH
+    )
     asyncio.run(check_server(chosen_database_path))
