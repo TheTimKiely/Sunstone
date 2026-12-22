@@ -210,7 +210,7 @@ class BillingTerm(ContractFact):
 
     applies_to: str = Field(
         description="Which charges these billing terms cover, as written, such as "
-        "'Platform Fees', 'support fees' or 'all fees'."
+        "'Platform Fees', 'support fees' or 'all hosting charges'."
     )
     billing_frequency: BillingFrequency = Field(
         description="How often the vendor invoices these charges. This is the length of the "
