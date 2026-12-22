@@ -36,6 +36,37 @@
     },
     {
       "field": "applies_to",
+      "wording": "AI Assistant Seats (Standard and Developer)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats (Standard and Developer)' refers to the combined charges for both Standard and Developer AI Assistant Seats, which covers more than just the single category of 'Subscription Fees (AI Assistant Seats)' that only refers to the Standard seats."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats (Standard and Developer)' refers to the combined charges for both Standard and Developer AI Assistant Seats, which covers more than just the 'Subscription Fees (AI Assistant Seats)' reviewed wording that specifically lists only the Standard seats."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "49378cb395bbee0b588c51667c4b160cab66f15fca3d0e9eab23ce9fc3de4dc5",
+      "decided_at_utc": "2026-12-22T21:57:14Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "applies_to",
       "wording": "AI Assistant Seats (Subscription Fees)",
       "same_as": "Subscription Fees (AI Assistant Seats)",
       "judge_answers_differed": false,
@@ -154,6 +185,37 @@
       "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
       "question_sha256": "6e9a4a23000f905ba2f074f9d7d0f3ac87494a8af805ab6d8484ae3d28b7b915",
       "decided_at_utc": "2026-12-21T16:50:24Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "applies_to",
+      "wording": "AI Assistant Seats - Standard, AI Assistant Seats - Developer",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "Subscription Fees (AI Assistant Seats)",
+            "Usage Fees (Model API)"
+          ],
+          "same_as": null,
+          "reason": "The wording 'AI Assistant Seats - Standard, AI Assistant Seats - Developer' refers to both tiers of subscription fees combined, whereas the reviewed wording 'Subscription Fees (AI Assistant Seats)' covers only one tier at a time and does not encompass both variants together."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Usage Fees (Model API)",
+            "Subscription Fees (AI Assistant Seats)"
+          ],
+          "same_as": null,
+          "reason": "The wording to check 'AI Assistant Seats - Standard, AI Assistant Developers' refers to the combined charges for both tiers of AI Assistant Seats, whereas the reviewed wording 'Subscription Fees (AI Assistant Seats)' refers to the general category of fees for these seats without specifying that it covers both specific tiers listed in the check."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "29db4fa9e3c60ebbe287bc62fac5954f6b7f451fb11dec7014a5723575c15e90",
+      "decided_at_utc": "2026-12-22T21:57:50Z",
       "written_by": [
         "claude-haiku-5-5"
       ]
@@ -846,6 +908,45 @@
     },
     {
       "field": "service_name",
+      "wording": "Large model, input tokens (list price)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model, input tokens (list price)' refers to the list price for Large model input tokens, which is a different billing metric than the contracted usage fees for 'Model API - Large model, input tokens' listed in the table."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model, input tokens (list price)' refers to the standard list price for Large model input tokens ($3.50 per 1M), which is a different specific charge than the committed usage fee for Large model input tokens ($3.00 per 1M) listed in the contract's pricing table."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "30d69d90a02711704c4148f20d0589d7126b305234b18318225a2ab5a9ff7e58",
+      "decided_at_utc": "2026-12-22T21:57:18Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
       "wording": "Large model, output tokens",
       "same_as": "Model API - Large model, output tokens",
       "judge_answers_differed": false,
@@ -879,6 +980,45 @@
       "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
       "question_sha256": "391c7c0f3e9c0891fa08c90007cd00724dd02d29c3ee55d35df29759cce1e9c8",
       "decided_at_utc": "2026-12-21T16:49:48Z",
+      "written_by": [
+        "claude-haiku-5-5"
+      ]
+    },
+    {
+      "field": "service_name",
+      "wording": "Large model, output tokens (list price)",
+      "same_as": null,
+      "judge_answers_differed": false,
+      "answers": [
+        {
+          "reviewed_wordings_as_listed": [
+            "AI Assistant Seats - Standard",
+            "AI Assistant Seats - Developer",
+            "Model API - Large model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Small model, output tokens"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model, output tokens (list price)' refers to the list price for Large model output tokens, which is a different billing metric than the actual usage fee charged for 'Model API - Large model, output tokens' listed in the contract."
+        },
+        {
+          "reviewed_wordings_as_listed": [
+            "Model API - Small model, output tokens",
+            "Model API - Small model, input tokens",
+            "Model API - Large model, output tokens",
+            "Model API - Large model, input tokens",
+            "AI Assistant Seats - Developer",
+            "AI Assistant Seats - Standard"
+          ],
+          "same_as": null,
+          "reason": "The wording 'Large model, output tokens (list price)' refers to the list price for Large model output tokens, which is a different charge than the actual usage fee for Large model output tokens listed in section 3."
+        }
+      ],
+      "judge_model": "qwen3.5:9b",
+      "judge_model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+      "question_sha256": "16181decce50ae2847df4662ae2205cbb8cd98375b13064c1c0b77c7cca1c07f",
+      "decided_at_utc": "2026-12-22T21:57:21Z",
       "written_by": [
         "claude-haiku-5-5"
       ]
