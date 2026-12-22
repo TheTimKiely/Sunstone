@@ -31,7 +31,7 @@ from sunstone.metric_core.contract_accuracy import (
 logger = logging.getLogger(__name__)
 
 RUNS_SQL = """
-SELECT eval_run_id, model_id, started_at, stopped_because, outside_trend_because
+SELECT eval_run_id, model_id, started_at, stopped_because, outside_trend_because, repetitions
 FROM sunstone.eval_run
 ORDER BY started_at, eval_run_id
 """
@@ -80,6 +80,7 @@ def read_evaluated_runs(conn: Any) -> list[EvaluatedRun]:
             started_at=row["started_at"],
             stopped_because=row["stopped_because"],
             outside_trend_because=row["outside_trend_because"],
+            repetitions=row["repetitions"],
             extractions=tuple(extractions.get(row["eval_run_id"], ())),
         )
         for row in _rows(conn, RUNS_SQL)
@@ -181,7 +182,12 @@ def _latest_of_each_model(
 def _side_by_side(runs: Sequence[EvaluatedRun], contracts: Sequence[str]) -> Table:
     """One column per run, over the contracts they share, or over each run's own when there are
     none."""
-    columns = [_figures(run, _counted(run, contracts)) for run in runs]
+    counted = [_counted(run, contracts) for run in runs]
+    case_ids = sorted({each.case_id for extractions in counted for each in extractions})
+    columns = [
+        _figures(run, extractions, case_ids)
+        for run, extractions in zip(runs, counted, strict=True)
+    ]
     return Table(
         ("", *(run.model_id for run in runs)),
         tuple((label, *(figures[label] for figures in columns)) for label in columns[0]),
@@ -192,7 +198,11 @@ def _counted(run: EvaluatedRun, contracts: Sequence[str]) -> tuple[StoredExtract
     return run.of_contracts(contracts) if contracts else run.extractions
 
 
-def _figures(run: EvaluatedRun, extractions: Sequence[StoredExtraction]) -> dict[str, str]:
+def _figures(
+    run: EvaluatedRun, extractions: Sequence[StoredExtraction], case_ids: Sequence[str]
+) -> dict[str, str]:
+    """One run's column. case_ids are the contracts of every column, so that all have the same
+    rows."""
     scored = [each for each in extractions if each.is_scored]
     fields = [field for each in scored for field in each.field_scores]
     results = [field["result"] for field in fields]
@@ -205,10 +215,18 @@ def _figures(run: EvaluatedRun, extractions: Sequence[StoredExtraction]) -> dict
         known = [value for value in values if value is not None]
         return f"{Decimal(sum(known)) / len(known):,.{places}f}" if known else "not reported"
 
+    def total(counts: Sequence[int | None]) -> str:
+        known = [count for count in counts if count is not None]
+        return f"{sum(known):,}" if known else "not reported"
+
+    def fully_correct(of: Sequence[StoredExtraction]) -> str:
+        return f"{sum(each.is_fully_correct for each in of)} of {len(of)}"
+
     figures = {
         "Run": run.run_id,
         "Started": _day_and_time(run.started_at),
         "Contracts": ", ".join(sorted({each.case_id for each in extractions})) or "none",
+        "Repetitions per contract": str(run.repetitions),
         "Extractions scored": str(len(scored)),
         "Fields correct": _share([(each.correct_fields, each.fields) for each in scored]),
     }
@@ -217,7 +235,7 @@ def _figures(run: EvaluatedRun, extractions: Sequence[StoredExtraction]) -> dict
         figures[f"- {field_type.value.replace('_', ' ')}"] = _percent(
             Decimal(of_type.count("correct")) / len(of_type) if of_type else None
         )
-    return figures | {
+    figures |= {
         "Fields correct when first scored": _share([each.when_run for each in scored]),
         "Fields correct by exact wording": _share([each.exact_wording for each in scored]),
         "Fields wrong / missing / extra": " / ".join(
@@ -225,7 +243,12 @@ def _figures(run: EvaluatedRun, extractions: Sequence[StoredExtraction]) -> dict
         ),
         "Names and units the judge decided": str(decided_by.count("judge")),
         "Names and units you decided": str(decided_by.count("reviewer")),
-        "Extractions fully correct": f"{sum(e.is_fully_correct for e in scored)} of {len(scored)}",
+        "Extractions fully correct": fully_correct(scored),
+    }
+    for case_id in case_ids:
+        of_case = [each for each in scored if each.case_id == case_id]
+        figures[f"- {case_id}"] = fully_correct(of_case) if of_case else "none scored"
+    return figures | {
         "Refused after the last attempt": f"{refused} of {len(scored)}",
         "Cut off or declined": str(cut_off_or_declined),
         "Failed calls and packets too long (not scored)": str(not_scored),
@@ -233,6 +256,13 @@ def _figures(run: EvaluatedRun, extractions: Sequence[StoredExtraction]) -> dict
         "Mean seconds per extraction": mean([each.model_seconds for each in scored], 1),
         "Mean input tokens per extraction": mean([each.input_tokens for each in scored], 0),
         "Mean output tokens per extraction": mean([each.output_tokens for each in scored], 0),
+        "Total tokens, input / output": " / ".join(
+            total(counts)
+            for counts in (
+                [each.input_tokens for each in extractions],
+                [each.output_tokens for each in extractions],
+            )
+        ),
         "API cost (calculated)": _usd(calculated_cost_usd(extractions)),
         "Cost per fully correct extraction": _usd(
             cost_per_fully_correct_extraction_usd(extractions)

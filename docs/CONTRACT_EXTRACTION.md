@@ -155,8 +155,8 @@ are added.
 ## Read and edit the reviewed answers
 
 The reviewed answer editor shows any case in `evals/contract_extraction/` as a page: the facts
-as fields, beside the contract with the chosen fact's quotes highlighted. It runs only on this
-computer, and no model fills anything in.
+as fields, beside the contract with the chosen fact's quotes highlighted. The page runs only on
+this computer. A model can write the first draft of an answer; you correct it and approve it.
 
 ```powershell
 scripts\run_reviewed_answer_editor.bat
@@ -164,8 +164,19 @@ scripts\run_reviewed_answer_editor.bat
 
 Then open http://127.0.0.1:8508.
 
-- **A case with no answer yet** shows its contract and a **Start the answer** button. The button
-  saves an empty answer for you to fill in.
+- **A case with no answer yet**, or a blank one, shows a list of models and a **Draft the answer**
+  button. The list is what the Claude API and your Ollama server have at that moment. The button
+  runs the same extraction as `sunstone contract extract` (`extract_contract`) with the model you
+  choose. A Claude model sends the contract to the Claude API and is charged to your account; a
+  model on your Ollama server has no API cost. **Fill it in by hand** starts a blank answer.
+- **A draft is saved as not reviewed**, and every evaluation skips the case until you mark it as
+  reviewed. An answer with anything in it is never replaced by a draft.
+- **`answer_draft.json`**, in the case's folder, keeps the model's name, the time, the line of the
+  contract each quote was found on, and the draft as the model wrote it. Your corrections do not
+  change it, so comparing it with `expected_extraction.json` shows what you corrected.
+- **Choose a fact** to see where it was read from: its quotes, each with its document, page and
+  line, and the same words highlighted in the contract. In a Markdown or text file the line is
+  the file's own; in a PDF it is a line of the page's text.
 - **An edit is saved to `expected_extraction.json`** when you leave the field or press Enter.
   Only the edited lines of the file change.
 - **An edit that breaks a rule is not saved.** A window gives the rule and how the edit breaks
@@ -195,6 +206,52 @@ sunstone contract evaluate evals\contract_extraction --model qwen --case CASE-00
 `--dry-run` checks the cases and shows the number of calls and the estimated cost, and calls no
 model. The models, repetitions, cost limit and prices are in `config.toml` under
 `[contract_evaluation]`; `config.example.toml` explains each one.
+
+### Add a test case
+
+A test case is a folder in `evals\contract_extraction\` with a contract, its description
+(`case.toml`) and its reviewed answer (`expected_extraction.json`).
+
+1. Copy the `TEMPLATE` folder to `CASE-NNN-short-name`, with the next free number.
+2. Put the contract in the folder: a PDF with text in it, or a Markdown or text file. Leave the
+   contract as it is from then on. When a contract file changes, earlier answers to it leave the
+   list of runs.
+3. Fill in `case.toml`: `id` (the `CASE-NNN` part), `title`, `what_it_tests`, `source` (say so if
+   the contract is fictional) and `packet_files`, the contract's files in reading order.
+4. In the [reviewed answer editor](#read-and-edit-the-reviewed-answers), choose a model and
+   **Draft the answer**. Check each fact against its highlighted quote and correct what is wrong.
+   Then read the contract for prices and terms the model left out, because nothing on the page
+   points to those. **Mark as reviewed** when it is right. Prefer a model you are not measuring:
+   a mistake it makes in both the draft and the evaluation would count as correct.
+5. Check that the instructions sent to the models do not give away the new answer. If this test
+   fails, change the example in the instructions, never the reviewed answer:
+
+   ```powershell
+   pytest tests\test_contract_prompts_hold_no_reviewed_answers.py
+   ```
+
+6. Check that the case is ready. This calls no model, and lists each case that would be skipped
+   with the reason:
+
+   ```powershell
+   sunstone contract evaluate evals\contract_extraction --model qwen --dry-run
+   ```
+
+### Run it from PyCharm
+
+Three Run configurations cover the work, each with the repository as its working directory:
+
+| Configuration | Type | Module or target | Parameters |
+| --- | --- | --- | --- |
+| Evaluate contract extraction | Python | module `sunstone` | `contract evaluate evals\contract_extraction --model claude --repetitions 3` |
+| Accuracy report | Python | module `sunstone` | `contract eval-report` |
+| Scorer tests | pytest | `tests\test_contract_evaluation_scoring.py` | none |
+
+In the first two, set the environment variable `SUNSTONE_INSTALL_DIR` to the folder of the
+install whose database holds the runs. The first one calls the Claude API, which costs money: add
+`--dry-run` to see the estimate first, or use `--model qwen`.
+
+### How answers are scored
 
 **Both models get the same treatment**: the same instructions, schema, packet, rules, quote
 check and three attempts. One thing differs. The Claude API shows the model the schema, with
@@ -252,11 +309,13 @@ which reads the contract and says which reviewed name or unit, if any, the wordi
 | Fields correct, by exact wording | The same, when a name or unit counts only if worded as in the reviewed answer. A list item whose name is worded differently may then pair with no reviewed item, so all its fields count as missing and as extra |
 | Names and units the judge decided | Names and units worded differently from the reviewed item they were paired with, which the judge settled: how many it called the same, how many different. A name it matched to nothing often leaves its whole item unpaired; those fields count as extra, not here |
 | Names and units you decided | Fields settled by your accepted and rejected wordings in `case.toml` |
-| Fully correct | Extractions with every field correct |
+| Repetitions per contract | How many times the run was set to read each contract |
+| Extractions fully correct | Extractions with every field correct, out of those scored. The lines under it give the same for each contract, so you can see whether a model reads a contract right every time or only sometimes |
 | Refused | The answer still broke a rule after three attempts. Every field counts as missing |
 | Cut off or declined | The answer reached the token limit, or the model would not answer. Also scored as missing |
 | Calls failed, packets too long | The model was never measured, so these are not scored |
 | Judge | The judge model and its exact build, and how many wordings it decided for the first time in this run. The rest came from `judge_decisions.json` |
+| Total tokens, input / output | Every token the model's server reported for the run, refused answers included. Input counts new tokens and those written to or read from the prompt cache |
 | API cost | Tokens times the price table: a calculated cost, not a billed one. Refused extractions count. A model on your network has none, and its hardware and power are not counted |
 
 **The cost limit.** A run whose estimate is over `maximum_cost_usd` makes no calls. During a
@@ -307,7 +366,53 @@ Storing a run twice changes nothing. A run is refused when its results file has 
 its rows do not add up to the totals in its `run.json`. Evaluation runs do not enter any spend or
 value figure.
 
-**Tracing one figure back to its contract.** This query starts at one extraction's score and
+### Trace one figure back to its contract
+
+These steps follow **Fields correct** from the report to the contract file. Replace `<run id>`
+with the run's ID from the report. The queries only read; run them in the database of the install
+that stored the run. Paths starting with `data\` are in that install's folder.
+
+**1. The report's figure.** Note the percentage and the two counts beside it:
+
+```powershell
+sunstone contract eval-report --run <run id>
+```
+
+**2. The run**, one row in `sunstone.eval_run`: the exact model, its settings, and the code that
+ran.
+
+```sql
+SELECT eval_run_id, model_id, model_settings, status, case_count, repetitions,
+       ontology_version, git_commit, git_has_uncommitted_changes
+FROM sunstone.eval_run
+WHERE eval_run_id = '<run id>';
+```
+
+**3. The scores**, one row in `sunstone.fact_evaluation` for each contract and repetition. The
+last row adds them up, and matches the report's two counts. (The report leaves out answers with a
+`not_comparable_because`, unless it has no others to show.)
+
+```sql
+SELECT case_id, repetition, outcome,
+       sum(correct_fields) AS correct_fields,
+       sum(fields) AS fields
+FROM sunstone.fact_evaluation
+WHERE eval_run_id = '<run id>' AND not_comparable_because IS NULL
+GROUP BY GROUPING SETS ((case_id, repetition, outcome), ())
+ORDER BY case_id, repetition;
+```
+
+This lists the fields one answer got wrong, with both values:
+
+```sql
+SELECT field ->> 'field' AS field, field ->> 'result' AS result,
+       field ->> 'reviewed_value' AS reviewed_value, field ->> 'model_value' AS model_value
+FROM sunstone.fact_evaluation, jsonb_array_elements(field_scores) AS field
+WHERE eval_run_id = '<run id>' AND case_id = 'CASE-001' AND repetition = 1
+  AND field ->> 'result' <> 'correct';
+```
+
+**4. The steps behind one score.** This query starts at one extraction's score and
 follows each step to the ones it was made from: the score, the extraction, then each call to the
 model and the judge. Every step carries the SHA-256 of the contract files, which
 `Get-FileHash <case folder>\order_form.md` gives for the file itself.
@@ -329,6 +434,34 @@ FROM steps ORDER BY event_time_utc;
 `score_event_id` starts at the current score instead, whose event also names the rulings and
 judge decisions it used, by SHA-256. Runs made before December 21, 2026 recorded no steps of
 their own, so their trail starts at the load.
+
+**5. The model's raw replies**, one line for each attempt in the run's `responses.jsonl`. The
+provenance events do not hold a reply's ID, so match them by contract and repetition: the
+attempts are in the same order as that repetition's calls to the model in step 4.
+
+```powershell
+$run = "data\local\evals\contract_extraction\<run id>"
+Get-Content "$run\responses.jsonl" -Encoding UTF8 | ConvertFrom-Json |
+    Where-Object { $_.case_id -eq "CASE-001" -and $_.repetition -eq 1 } |
+    ForEach-Object { $_ | ConvertTo-Json -Depth 20 }
+```
+
+To check that the file has not changed since the run, compare its SHA-256 with the one in
+`run.json`:
+
+```powershell
+(Get-FileHash "$run\responses.jsonl").Hash
+(Get-Content "$run\run.json" -Raw -Encoding UTF8 | ConvertFrom-Json).files."responses.jsonl".sha256
+```
+
+**6. The contract file.** Its SHA-256 is the `contract_sha256` of every step in 4. PowerShell
+prints it in capitals; the letters and digits are the same.
+
+```powershell
+(Get-FileHash evals\contract_extraction\CASE-001-seat-pricing\order_form.md).Hash
+```
+
+### What is saved, and what the figures do not prove
 
 **What is saved in files**, in `data/local/evals/contract_extraction/<run id>/`, which is not
 committed:

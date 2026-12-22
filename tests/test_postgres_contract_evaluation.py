@@ -380,6 +380,7 @@ def test_the_report_shows_the_latest_run_and_one_line_per_run(conn, cases_folder
     assert trend.index(first.run_id) < trend.index(second.run_id)
     assert f"{outside.run_id} (claude-haiku-5-5, 100.0%): its prompt had answers" in trend
     assert "| Fields correct | 100.0% (66 of 66) |" in one_run
+    assert "| Repetitions per contract | 1 |" in one_run
     assert second.run_id not in one_run
 
 

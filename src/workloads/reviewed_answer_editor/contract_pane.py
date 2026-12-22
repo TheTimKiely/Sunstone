@@ -8,17 +8,11 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from sunstone.contract_extraction import ContractDocumentText, comparable
+from sunstone.contract_extraction import ContractDocumentText, find_quote
 
 # Marks around highlighted text, from Unicode's private use area, until the text is HTML.
 START, END = "\ue000", "\ue001"
 TABLE_LINE = re.compile(r"^\s*\|?[\s:|-]+\|[\s:|-]*$")  # |---|---|
-# The characters a quote may write differently from the page (contract_extraction.comparable).
-SAME_CHARACTER_PATTERNS = {
-    "'": "['\u2018\u2019]",
-    '"': '["\u201c\u201d]',
-    "-": "[-\u2013\u2014]",
-}
 STYLE = """
 body { margin: 0; padding: 0 14px 14px; color: #101c36; background: #fff;
        font: 13.5px/1.5 "Segoe UI", sans-serif; }
@@ -130,16 +124,10 @@ def _with_marks(page: str, quotes: Sequence[str]) -> str:
     """The page's text with a mark at each end of every highlighted stretch."""
     highlighted = [False] * len(page)
     for quote in quotes:
-        words = comparable(quote).split()
-        if not words:
-            continue
-        pattern = r"[\s|]+".join(
-            "".join(SAME_CHARACTER_PATTERNS.get(letter, re.escape(letter)) for letter in word)
-            for word in words
-        )
-        found = re.search(pattern, page)
-        if found:
-            highlighted[found.start() : found.end()] = [True] * (found.end() - found.start())
+        place = find_quote(page, quote)
+        if place:
+            start, end = place
+            highlighted[start:end] = [True] * (end - start)
     result = []
     before = False
     for letter, now in zip(page, highlighted, strict=True):

@@ -1,9 +1,10 @@
 """Edit a case's reviewed answer (expected_extraction.json) and its review (case.toml).
 
-For the reviewed answer editor (src/workloads/reviewed_answer_editor/), where a person makes
-every change. Nothing here writes an answer of its own, and no model output comes near it: a new
-answer starts empty (start_answer).
+For the reviewed answer editor (src/workloads/reviewed_answer_editor/). A new answer starts as a
+model's draft (answer_draft.py), or empty (start_answer), and a person corrects it. Only a person
+marks it as reviewed.
 
+- An answer with anything in it is never replaced by a draft (fill_in_answer).
 - An edit that breaks a rule is not saved (RulesBrokenError). A file that already breaks rules
   can still be repaired step by step: an edit is refused only for a problem it adds.
 - A file changed by another program since it was opened is never overwritten (CaseChangedError).
@@ -102,6 +103,33 @@ def has_answer(folder: Path) -> bool:
     return (folder / REVIEWED_ANSWER_FILE).exists()
 
 
+def is_blank_answer(folder: Path) -> bool:
+    """Whether the case's answer file is as start_answer writes it, with nothing filled in."""
+    try:
+        return json.loads((folder / REVIEWED_ANSWER_FILE).read_bytes()) == EMPTY_ANSWER
+    except ValueError:
+        return False  # not JSON, so something was written in it
+
+
+def check_can_be_filled_in(folder: Path) -> None:
+    """Raise CaseChangedError when the case's answer has something in it."""
+    if has_answer(folder) and not is_blank_answer(folder):
+        raise CaseChangedError(f"{folder.name} already has an answer, so it was kept.")
+
+
+def fill_in_answer(folder: Path, answer: dict[str, Any]) -> None:
+    """Save a draft as the answer of a case that has none, or a blank one, not reviewed."""
+    check_can_be_filled_in(folder)
+    description = read_case_description(folder)
+    if description.reviewed_by or description.reviewed_on:
+        # The review was of an answer that is gone. It is cleared before the draft is saved, so a
+        # draft never counts as reviewed.
+        path = folder / DESCRIPTION_FILE
+        replace_file(path, with_review(path.read_bytes().decode("utf-8"), "", None))
+        logger.info("Cleared the review in %s, because its answer is a new draft.", folder)
+    replace_file(folder / REVIEWED_ANSWER_FILE, as_answer_file(answer))
+
+
 def read_case_contract(
     folder: Path,
 ) -> tuple[CaseDescription, tuple[ContractDocumentText, ...]]:
@@ -120,7 +148,7 @@ def start_answer(folder: Path) -> OpenedCase:
     """Write an empty answer for a person to fill in, and open the case. Raises
     CaseChangedError when the case already has an answer, which is never replaced."""
     path = folder / REVIEWED_ANSWER_FILE
-    content = _as_json(EMPTY_ANSWER).encode("utf-8")
+    content = as_answer_file(EMPTY_ANSWER).encode("utf-8")
     try:
         with path.open("xb") as file:  # "x" fails if the file exists
             file.write(content)
@@ -182,7 +210,7 @@ def save_answer(case: OpenedCase, new_answer: dict[str, Any]) -> OpenedCase:
     if case.description.reviewed_by or case.description.reviewed_on:
         _write_description(case, with_review(_description_text(case), "", None))
         logger.info("Cleared the review in %s, because its answer changed.", case.folder)
-    _write(case.folder / REVIEWED_ANSWER_FILE, _as_json(new_answer))
+    replace_file(case.folder / REVIEWED_ANSWER_FILE, as_answer_file(new_answer))
     return open_case(case.folder)
 
 
@@ -254,7 +282,8 @@ def _check_unchanged(case: OpenedCase) -> None:
             )
 
 
-def _as_json(answer: dict[str, Any]) -> str:
+def as_answer_file(answer: dict[str, Any]) -> str:
+    """JSON as the case's files are written: indented by two spaces."""
     return json.dumps(answer, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -263,10 +292,11 @@ def _description_text(case: OpenedCase) -> str:
 
 
 def _write_description(case: OpenedCase, text: str) -> None:
-    _write(case.folder / DESCRIPTION_FILE, text)
+    replace_file(case.folder / DESCRIPTION_FILE, text)
 
 
-def _write(path: Path, text: str) -> None:
+def replace_file(path: Path, text: str) -> None:
+    """Write a whole file in one step, so it is never left half written."""
     content = text.encode("utf-8")
     being_written = path.with_name(f".{path.name}.saving")
     try:
@@ -275,7 +305,7 @@ def _write(path: Path, text: str) -> None:
     finally:
         being_written.unlink(missing_ok=True)
     logger.info(
-        "Saved an edit from the reviewed answer editor to %s (%s; SHA-256 %s).",
+        "Saved %s from the reviewed answer editor (%s; SHA-256 %s).",
         path,
         human_size(len(content)),
         hashlib.sha256(content).hexdigest()[:12],

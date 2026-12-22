@@ -3,8 +3,10 @@
 A case is a folder, such as evals/contract_extraction/CASE-001-seat-pricing/, holding
 
 - the packet files, sent to the model and never edited;
-- expected_extraction.json, the reviewed answer. A person writes it. Nothing here writes or
-  corrects it, and it is never filled in from a model's output;
+- expected_extraction.json, the reviewed answer. A person writes it, or corrects a model's draft
+  of it (answer_draft.py). Either way it counts only once a person has marked it as reviewed.
+  Nothing here writes or corrects it;
+- answer_draft.json, when a model drafted the answer: the model and its draft;
 - case.toml, which describes the case (CaseDescription).
 
 A case that is invalid, or that nobody has reviewed, is reported and skipped, never scored. The
@@ -41,6 +43,7 @@ logger = logging.getLogger(__name__)
 CASE_FOLDER_PATTERN = "CASE-*"
 DESCRIPTION_FILE = "case.toml"
 REVIEWED_ANSWER_FILE = "expected_extraction.json"
+DRAFT_FILE = "answer_draft.json"  # a model's first draft of the answer (answer_draft.py)
 JUDGE_DECISIONS_FILE = "judge_decisions.json"  # written by evaluation runs (judge_decisions.py)
 
 
@@ -227,7 +230,7 @@ def packet_paths_of(folder: Path, packet_files: list[str]) -> tuple[Path, ...]:
             raise InvalidCaseError(
                 f"packet file {name!r} must be a file name in the case's folder"
             )
-        if name in (DESCRIPTION_FILE, REVIEWED_ANSWER_FILE):
+        if name in (DESCRIPTION_FILE, REVIEWED_ANSWER_FILE, DRAFT_FILE):
             raise InvalidCaseError(f"{name} is in packet_files, so it would be sent to the model")
     return tuple(file_in(folder, name) for name in packet_files)
 

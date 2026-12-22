@@ -11,10 +11,22 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("pydantic")
+pytest.importorskip("anthropic")
 
+import streamlit as st  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
+from sunstone import config  # noqa: E402
 from sunstone.config import REPO_ROOT  # noqa: E402
+from sunstone.contract_evaluation import answer_draft  # noqa: E402
+from sunstone.contract_evaluation.answer_draft import (  # noqa: E402
+    AvailableModels,
+    DraftingModel,
+    ModelHost,
+)
+from sunstone.contract_evaluation.reviewed_answer_file import start_answer  # noqa: E402
+from sunstone.ollama_client import ModelServerError  # noqa: E402
+from sunstone.structured_answers import ModelReply, StopReason, TokenCounts  # noqa: E402
 
 EDITOR_FOLDER = REPO_ROOT / "src" / "workloads" / "reviewed_answer_editor"
 SAMPLE_CASE = REPO_ROOT / "evals" / "contract_extraction" / "CASE-001-seat-pricing"
@@ -32,6 +44,8 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     monkeypatch.setattr(sys, "argv", ["editor", "--cases", str(copy.parent)])
     monkeypatch.setenv("SUNSTONE_LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("SUNSTONE_PROVENANCE_EVENTS_PATH", str(tmp_path / "events.jsonl"))
+    st.cache_data.clear()  # the models found for another test
     monkeypatch.syspath_prepend(str(EDITOR_FOLDER))
     return copy
 
@@ -61,6 +75,14 @@ def click(app: AppTest, label: str) -> None:
 
 def page_text(app: AppTest) -> str:
     return "\n".join(element.value for element in [*app.markdown, *app.text, *app.error])
+
+
+def captions(app: AppTest) -> str:
+    return "\n".join(caption.value for caption in app.caption)
+
+
+def statuses(app: AppTest) -> str:
+    return "\n".join(element.proto.body for element in app.get("html"))
 
 
 def test_every_field_shows_what_the_file_says(folder: Path):
@@ -160,17 +182,103 @@ def test_a_case_that_cannot_be_opened_says_why_and_others_still_open(folder: Pat
     assert field(app, "Vendor").value
 
 
-def test_an_answer_can_be_started_for_a_case_that_has_none(folder: Path):
+OPUS = DraftingModel("claude-opus-5-6", ModelHost.CLAUDE_API)
+QWEN = DraftingModel("qwen3.5:9b", ModelHost.OLLAMA, is_measured=True)
+
+
+@pytest.fixture
+def drafted_by(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Offers two models, and stands in for the model chosen: it answers with the sample case's
+    facts. Returns the names of the models asked."""
+    asked = []
+    facts = (SAMPLE_CASE / "expected_extraction.json").read_text(encoding="utf-8")
+
+    class StandInModel:
+        api_name = "a stand-in"
+
+        def __init__(self, model: str) -> None:
+            self.model = model
+
+        def ask(self, **question) -> ModelReply:
+            asked.append(self.model)
+            return ModelReply(facts, self.model, StopReason.FINISHED, TokenCounts(1, 0, 0, 1), {})
+
+    monkeypatch.setattr(config, "load_contract_evaluation_settings", lambda: None)
+    monkeypatch.setattr(
+        answer_draft, "available_models", lambda settings: AvailableModels((OPUS, QWEN), ())
+    )
+    monkeypatch.setattr(
+        answer_draft, "model_client", lambda model, settings: StandInModel(model.name)
+    )
+    return asked
+
+
+def test_the_chosen_model_drafts_the_answer(folder: Path, drafted_by: list[str]):
     (folder / "expected_extraction.json").unlink()
     app = run_editor()
     assert "has no reviewed answer yet" in page_text(app)
-    assert not (folder / "expected_extraction.json").exists()  # only the button makes one
+    assert not (folder / "expected_extraction.json").exists()  # only a button makes one
 
-    click(app, "Start the answer")
+    field(app, "Model", "selectbox").select(QWEN.name).run()
+    assert "one of the two models you evaluate" in captions(app)
+    click(app, "Draft the answer")
+
+    assert drafted_by == ["qwen3.5:9b"]
+    answer = saved_answer(folder)
+    assert field(app, "Vendor").value == answer["service_provider_name"]
+    assert field(app, "Amount, price 1").value == "40.00"
+    assert "Drafted by qwen3.5:9b" in statuses(app)
+    assert "Not reviewed" in statuses(app)
+
+
+def test_the_chosen_fact_says_which_line_it_was_read_from(folder: Path):
+    app = run_editor()
+    lines = (folder / "order_form.md").read_text(encoding="utf-8").splitlines()
+    quote = saved_answer(folder)["price_terms"][0]["evidence"][0]["quote"]
+    assert f"Line {lines.index(quote) + 1}" in captions(app)
+
+
+def test_a_blank_answer_can_still_be_drafted(folder: Path, drafted_by: list[str]):
+    (folder / "expected_extraction.json").unlink()
+    start_answer(folder)
+    app = run_editor()
+
+    click(app, "Draft the answer")
+
+    assert drafted_by == ["claude-opus-5-6"]
+    assert field(app, "Amount, price 1").value == "40.00"
+    assert "Line " in captions(app)  # the first price is open, with where it was read from
+    assert not [button for button in app.button if button.label == "Draft the answer"]
+
+
+def test_a_draft_that_fails_says_why_and_can_be_tried_again(
+    folder: Path, drafted_by: list[str], monkeypatch: pytest.MonkeyPatch
+):
+    (folder / "expected_extraction.json").unlink()
+
+    def fails(*arguments):
+        raise ModelServerError("the server did not answer")
+
+    monkeypatch.setattr(answer_draft, "draft_answer", fails)
+    app = run_editor()
+    click(app, "Draft the answer")
+
+    assert "the server did not answer" in page_text(app)
+    assert not (folder / "expected_extraction.json").exists()
+    (button,) = [button for button in app.button if button.label == "Draft the answer"]
+    assert not button.disabled
+
+
+def test_an_answer_can_be_filled_in_by_hand(folder: Path, drafted_by: list[str]):
+    (folder / "expected_extraction.json").unlink()
+    app = run_editor()
+
+    click(app, "Fill it in by hand")
     assert saved_answer(folder)["price_terms"] == []
     field(app, "Vendor").input("Example AI Vendor").run()
     assert not app.exception
     assert saved_answer(folder)["service_provider_name"] == "Example AI Vendor"
+    assert drafted_by == []
 
 
 def test_a_case_with_no_answer_and_no_contract_says_what_is_missing(folder: Path):

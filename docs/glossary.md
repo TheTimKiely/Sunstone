@@ -173,6 +173,12 @@ services that support AI (billed cost), and three kinds of staff time on AI (sta
 Each amount belongs to exactly one category, and each category has one cost type. Not the same
 as a cost type, nor as FOCUS's `ChargeCategory`. Code: `total_cost_of_ai.COST_CATEGORIES`.
 
+**Cost per fully correct extraction**
+The calculated cost of every contract extraction in an evaluation run, refused and failed ones
+included, divided by the number with every field correct. Not available when none is fully
+correct or when a cost is unknown. Never a billed amount. Code:
+`contract_accuracy.cost_per_fully_correct_extraction_usd`.
+
 **Credit**
 Money a provider gives back, such as free-tier or promotional credits. In FOCUS
 a credit is its own row with `ChargeCategory` `Credit` and negative amounts, so
@@ -251,6 +257,12 @@ must show its SQL, the rows it left out, and the records behind each figure. See
 A column a provider adds to its FOCUS export beyond the specification, named
 with the prefix `x_` (for example AWS's `x_ServiceCode`). Sunstone keeps them.
 
+**Field accuracy**
+How much of a contract an AI model reads correctly: correct fields divided by all fields
+(correct, wrong, missing and extra). A name or unit is correct when it means the reviewed one,
+whatever its words. The report calls it Fields correct. Metric: `contract_field_accuracy`; code:
+`contract_accuracy.field_accuracy`.
+
 **File generation (`file_generation` event)**
 The provenance event for a file Sunstone made itself rather than downloaded: each week of the
 example company. It records the company seed, the week, and the checksums of the simulation's
@@ -281,6 +293,10 @@ language.
 The edition of the FOCUS specification a file follows (1.0 to 1.4). Column names
 and rules can change between versions, so every download records its version.
 Google Cloud's export follows 1.2; Sunstone's AWS export uses 1.2.
+
+**Fully correct**
+A contract extraction with every field correct. One wrong, missing or extra field is enough to
+make it not fully correct. Code: `contract_accuracy.MeasuredExtraction.is_fully_correct`.
 
 **Google Cloud billing export to BigQuery**
 The Google Cloud feature that writes billing data to a BigQuery table. Its FOCUS
@@ -430,11 +446,23 @@ loaded for a billing month matches what the provider's billing console or
 invoice shows. `sunstone billing check` prints `BilledCost` per currency for that
 comparison.
 
+**Refusal rate**
+The share of scored contract extractions that Sunstone refused, because the model's answer still
+broke a rule after the last attempt. A model that declines to answer is counted separately, under
+Cut off or declined. The report shows the two counts, such as 1 of 3. Code:
+`evaluation_run.RunSummary.refusal_rate`.
+
 **Result ID**
 The ID on every answer from the MCP server: the tool, its inputs with periods resolved to dates
 and names to IDs, and the data snapshot, plus a check. The same question on the same data
 always gets the same ID, so `trace_result` can rebuild where the answer came from without
 anything being stored. Code: `services.result_ids`.
+
+**Reviewed answer**
+The correct facts for one contract, which a model's answer is scored against. A model may draft
+it, but it counts only after a person has checked it, corrected it and marked it as reviewed. It
+is never changed so that a model's answer passes. The draft and its model: `answer_draft.json`.
+File: `expected_extraction.json` in the contract's folder in `evals/contract_extraction/`.
 
 **Savings minus the total cost of AI**
 The dashboard's question 3, for each use case since AI started: staff time saved plus other

@@ -159,3 +159,17 @@ def test_preparing_names_the_models_there_are_when_the_configured_one_is_missing
 
     with pytest.raises(ValueError, match="llama3.1:8b"):
         client_for(server).prepare()
+
+
+def test_the_models_installed_are_listed_without_those_that_cannot_write_an_answer():
+    server = StandInOllama(
+        tags={
+            "models": [
+                {"name": "qwen3.5:9b", "capabilities": ["completion", "tools"]},
+                {"name": "embeddings:1b", "capabilities": ["embedding"]},
+                {"name": "from-an-older-server:8b"},
+            ]
+        }
+    )
+
+    assert client_for(server).installed_models() == ["from-an-older-server:8b", "qwen3.5:9b"]

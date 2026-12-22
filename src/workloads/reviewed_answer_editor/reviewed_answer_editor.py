@@ -1,5 +1,5 @@
 """Reviewed answer editor: read and edit a contract evaluation case's expected_extraction.json
-beside the contract it was read from.
+beside the contract it was read from. A model you choose can write the first draft of an answer.
 
 Run it with scripts/run_reviewed_answer_editor.bat, or:
     streamlit run src/workloads/reviewed_answer_editor/reviewed_answer_editor.py \
@@ -9,7 +9,8 @@ Each edit is saved to the file as soon as the field is left. An edit that breaks
 saved: a window says which rule and why, and the field goes back to its saved value. Fields that
 depend on each other, such as an amount and its quote, can be changed together in one edit. The
 rules and the saving are in sunstone.contract_evaluation (answer_rules.py and
-reviewed_answer_file.py); this file is only the page, and style.css is how it looks.
+reviewed_answer_file.py), and the drafting in answer_draft.py; this file is only the page, and
+style.css is how it looks.
 """
 
 from __future__ import annotations
@@ -28,7 +29,9 @@ import streamlit as st
 from contract_pane import contract_html
 from streamlit.delta_generator import DeltaGenerator
 
-from sunstone.config import REPO_ROOT, Settings
+from sunstone.config import REPO_ROOT, Settings, load_contract_evaluation_settings
+from sunstone.contract_evaluation import answer_draft
+from sunstone.contract_evaluation.answer_draft import AvailableModels, DraftingModel, ModelHost
 from sunstone.contract_evaluation.answer_rules import BrokenRule, broken_rules
 from sunstone.contract_evaluation.cases import (
     CASE_FOLDER_PATTERN,
@@ -42,6 +45,7 @@ from sunstone.contract_evaluation.reviewed_answer_file import (
     OpenedCase,
     RulesBrokenError,
     has_answer,
+    is_blank_answer,
     mark_reviewed,
     open_case,
     read_case_contract,
@@ -53,9 +57,11 @@ from sunstone.contract_evaluation.reviewed_answer_file import (
     with_value,
 )
 from sunstone.contract_evaluation.scoring import AcceptedWording, normalized_wording
-from sunstone.contract_extraction import ContractDocumentText
+from sunstone.contract_extraction import ContractDocumentText, lines_of_quote
 from sunstone.contract_ontology import BillingFrequency, KeyTerm, PriceBasis, PriceType
 from sunstone.logging_setup import configure_logging
+from sunstone.provenance import ProvenanceRun
+from sunstone.structured_answers import DEFAULT_MODEL
 
 logger = logging.getLogger("reviewed_answer_editor")
 
@@ -276,6 +282,10 @@ def review_marked(name_key: str) -> None:
         state.refused = RefusedEdit(refused.broken_rules, None, None)
 
 
+def draft_requested(folder: Path, model: DraftingModel) -> None:
+    state.draft_request = (folder, model)
+
+
 def answer_started(folder: Path) -> None:
     try:
         start_answer(folder)
@@ -428,6 +438,21 @@ def show_quote_fields(
         label_visibility="collapsed",
         **options,
     )
+    if in_row and quote and (line := line_in_contract(case, quote)):
+        place_column.caption(line)
+
+
+def line_in_contract(case: OpenedCase, quote: dict[str, Any]) -> str | None:
+    """Where a quote is on its page, such as Line 23. None when it is not on the page; the page
+    lists the broken rule."""
+    for document in case.documents:
+        page = quote["page"]
+        if document.document_file == quote["document_file"] and page <= len(document.pages):
+            lines = lines_of_quote(document.pages[page - 1], quote["quote"])
+            if lines:
+                first, last = lines
+                return f"Line {first}" if first == last else f"Lines {first} to {last}"
+    return None
 
 
 def show_remove(path: AnswerPath, what: str, *, icon_only: bool = False) -> None:
@@ -642,6 +667,8 @@ def show_heading(folders: dict[str, Path]) -> None:
             show_status(
                 f"Saved {state.saved_at:%I:%M:%S %p}" if state.saved_at else "No changes yet"
             )
+            if state.draft:
+                show_status(f"Drafted by {state.draft.model}")
             if case.is_reviewed:
                 reviewed = case.description
                 show_status(
@@ -843,21 +870,118 @@ def show_accepted_wordings(case: OpenedCase) -> None:
             )
 
 
+@st.cache_data(ttl=60, show_spinner="Looking for models")
+def models_to_draft_with() -> AvailableModels:
+    """The models on the servers now. Kept for a minute, so that each click does not ask again."""
+    try:
+        settings = load_contract_evaluation_settings()
+    except (FileNotFoundError, ValueError) as error:
+        logger.warning("Could not read the models' settings.", exc_info=True)
+        return AvailableModels((), (str(error),))
+    return answer_draft.available_models(settings)
+
+
+def show_draft_controls(folder: Path) -> tuple[DraftingModel, DeltaGenerator] | None:
+    """The choice of a model and the button that has it draft the answer. Returns the model when
+    a draft was asked for, and where to show that it is being made."""
+    # Taken once, so a draft that is interrupted is not made, and paid for, a second time.
+    request, state.draft_request = state.draft_request, None
+    drafting = request is not None and request[0] == folder
+    found = models_to_draft_with()
+    for problem in found.problems:
+        st.text(problem)
+    if found.models:
+        models = {model.name: model for model in found.models}
+        names = list(models)
+        name = st.selectbox(
+            "Model",
+            names,
+            # The model that `sunstone contract extract` uses, unless another is chosen.
+            index=names.index(DEFAULT_MODEL) if DEFAULT_MODEL in models else 0,
+            format_func=lambda name: f"{name} ({where_it_runs(models[name])})",
+            key="drafting_model",
+            disabled=drafting,
+        )
+        model = models[name]
+        st.button(
+            "Draft the answer",
+            type="primary",
+            disabled=drafting,
+            on_click=draft_requested,
+            args=(folder, model),
+        )
+        st.caption(
+            "The model reads the contract and fills in the answer, with a quote for each fact. "
+            "Correct what is wrong, then mark it as reviewed. "
+            + (
+                "The Claude API charges your account for this."
+                if model.host is ModelHost.CLAUDE_API
+                else "This has no API cost, and can take several minutes."
+            )
+        )
+        if model.is_measured:
+            st.caption(
+                f":material/warning: {name} is one of the two models you evaluate. A mistake of "
+                "its own that you miss here would later count as a right answer."
+            )
+    progress = st.empty()
+    return (request[1], progress) if drafting else None
+
+
+def where_it_runs(model: DraftingModel) -> str:
+    return "Claude API" if model.host is ModelHost.CLAUDE_API else "your Ollama server"
+
+
+def make_draft(folder: Path, model: DraftingModel, progress: DeltaGenerator) -> None:
+    """Have the model draft the answer, then show it, or why there is none."""
+    with progress, st.spinner(f"{model.name} is reading the contract", show_time=True):
+        try:
+            settings = load_contract_evaluation_settings()
+            answer_draft.draft_answer(
+                folder,
+                model,
+                answer_draft.model_client(model, settings),
+                ProvenanceRun.start(Settings.from_env().provenance_events_path),
+            )
+            select(("price_terms", 0))  # show at once where the first price was read from
+        except answer_draft.DRAFTING_ERRORS as error:
+            logger.exception("%s did not draft the answer of %s.", model.name, folder)
+            state.draft_error = (model.name, str(error))
+        except CaseChangedError as error:
+            state.notice = str(error)
+    st.rerun()
+
+
+def show_notice() -> None:
+    if state.notice:
+        st.warning(state.notice)
+        state.notice = None
+    if state.draft_error:
+        model_name, why = state.draft_error
+        with st.container(border=True):
+            st.error(f"{model_name} did not draft the answer. Nothing was saved.")
+            st.text(why)  # shown as written: "$" and "*" are not formatting
+        state.draft_error = None
+
+
 def show_case_without_answer(
     folder: Path, description: CaseDescription, documents: Sequence[ContractDocumentText]
 ) -> None:
-    """The contract, and the button that starts an empty answer for the reviewer to fill in."""
+    """The contract, and the ways to start its answer: a model's draft, or by hand."""
     start_column, contract_column = st.columns([1, 1.8], gap="medium")
     with start_column:
+        show_notice()
         st.write("This contract has no reviewed answer yet.")
         st.caption("What it tests")
         st.text(description.what_it_tests)
         st.caption("Where it is from")
         st.text(description.source)
-        st.button("Start the answer", type="primary", on_click=answer_started, args=(folder,))
-        st.caption("Saves an empty answer for you to fill in from the contract.")
+        to_draft = show_draft_controls(folder)
+        st.button("Fill it in by hand", type="tertiary", on_click=answer_started, args=(folder,))
     with contract_column, st.container(key="contract", gap=None):
         st.iframe(contract_html(documents, []), height=800, alt="The contract")
+    if to_draft:
+        make_draft(folder, *to_draft)
 
 
 def show_contract(case: OpenedCase) -> None:
@@ -893,6 +1017,7 @@ def open_shown_case(folder: Path) -> None:
     if state.case is None or on_disk.file_sha256 != state.case.file_sha256:
         state.case = on_disk
         show_saved_values()
+    state.draft = answer_draft.read_draft(folder)
     if not selection_exists(state.case):
         state.selected = None
 
@@ -916,6 +1041,9 @@ for name, initial in {
     "refused": None,
     "together": None,
     "notice": None,
+    "draft": None,
+    "draft_request": None,
+    "draft_error": None,
 }.items():
     state.setdefault(name, initial)
 
@@ -945,10 +1073,13 @@ except InvalidCaseError as error:
     st.stop()
 
 show_heading(case_folders)
-if state.notice:
-    st.warning(state.notice)
-    state.notice = None
+show_notice()
 answer_column, contract_column = st.columns([1.8, 1], gap="small")
+to_draft = None
+if is_blank_answer(state.folder):
+    with answer_column, st.container(border=True):
+        st.write("This answer is blank.")
+        to_draft = show_draft_controls(state.folder)
 with answer_column, st.container(key="answer", gap="xsmall"):
     already_broken = broken_rules(
         state.case.answer, state.case.documents, state.case.description.accepted_wordings
@@ -978,6 +1109,9 @@ with answer_column, st.container(key="answer", gap="xsmall"):
     show_accepted_wordings(state.case)
 with contract_column:
     show_contract(state.case)
+
+if to_draft:
+    make_draft(state.folder, *to_draft)
 
 # Only one window can be open. It stays until it is closed or its changes are saved.
 if state.refused:

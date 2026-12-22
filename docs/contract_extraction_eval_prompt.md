@@ -31,6 +31,8 @@ Read `docs/CONTRACT_EXTRACTION.md`, `docs/FINDINGS.md`, `docs/ARCHITECTURE.md`, 
 
 `expected_extraction.json` files are human-reviewed answer keys. Never create or edit one, never fill one from model output, and never "fix" one so that a model's answer passes. You may create the folder template and the `case.toml` for a case I name. I will write every reviewed answer myself.
 
+Changed on 2026-12-21: in the reviewed answer editor, a model I choose may draft an answer with the production extraction. The draft stays unreviewed until I have corrected it and marked it as reviewed, and the model's name is kept in `answer_draft.json`. The rest of this section still holds.
+
 ## Phase 0: investigate and plan (then stop)
 
 Find out, and report:

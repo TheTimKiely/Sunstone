@@ -83,6 +83,12 @@ SAME_CHARACTER = str.maketrans(
     }
 )
 WHITESPACE = re.compile(r"\s+")
+# The same characters as patterns: what a page may have where a quote has the one spelling.
+SAME_CHARACTER_PATTERNS = {
+    "'": "['\u2018\u2019]",
+    '"': '["\u201c\u201d]',
+    "-": "[-\u2013\u2014]",
+}
 
 
 @dataclass(frozen=True)
@@ -188,6 +194,29 @@ def comparable(text: str) -> str:
     """Text with its quotation marks, dashes, table separators and spacing made uniform, so a
     quote matches its page however the PDF's text broke the lines."""
     return WHITESPACE.sub(" ", text.translate(SAME_CHARACTER)).strip()
+
+
+def find_quote(page: str, quote: str) -> tuple[int, int] | None:
+    """Where a quote starts and ends in its page's text, or None. It is found wherever
+    comparable() makes the two equal, however the page breaks the line."""
+    words = comparable(quote).split()
+    if not words:
+        return None
+    pattern = r"[\s|]+".join(
+        "".join(SAME_CHARACTER_PATTERNS.get(letter, re.escape(letter)) for letter in word)
+        for word in words
+    )
+    found = re.search(pattern, page)
+    return found.span() if found else None
+
+
+def lines_of_quote(page: str, quote: str) -> tuple[int, int] | None:
+    """The first and last line of the page's text that a quote is on, counted from 1, or None."""
+    place = find_quote(page, quote)
+    if place is None:
+        return None
+    start, end = place
+    return page.count("\n", 0, start) + 1, page.count("\n", 0, end) + 1
 
 
 def quotes_not_in_the_documents(

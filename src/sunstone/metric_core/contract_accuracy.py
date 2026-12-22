@@ -48,6 +48,7 @@ class EvaluatedRun:
     started_at: datetime
     stopped_because: str | None  # None: the run finished
     outside_trend_because: str | None  # a person's reason to leave it out of the trend
+    repetitions: int  # how many times the run was set to read each contract
     extractions: tuple[MeasuredExtraction, ...]
 
     def of_contracts(self, case_ids: Sequence[str]) -> tuple[MeasuredExtraction, ...]:

@@ -40,6 +40,7 @@ def run(run_id: str, hour: int, *extractions: MeasuredExtraction, **changes) -> 
         "started_at": datetime(2026, 12, 21, hour, tzinfo=UTC),
         "stopped_because": None,
         "outside_trend_because": None,
+        "repetitions": 1,
         "extractions": extractions,
     }
     return EvaluatedRun(**(values | changes))

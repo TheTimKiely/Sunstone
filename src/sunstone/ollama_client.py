@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 # A long answer on a home computer can take minutes, and the first call also loads the model.
 REPLY_TIMEOUT_SECONDS = 900
+LIST_TIMEOUT_SECONDS = 10  # a list of models needs no model, so it comes at once
 PROMPT_TOO_LONG = "exceed_context_size_error"  # the error type in the server's refusal
 SCHEMA_INSTRUCTIONS = (
     "Answer with one JSON object that follows this JSON Schema. Each field's description says "
@@ -99,6 +100,16 @@ class OllamaAnswerClient:
             "server_version": server_version,
         }
 
+    def installed_models(self) -> list[str]:
+        """The names of the models on the server that can write an answer, in name order."""
+        models = self._send("tags", timeout=LIST_TIMEOUT_SECONDS)["models"]
+        return sorted(
+            model["name"]
+            for model in models
+            # An older server does not say what a model can do, so its models are all listed.
+            if "completion" in model.get("capabilities", ["completion"])
+        )
+
     def ask(
         self,
         *,
@@ -141,7 +152,12 @@ class OllamaAnswerClient:
             raw_reply=reply,
         )
 
-    def _send(self, operation: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _send(
+        self,
+        operation: str,
+        body: dict[str, Any] | None = None,
+        timeout: float = REPLY_TIMEOUT_SECONDS,
+    ) -> dict[str, Any]:
         """Call one operation of the server's API: a POST when there is a body, else a GET."""
         url = f"{self.base_url}/api/{operation}"
         request = urllib.request.Request(
@@ -150,7 +166,7 @@ class OllamaAnswerClient:
             headers={"Content-Type": "application/json"},
         )
         try:
-            with self._opener(request, timeout=REPLY_TIMEOUT_SECONDS) as response:
+            with self._opener(request, timeout=timeout) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as err:
             detail = err.read().decode("utf-8", errors="replace")
