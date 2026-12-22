@@ -59,7 +59,7 @@ def explorer(company_settings, monkeypatch: pytest.MonkeyPatch):
     """Runs a page of the explorer, reading the disposable database."""
 
     @contextmanager
-    def connect():
+    def connect(settings=None):  # always the disposable database, whatever is asked for
         with psycopg.connect(company_settings.database_url) as conn:
             yield conn
 
