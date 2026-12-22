@@ -95,6 +95,7 @@ class StandInModel:
             model=self.model,
             stop_reason=StopReason.FINISHED,
             tokens=TokenCounts(input=1000, cache_write=0, cache_read=0, output=200),
+            raw_reply={},
         )
 
 
