@@ -20,6 +20,7 @@ from uuid import UUID
 import contracts_in_words as words
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
+from streamlit.elements.lib.mutable_popover_container import PopoverContainer
 
 from sunstone import db, extraction_models, stored_contracts
 from sunstone.config import Settings, load_contract_reading_server
@@ -76,6 +77,7 @@ def provenance_run() -> ProvenanceRun:
 def do(action: Callable[[Any], None]) -> bool:
     """Do one thing to the stored contracts. When it can't be done, the page says why, and shows
     the contract as it is now."""
+    state.contracts_actions += 1
     try:
         with connection() as conn:
             action(conn)
@@ -285,7 +287,7 @@ def show_top(contract: StoredContract, facts: FactsVersion | None) -> None:
                 st.button(
                     "Read it again", on_click=lambda: state.update(contracts_read_again=True)
                 )
-            with st.popover("Add an amendment"):
+            with pop_up("Add an amendment"):
                 show_file_chooser(
                     "Files that change or add to this contract",
                     "Add to this contract",
@@ -329,10 +331,16 @@ def show_top(contract: StoredContract, facts: FactsVersion | None) -> None:
         st.caption(files)
 
 
+def pop_up(label: str) -> PopoverContainer:
+    """A button that opens a small window. After each action it is a new one, closed: otherwise
+    Streamlit can keep it open as whichever pop-up now has its place, such as "Discard changes"."""
+    return st.popover(label, key=f"pop-up-{label}-{state.contracts_actions}", on_change="rerun")
+
+
 def show_confirmed_button(
     label: str, question: str, on_click: Callable[..., None], *args: object
 ) -> None:
-    with st.popover(label):
+    with pop_up(label):
         st.write(question)
         st.button(label, key=f"confirm-{label}", type="primary", on_click=on_click, args=args)
 
@@ -501,6 +509,7 @@ for name, initial in {
     "contracts_revision": None,
     "contracts_approver": "",
     "contracts_uploads": 0,
+    "contracts_actions": 0,
 }.items():
     state.setdefault(name, initial)
 if "contracts_open" not in state:

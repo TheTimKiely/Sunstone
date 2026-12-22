@@ -291,6 +291,17 @@ def test_a_new_service_name_is_asked_about(approved, model):
     assert "It stays in force" not in text_of(approved)
 
 
+def test_a_pop_up_is_closed_after_its_action(approved):
+    def pop_ups() -> set[str]:
+        return {pop_up.proto.popover.id for pop_up in approved.get("popover")}
+
+    before = pop_ups()
+
+    add(approved, AMENDMENT_UPLOAD, button="Add to this contract")
+
+    assert before and pop_ups() and not before & pop_ups()  # none carries over, so none is open
+
+
 def test_a_name_already_answered_is_not_asked_about_again(approved, model):
     add(approved, AMENDMENT_UPLOAD, button="Add to this contract")
     model.answer = amended_facts(old_price_last_day=None)
