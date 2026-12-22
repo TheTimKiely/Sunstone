@@ -259,8 +259,9 @@ The example company gains a week of data every week: `scripts\advance_example_co
 runs `sunstone example advance`, and a Windows scheduled task can run it every Monday morning
 (see [the weekly simulation plan](docs/weekly_synthetic_data_plan.md)).
 
-It has five pages: **Summary** (the five answers, one sentence and one chart each),
-**Spend**, **Use cases**, **Sales and renewals**, and **How we worked this out** (the rules in
+It has six pages: **Summary** (the five answers, one sentence and one chart each),
+**Spend**, **Use cases**, **Sales and renewals**, **Contracts** (what your vendors' contracts say
+you pay, read by a model and approved by you), and **How we worked this out** (the rules in
 plain words, data status, allocation coverage, and where each table's data came from). Only
 Spend has filters; the other pages cover the whole company since AI started. Every chart says
 which cost type, months and providers it covers. See [the dashboard guide](docs/DASHBOARD.md).

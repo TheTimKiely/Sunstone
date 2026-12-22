@@ -8,8 +8,9 @@ Sunstone's dashboard answers five plain questions about the company's AI, in thi
 4. Has it saved real money yet?
 5. Is it helping sales and keeping customers?
 
-Each answer is one sentence, worked out by one rule. It reads only PostgreSQL; nothing on a page
-is read from a file. The words it uses (piece of work, comparison group, hours saved, how sure
+Each answer is one sentence, worked out by one rule. A sixth page, **Contracts**, holds what your
+vendors' contracts say you pay. The dashboard reads only PostgreSQL; nothing on a page is read
+from a file. Contracts is also the only page that saves anything. The words it uses (piece of work, comparison group, hours saved, how sure
 and the rest) mean the same everywhere, and each has an entry in [the glossary](glossary.md).
 
 ## Start it
@@ -38,6 +39,7 @@ The code is in `src/workloads/metrics_dashboard/`:
 - `ai_value_dashboard.py` sets up the pages;
 - `app_pages/` holds one file per page, and each page only lays out its answers;
 - `answers.py` puts the rules' results together and words them;
+- `contracts_in_words.py` words the Contracts page's answers;
 - `dashboard_data.py` reads the data and caches it.
 
 The rules themselves are in `src/sunstone/metric_core/`, where the MCP server uses them too:
@@ -54,10 +56,11 @@ The rules themselves are in `src/sunstone/metric_core/`, where the MCP server us
 | **Spend** | 1, in detail | AI spend by team or project, where clicking a bar drills down: with AI only, into that team's or project's total cost of AI by cost category; with cloud and AI, into what the bar is made of (AI seats, AI model usage, cloud services that support AI, other cloud, billed cost); the total cost of AI by team and by use case, each split by cost category, with a chart by team; AI and other cloud spend by month and provider; spend by service; cloud services that support AI. Cost basis for the bill views: billed cost, or usage before credits |
 | **Use cases** | 2 and 3, in detail | One row per use case: pieces of work with and without AI, hours saved, staff time saved, other savings, AI spend, the total cost of AI, savings minus the total cost of AI, the verdict and how sure. Choosing a row shows that use case in words, its cost per piece of work by month, with AI and without, and its total cost of AI by cost category |
 | **Sales and renewals** | 5, in detail | Renewals and deals won: each group's size and rate, the extra customers or deals, a year of their margin, the range of the answer, and how each outcome is shared between the use cases that fed it |
+| **Contracts** | None | How many contracts are approved and which ends next; one row per contract, with its status, end date and who checked it. Opening one shows its facts beside its text. See [Contracts](#contracts) |
 | **How we worked this out** | None | Every rule in plain words; the total cost of AI by cost category, with where each comes from and how a use case gets it; the AI seat split by AI requests next to an equal split; for a billing month, its data status, cost by provider and charge category, usage before credits by service, Bedrock calls and tokens, and allocation coverage; where each table's data came from; each table with the SQL that reads it |
 
-Every chart and table states its cost type, its months and its providers. Each page except
-How we worked this out has an expander with the SQL that read its data, which you can run
+Every chart and table of spend or value states its cost type, its months and its providers. Each
+page except Contracts and How we worked this out has an expander with the SQL that read its data, which you can run
 yourself; Spend, Use cases and Sales and renewals also show the rows behind them. How we
 worked this out shows every table with its SQL.
 
@@ -70,6 +73,42 @@ page.
 
 **Only the Spend page has filters:** months, teams (divisions) and providers. They keep
 their choices when you leave the page and come back.
+
+## Contracts
+
+A model reads a contract, and a person approves it. Only an approved contract counts.
+
+1. **Add contract:** choose its files (PDF with text, `.md` or `.txt`). They are saved in this
+   install's `data\raw\contracts\<contract id>\` and its database. Nothing is sent to a model yet.
+2. **Read the contract:** choose a model. Beside each one, the page says whether the contract is
+   sent to the Claude API, which charges your account, or stays on your own server.
+3. **Check it:** each fact is beside the contract, with its words highlighted. Correct what is wrong.
+   An edit that breaks a rule is refused, with the reason.
+4. **Approve** with your name. The prices are then written to `sunstone.contract_price`, each with
+   the days it applies.
+
+| To | Do this |
+| --- | --- |
+| Correct an approved contract | **Change**, then approve it again |
+| Add an amendment | **Add an amendment**, have the contract read again, then approve it. If a service has two prices on one day, the page says which dates to enter |
+| Go back to the approved contract | **Discard changes** |
+| Delete a contract added by mistake | **Remove**. Only a contract that was never approved can be removed |
+
+The approved contract stays in force until its changes are approved, and every approved version is
+kept. If an amendment uses a new name for a service, the page asks whether it is one the contract
+already prices.
+
+**Set it up, for each install:**
+
+- Run `sunstone db init`, then restart the dashboard. Until then, the page says the tables are missing.
+- To read contracts, set `ANTHROPIC_API_KEY` in the install's `.env`, or add `[contract_reading]`
+  to its `config.toml` for a model on your own server, as `config.example.toml` shows. Without
+  either, contracts can be viewed but not read.
+
+The dashboard has no logins: the name on an approval is what the person typed.
+
+Contract prices are stored, but the dashboard does not compare them with your bills yet. That is
+step 4 in [the contracts plan](contracts_page_plan.md).
 
 ## The rules, in short
 
@@ -142,5 +181,7 @@ data to bring it up to date.
   to the bill, their total cost of AI to the whole total, the charts to the sentences).
 - `tests/test_postgres_company_tables.py`: every figure is identical whether the company's
   tables come from its files or from PostgreSQL.
+- `tests/test_postgres_contracts_page.py`: adding, reading, checking, approving and amending a
+  contract on a disposable database, with a stand-in for the model.
 - `tests/test_postgres_ai_value_explorer.py`: every page runs against a disposable database,
   shows only the filters it reads, and names its cost type, months and providers.

@@ -8,8 +8,8 @@ The dashboard answers five plain questions about the company's AI, in this order
 4. Has it saved real money yet?
 5. Is it helping sales and keeping customers?
 
-The **Summary** page answers each one in a sentence, with one chart. The other four pages show
-the detail behind those sentences. This guide covers how to read each answer, how to explain
+The **Summary** page answers each one in a sentence, with one chart. Four more pages show
+the detail behind those sentences, and **Contracts** holds what your vendors' contracts say you pay. This guide covers how to read each answer, how to explain
 the whole dashboard in two minutes, and a path for learning how each number is made.
 
 **One caution first.** Almost everything you see is the example company: a made-up company of
@@ -193,6 +193,13 @@ Then say what each verdict points to:
   month, and its total cost of AI by cost category.
 - **Sales and renewals:** question 5 in full. It shows each group's size and rate, the range,
   the dollars, and how each outcome is shared between the use cases behind it.
+- **Contracts:** which contracts you have, when each ends, and what each says you pay.
+  - The sentence at the top counts only approved contracts, and names the next one to end.
+  - **Not read yet** means no model has read it. **Needs your check** means a model has, and nobody
+    has approved it. **Approved with changes waiting** means the approved version still applies.
+  - Open a contract to see each fact beside the words it came from.
+  - There is no total of contract values: contracts differ in length, currency and what they cover.
+  - It does not say yet whether a bill matches its contract.
 - **How we worked this out:** every rule in plain words, and two ways to split the AI seats.
   It also shows where the data comes from:
   - each billing month's data status;

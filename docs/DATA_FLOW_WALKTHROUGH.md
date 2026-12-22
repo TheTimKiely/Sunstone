@@ -198,8 +198,9 @@ started with:
 scripts\run_ai_value_explorer.bat
 ```
 
-1. `src/workloads/metrics_dashboard/ai_value_dashboard.py` sets up the five pages in
-   `app_pages/`: Summary, Spend, Use cases, Sales and renewals, and How we worked this out.
+1. `src/workloads/metrics_dashboard/ai_value_dashboard.py` sets up the six pages in
+   `app_pages/`: Summary, Spend, Use cases, Sales and renewals, Contracts, and How we worked this
+   out.
 2. `dashboard_data.load_company_tables` reads every table the calculations use through
    `sunstone.company_tables.read_company_tables`: one read-only `SELECT` per table, each
    shown on its page under "SQL behind this view". The bill comes from the view

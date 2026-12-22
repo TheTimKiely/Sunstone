@@ -149,12 +149,22 @@ billed, so a commitment sets a floor on what can be saved. FOCUS columns:
 `ContractCommitmentPeriodStart`, `ContractCommitmentPeriodEnd`; table:
 `sunstone.focus_contract_commitment`. Contract extraction does not read commitments yet.
 
+**Contract, approved**
+A contract whose facts a person has checked and approved on the dashboard's Contracts page. Only
+approved facts have rows in `sunstone.contract_price`. Until then they are a draft. Code:
+`stored_contracts.py`; guide: `docs/DASHBOARD.md`, "Contracts".
+
 **Contract extraction (contract ontology)**
 The contract period, billing terms and price per service of a vendor contract packet, read by
-the Claude API and accepted only when they obey the contract ontology and every quote is on
+an AI model and accepted only when they obey the contract ontology and every quote is on
 the page it names. Command: `sunstone contract
 extract`; code: `contract_ontology.py`, `contract_extraction.py`; guide:
 `docs/CONTRACT_EXTRACTION.md`.
+
+**Contract line (`contract_line`)**
+One thing a contract prices, such as large-model output tokens. It keeps its ID when its price
+changes, so its old and new prices stay together. When an amendment uses a new name, a person says
+whether it is the same line. Table: `sunstone.contract_line`; prices: `sunstone.contract_price`.
 
 **Contracted cost (`ContractedCost`)**
 The cost at prices negotiated with the provider, after negotiated discounts.

@@ -6,6 +6,10 @@ of each service. The answer must obey the **contract ontology**, the classes, al
 and rules in `src/sunstone/contract_ontology.py`. An answer that still breaks a rule after
 three tries is refused, never returned.
 
+**For your company's own contracts, use the dashboard's Contracts page**
+([Contracts](DASHBOARD.md#contracts)). It reads them in the same way, then lets you correct, approve
+and store them. This guide covers the command, the rules behind both, and measuring accuracy.
+
 The ontology is kept small on purpose. "Parts to add when they are needed" below lists what
 the renewal review in `info_extraction/` would add later.
 
@@ -524,8 +528,8 @@ Each is a class or a few fields in `contract_ontology.py`, with its rules, a key
 | Charge frequency | FOCUS `ChargeFrequency` (one-time, recurring, usage-based) | Telling a setup fee from a yearly one |
 | Commitments | Minimum spend or minimum quantity over a period (the FOCUS contract commitment columns) | What cannot be cut before renewal |
 | Renewal and notice | Automatic or not, notice period and unit, limits on cuts and on price rises | When notice is due, and what can change at renewal |
-| Amendments and conflicts | IDs on each fact, and which fact a later document replaced | Packets with amendments |
-| Documents and contract ID | Each document's kind and date, and FOCUS `ContractId` | Linking a contract to billing data |
+| Conflicts between documents | Which fact a later document replaced | Showing what an amendment changed. A changed price needs none of this: each price has its own first and last day |
+| Documents and contract ID | Each document's kind and date, and FOCUS `ContractId` | Telling an order form from its amendment. Stored contracts have their own ID (`sunstone.vendor_contract`) |
 
 ## Next steps
 

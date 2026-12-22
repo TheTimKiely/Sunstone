@@ -297,12 +297,12 @@ Each phase is one commit, and leaves everything working.
 
 | Phase | What | Done when |
 |---|---|---|
-| 0 | Get GitHub's checks running again (section 10) | The run is green, with the database tests included |
-| 1 | Price dates in the ontology, if you agree to decision 1 | The CASE-001 answer is still valid unchanged. Accuracy is measured again, because the instructions changed |
-| 2 | Move the shared code. Nothing behaves differently | The editor's 15 tests and the 16 drafting tests pass, with only their imports and patched names changed |
-| 3 | The tables and `stored_contracts.py` | The database tests below pass on GitHub |
-| 4 | The Contracts page | The page tests pass, and a live try works on Kestrel with the fictional order form and its amendment |
-| 5 | Guides: `DASHBOARD.md`, `HOW_TO_READ_THE_DASHBOARD.md`, `CONTRACT_EXTRACTION.md`, the glossary | They match what was built |
+| 0 (done) | Get GitHub's checks running again (section 10) | The run is green, with the database tests included |
+| 1 (done) | Price dates in the ontology, if you agree to decision 1 | The CASE-001 answer is still valid unchanged. Accuracy is measured again, because the instructions changed |
+| 2 (done) | Move the shared code. Nothing behaves differently | The editor's 15 tests and the 16 drafting tests pass, with only their imports and patched names changed |
+| 3 (done) | The tables and `stored_contracts.py` | The database tests below pass on GitHub |
+| 4 (done) | The Contracts page | The page tests pass, and a live try works on Kestrel with the fictional order form and its amendment |
+| 5 (done) | Guides: `DASHBOARD.md`, `HOW_TO_READ_THE_DASHBOARD.md`, `CONTRACT_EXTRACTION.md`, the glossary | They match what was built |
 
 ### Tests, written first
 
@@ -367,6 +367,9 @@ answers, logins, and reading scanned PDFs.
 - Section 3's test ran on Kestrel's database in a read-only session, with the contract lines, prices
   and matches typed into the query instead of stored.
 - PostgreSQL parsed the table definitions and found no syntax errors.
-- The tables have **not** been created anywhere, so their rules are untested. Phase 3 does that
-  first.
+- The tables' rules are tested on GitHub's PostgreSQL, and the tables exist on Kestrel. OnRamp does
+  not have them yet.
+- On Kestrel, Claude read the fictional order form and its amendment, and both were approved on the
+  page. Section 3's test on those stored prices gave the same $294.17. Only the match between bill
+  descriptions and contract lines was typed into the query: step 4 stores it.
 - Not tested: a real contract against a real bill.
