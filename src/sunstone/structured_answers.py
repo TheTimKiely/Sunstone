@@ -239,6 +239,7 @@ def ask_for_structured_answer(
     model: str = DEFAULT_MODEL,
     answer_client: StructuredAnswerClient | None = None,
     on_attempt: Callable[[AnswerAttempt], None] | None = None,
+    log_problems: bool = True,
 ) -> StructuredAnswer[AnswerShape]:
     """Ask for an answer_shape, check it, and send problems back until it obeys.
 
@@ -250,7 +251,8 @@ def ask_for_structured_answer(
     Claude answers by default: claude_client is an anthropic.Anthropic client (tests pass a
     stand-in) and model the Claude model. answer_client replaces both with another client.
     on_attempt is called after every reply, so a caller can keep the attempts, and their
-    tokens, even when the answer is refused.
+    tokens, even when the answer is refused. log_problems=False logs only how many rules an
+    answer broke, because the problems can quote the material.
     """
     if answer_client is None:
         import anthropic  # the optional "ai" dependency, needed only from here
@@ -336,12 +338,12 @@ def ask_for_structured_answer(
             )
 
         logger.warning(
-            "Attempt %d: the %s broke %d rule(s)%s:\n%s",
+            "Attempt %d: the %s broke %d rule(s)%s%s",
             attempt,
             answer_name,
             len(problems),
             "; sending them back to the model" if attempt < MAXIMUM_ATTEMPTS else "",
-            "\n".join(f"- {problem}" for problem in problems),
+            ":\n" + "\n".join(f"- {problem}" for problem in problems) if log_problems else ".",
         )
         messages += [
             ChatMessage("assistant", reply.text),

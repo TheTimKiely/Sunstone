@@ -54,6 +54,8 @@ BILLING_PERIOD_PATTERN = re.compile(r"\d{4}-(0[1-9]|1[0-2])")  # a billing month
 # company's figures leave these events out: they are about how well a model reads contracts, and
 # no spend or value figure comes from them.
 EVALUATION_SOURCE_SYSTEM = "sunstone-eval:contract_extraction"
+# The SourceSystem in every event of a company's own contracts (stored_contracts.py).
+CONTRACT_SOURCE_SYSTEM = "sunstone-contract"
 NOT_AN_EVALUATION_EVENT_SQL = (
     f"request_parameters ->> 'SourceSystem' IS DISTINCT FROM '{EVALUATION_SOURCE_SYSTEM}'"
 )
@@ -191,6 +193,7 @@ PROVIDER_BY_SOURCE_SYSTEM_PREFIX = {
     "openai-": "openai",
     "sunstone-example:": "sunstone",  # `sunstone example load` (example_company.py)
     EVALUATION_SOURCE_SYSTEM: "sunstone",  # contract_evaluation/stored_runs.py
+    CONTRACT_SOURCE_SYSTEM: "sunstone",  # stored_contracts.py
 }
 # The events that can have written a file the loader reads: a download, a transformation, or
 # a generation by Sunstone itself.

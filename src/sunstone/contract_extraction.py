@@ -266,7 +266,25 @@ def extract_contract(
     another model instead, and on_attempt is called after each reply
     (structured_answers.ask_for_structured_answer).
     """
-    documents = read_contract_packet(paths)
+    return extract_from_documents(
+        read_contract_packet(paths),
+        claude_client=claude_client,
+        model=model,
+        answer_client=answer_client,
+        on_attempt=on_attempt,
+    )
+
+
+def extract_from_documents(
+    documents: Sequence[ContractDocumentText],
+    claude_client: Any | None = None,
+    model: str = DEFAULT_MODEL,
+    answer_client: StructuredAnswerClient | None = None,
+    on_attempt: Callable[[AnswerAttempt], None] | None = None,
+    log_problems: bool = True,
+) -> ContractExtractionRecord:
+    """extract_contract, for documents already read. log_problems=False keeps the broken rules
+    of a refused answer out of the log, because they can quote the contract."""
     reply = ask_for_structured_answer(
         ContractExtraction,
         system_prompt=SYSTEM_PROMPT,
@@ -279,6 +297,7 @@ def extract_contract(
         model=model,
         answer_client=answer_client,
         on_attempt=on_attempt,
+        log_problems=log_problems,
     )
     extraction = reply.answer
     logger.info(

@@ -155,6 +155,17 @@ A mature implementation should propagate these identifiers into OpenTelemetry re
 - `fact_financial_realization`
 - `fact_portfolio_decision`
 
+### Contracts
+
+- `vendor_contract` — one row per contract; its files' text is in `contract_document`.
+- `contract_facts` — each version of what a contract says, with its quotes: draft, approved or replaced.
+- `contract_line` — each thing priced, with an ID that stays the same through amendments.
+- `contract_price` — the approved prices, with the days each covers.
+
+`stored_contracts.py` is the only code that writes them. Only approved facts have prices. A charge in
+`fact_cost` can be checked against the price in force on its day; that check is not built yet
+(`contracts_page_plan.md`, section 4).
+
 The first version favors readability and explicit provenance over maximum normalization.
 
 ### Ingestion provenance
