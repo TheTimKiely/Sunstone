@@ -21,7 +21,7 @@ dev = [
   # Ruff changes its formatting style between minor versions, so allow patch updates only.
   "ruff>=0.17,<0.18",
 ]
-dashboard = ["streamlit>=1.67,<2"]
+dashboard = ["streamlit>=1.67,<2", "plotly>=7,<8"]
 # For `sunstone mcp serve` (the standard input/output server) and `sunstone mcp serve-http`
 # (the FastMCP server over HTTP at /mcp, whose metric core needs pandas and NumPy).
 # FastMCP is pinned exactly: the adapter was written and tested against 4.2.9.
