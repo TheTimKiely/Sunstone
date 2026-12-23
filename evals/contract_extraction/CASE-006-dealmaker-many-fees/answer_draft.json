@@ -1,0 +1,352 @@
+{
+  "model": "claude-sonnet-5-5",
+  "drafted_at_utc": "2026-12-22T13:59:28.301943Z",
+  "attempts": 2,
+  "ontology_version": "3",
+  "contract_sha256": {
+    "contract.md": "523d159273c6a590d56441550563371fc5f76bbe0ae55f40c2832aee5499532a"
+  },
+  "provenance_run_id": "20261222T135859Z-fa645e0c",
+  "quote_locations": [
+    {
+      "fact": "billing_terms[0]",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 126,
+      "last_line": 126
+    },
+    {
+      "fact": "price_terms[0] (Platform Hosting and Maintenance Fees - initial customer onboarding, due on signing)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 26,
+      "last_line": 26
+    },
+    {
+      "fact": "price_terms[1] (Monthly Subscription Fee)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 38,
+      "last_line": 38
+    },
+    {
+      "fact": "price_terms[2] (Additional Seats)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 48,
+      "last_line": 48
+    },
+    {
+      "fact": "price_terms[3] (Transaction Fees - electronic signature executed on platform)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 56,
+      "last_line": 56
+    },
+    {
+      "fact": "price_terms[4] (Transaction Fees - payment reconciled via DealMaker)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 58,
+      "last_line": 58
+    },
+    {
+      "fact": "price_terms[5] (Payment Processing Fees - Secure Bank-to-Bank Payments (USD))",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 62,
+      "last_line": 62
+    },
+    {
+      "fact": "price_terms[6] (Payment Processing Fees - Credit Card Processing)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 64,
+      "last_line": 64
+    },
+    {
+      "fact": "price_terms[7] (Per Investor Refund Fee)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 66,
+      "last_line": 66
+    },
+    {
+      "fact": "price_terms[8] (Failed Payment Fee)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 68,
+      "last_line": 68
+    },
+    {
+      "fact": "price_terms[9] (Reconciliation Report)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 70,
+      "last_line": 70
+    },
+    {
+      "fact": "price_terms[10] (AML Search (individual))",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 74,
+      "last_line": 74
+    },
+    {
+      "fact": "price_terms[11] (AML Search (corporate))",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 76,
+      "last_line": 76
+    },
+    {
+      "fact": "price_terms[12] (Account Setup and Management (Prior to Launch) - Customized Support and Training)",
+      "document_file": "contract.md",
+      "page": 1,
+      "first_line": 98,
+      "last_line": 98
+    }
+  ],
+  "extraction": {
+    "service_provider_name": "Novation Solutions Inc. (O/A DealMaker)",
+    "contract_period": null,
+    "billing_terms": [
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "During the Term, Customer will be billed for expenses incurred on a monthly basis, payable via direct debit."
+          }
+        ],
+        "applies_to": "expenses incurred during the Term",
+        "billing_frequency": "monthly",
+        "payment_due_days": null
+      }
+    ],
+    "price_terms": [
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Due on signing: $5,000"
+          }
+        ],
+        "service_name": "Platform Hosting and Maintenance Fees - initial customer onboarding, due on signing",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "5000",
+        "billing_currency": "USD",
+        "pricing_unit": "one-time onboarding, due on signing",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Monthly Subscription Fee: $1,250"
+          }
+        ],
+        "service_name": "Monthly Subscription Fee",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "1250",
+        "billing_currency": "USD",
+        "pricing_unit": "month",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Additional Seats are available for a cost of $100 per month"
+          }
+        ],
+        "service_name": "Additional Seats",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "100",
+        "billing_currency": "USD",
+        "pricing_unit": "additional seat per month",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "$15 per electronic signature executed on platform"
+          }
+        ],
+        "service_name": "Transaction Fees - electronic signature executed on platform",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "15",
+        "billing_currency": "USD",
+        "pricing_unit": "electronic signature executed",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "$15 per payment reconciled via DealMaker"
+          }
+        ],
+        "service_name": "Transaction Fees - payment reconciled via DealMaker",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "15",
+        "billing_currency": "USD",
+        "pricing_unit": "payment reconciled",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Secure Bank-to-Bank Payments (USD) - 2.00%"
+          }
+        ],
+        "service_name": "Payment Processing Fees - Secure Bank-to-Bank Payments (USD)",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "2.00",
+        "billing_currency": "USD",
+        "pricing_unit": "percent of payment",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Credit Card Processing - 4.50%"
+          }
+        ],
+        "service_name": "Payment Processing Fees - Credit Card Processing",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "4.50",
+        "billing_currency": "USD",
+        "pricing_unit": "percent of payment",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Per Investor Refund Fee - $50.00"
+          }
+        ],
+        "service_name": "Per Investor Refund Fee",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "50.00",
+        "billing_currency": "USD",
+        "pricing_unit": "investor refund",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Failed Payment Fee -- $5.00"
+          }
+        ],
+        "service_name": "Failed Payment Fee",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "5.00",
+        "billing_currency": "USD",
+        "pricing_unit": "failed payment",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Reconciliation Report - $250"
+          }
+        ],
+        "service_name": "Reconciliation Report",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "250",
+        "billing_currency": "USD",
+        "pricing_unit": "reconciliation report",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "AML Search (individual) — $2.50"
+          }
+        ],
+        "service_name": "AML Search (individual)",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "2.50",
+        "billing_currency": "USD",
+        "pricing_unit": "AML search",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "AML Search (corporate) — $25.00"
+          }
+        ],
+        "service_name": "AML Search (corporate)",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "25.00",
+        "billing_currency": "USD",
+        "pricing_unit": "AML search",
+        "quantity": null
+      },
+      {
+        "evidence": [
+          {
+            "document_file": "contract.md",
+            "page": 1,
+            "quote": "Price: $1000 per month"
+          }
+        ],
+        "service_name": "Account Setup and Management (Prior to Launch) - Customized Support and Training",
+        "price_type": "contracted",
+        "price_basis": "unit_price",
+        "amount": "1000",
+        "billing_currency": "USD",
+        "pricing_unit": "month",
+        "quantity": null
+      }
+    ],
+    "terms_not_found": [
+      {
+        "term": "contract_period",
+        "detail": "No contract period is written. The Effective Date is 2021-06-29, but no end date or fixed term length is stated; the Monthly Subscription Fee is said to renew automatically each month."
+      },
+      {
+        "term": "billing_terms",
+        "detail": "No number of days for payment after invoice is stated; invoices are released the first Monday of each month and payment is withdrawn by the following Friday."
+      },
+      {
+        "term": "price_terms",
+        "detail": "Portal Customizations has no price: the fees are written as 'TBD'."
+      }
+    ]
+  }
+}
