@@ -32,3 +32,6 @@ logs/
 /HANDOFF.md
 /scripts/end_process_using_port.txt
 /scripts/run_db_tests.txt
+
+# Contracts that belong to other organizations: linked from case.toml, never committed.
+/evals/contract_extraction/CASE-*/contract.pdf

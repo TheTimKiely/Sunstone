@@ -3,7 +3,8 @@ title = "OpenAI and California State University: two terms"
 what_it_tests = "Two terms with different numbers of users, each a total price for its term, with a per-user upgrade price and free credits beside them."
 source = "Real public contract, from https://calmatters.org/wp-content/uploads/2026/02/CSU-OpenAI-Services-Agreement-.pdf (pages 30, 31 of 32)."
 
-# contract.pdf is those pages, unchanged, as a shorter PDF. The rest is left out because it is long.
+# contract.pdf is not in this repository (see ../README.md). It is those pages, unchanged,
+# as a shorter PDF.
 # Downloaded on 2026-12-21; the downloaded file's SHA-256:
 # 100a25c050eec011ae503aff68b6a154f161b15f0d50fc24fcebc36e6a2412e7
 packet_files = ["contract.pdf"]

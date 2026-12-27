@@ -3,7 +3,7 @@ title = "Scoir sample order form: a price per completed form"
 what_it_tests = "A usage price with no quantity bought up front, billed each quarter in arrears, a one-time credit that is not a price, and pages of terms with insurance amounts."
 source = "Published sample, from https://www.scoir.com/hubfs/%5BSAMPLE%5D%20Scoir%20Order%20Form%20for%20Coalition%20Members.pdf (all 12 pages)."
 
-# contract.pdf is the file as downloaded.
+# contract.pdf is not in this repository (see ../README.md). It is the file as downloaded.
 # Downloaded on 2026-12-21; the downloaded file's SHA-256:
 # 42d4a3c554907007065fa72e383e02d61a45e738130903fec3438570107eb281
 packet_files = ["contract.pdf"]
