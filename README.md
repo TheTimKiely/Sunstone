@@ -104,6 +104,35 @@ published by their owners or by public bodies, used to measure how accurately a 
 Each `case.toml` names its source. Contracts published as PDFs are linked, not copied; see
 [the notes there](evals/contract_extraction/README.md).
 
+## How AI was used to build this
+
+Sunstone was built with Claude Code, Anthropic's coding assistant. In December 2026, before this
+section was added, 101 of the main branch's 112 commits credited Claude as co-author. That covers
+code, tests and documentation.
+
+What the repository shows about how the work was directed:
+
+- **Written instructions.** [CLAUDE.md](CLAUDE.md) tells Claude to ask before choosing a cost
+  basis, an allocation rule, a metric definition or any other financial policy.
+- **Plans before code.** Larger features started from a written plan that was approved before it
+  was built, such as [the five-question dashboard](docs/dashboard_five_questions_plan.md) and
+  [the Contracts page](docs/contracts_page_plan.md). One of the
+  [original prompts](docs/prompts/claude-code-prompt-use-cases.md) is included.
+- **Recorded decisions.** The rules for valuing AI's results, and later changes to them, are in
+  [the decision record](docs/decisions/use_cases_and_value_rules.md).
+- **Automated checks.** More than 1,300 tests, plus formatting and lint checks, run on every push.
+  Claude helped write the tests too, so passing them is not independent proof.
+- **Human-reviewed answers.** To measure how well a model reads contracts, a person must approve
+  the correct answers first. So far 1 of the 21 cases has been reviewed.
+
+What Tim Kiely did:
+
+- [Tim to confirm: wrote the requirements and prompts, and made the design and financial decisions.]
+- [Tim to confirm: how changes were reviewed before they were committed.]
+- [Tim to confirm: whether AI was used in the 11 commits that do not credit Claude.]
+- [Tim to confirm: the notes in `info_extraction/` and `preventive_controls/` were written with
+  ChatGPT.]
+
 ## What is included
 
 - PostgreSQL schema for use cases, workloads, AI usage, cost, tasks, evaluations, labor, outcomes, risk, controls, value claims, financial realization, and portfolio decisions.
@@ -595,6 +624,7 @@ The wrapper calls the official `focus-converter` executable. The official conver
 ```text
 Sunstone/
 ├── README.md
+├── LICENSE                  # proprietary: view and run to evaluate only
 ├── pyproject.toml
 ├── .env.example             # template for .env (DATABASE_URL)
 ├── install_template/        # the files of a new install folder, one per company
@@ -709,3 +739,9 @@ committed; name specific files to limit them. GitHub Actions
 including the PostgreSQL tests against a temporary PostgreSQL server, on every
 push and pull request. `git config blame.ignoreRevsFile .git-blame-ignore-revs`
 makes `git blame` skip the formatting-only commit.
+
+## License
+
+Copyright (c) 2026 Tim Kiely. All rights reserved. Sunstone is proprietary: you may view the code
+and run it locally to evaluate Tim's work, and any other use needs written permission. See
+[LICENSE](LICENSE), which also lists the material here that belongs to others.
