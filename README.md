@@ -106,7 +106,8 @@ Each `case.toml` names its source. Contracts published as PDFs are linked, not c
 
 ## How AI was used to build this
 
-Sunstone was built with Claude Code, Anthropic's coding assistant. In December 2026, before this
+Tim Kiely is Sunstone's only contributor. AI wrote most of the code and did most of the code
+reviews, mainly through Claude Code, Anthropic's coding assistant. In December 2026, before this
 section was added, 101 of the main branch's 112 commits credited Claude as co-author. That covers
 code, tests and documentation.
 
@@ -125,13 +126,8 @@ What the repository shows about how the work was directed:
 - **Human-reviewed answers.** To measure how well a model reads contracts, a person must approve
   the correct answers first. So far 1 of the 21 cases has been reviewed.
 
-What Tim Kiely did:
-
-- [Tim to confirm: wrote the requirements and prompts, and made the design and financial decisions.]
-- [Tim to confirm: how changes were reviewed before they were committed.]
-- [Tim to confirm: whether AI was used in the 11 commits that do not credit Claude.]
-- [Tim to confirm: the notes in `info_extraction/` and `preventive_controls/` were written with
-  ChatGPT.]
+[Tim to confirm: Tim wrote the requirements and prompts, and made the design and financial
+decisions.]
 
 ## What is included
 
