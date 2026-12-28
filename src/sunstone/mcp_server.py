@@ -21,7 +21,9 @@ The metric tools call metrics.py through the same readers as the dashboard, so t
 sees exactly the numbers the dashboard shows. Every tool only reads.
 
 Results travel as JSON: amounts as exact decimal text (never floating point), each labeled
-with its cost type and BillingCurrency, and times in UTC.
+with its cost type and BillingCurrency. When files were loaded or made is in local time
+(sunstone.local_time); charge days, billing months and the rows of run_read_only_query are in
+UTC, as stored.
 
 Start it with `sunstone mcp serve`; an AI app normally starts it for you. Standard output
 carries the MCP messages, so this module never prints; it logs to standard error and
@@ -36,6 +38,7 @@ import logging
 import time
 import traceback
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import psycopg
@@ -51,6 +54,7 @@ from sunstone.config import REPO_ROOT, Settings
 from sunstone.cost_allocation import read_allocated_charges
 from sunstone.db import connection
 from sunstone.json_values import to_json_value
+from sunstone.local_time import configured_zone, local_text, to_local
 from sunstone.logging_setup import configure_logging_for_mcp_server, human_size
 from sunstone.provenance import BILLING_PERIOD_PATTERN, read_provenance_trail
 from sunstone.read_only_query import (
@@ -118,7 +122,11 @@ Rules for answers:
   discounts, commitments spread over time), list cost (public price) or contracted cost.
   Never call a number just "cost".
 - Never add amounts in different BillingCurrency values.
-- Periods are UTC and start-inclusive, end-exclusive, like FOCUS charge periods.
+- Charge days and billing months are UTC and start-inclusive, end-exclusive, like FOCUS charge
+  periods. Never move them to another time zone: they would stop matching the invoices.
+- Give the user any other time, such as when data was loaded, in local time. provenance_trail
+  already does. run_read_only_query returns times as stored, in UTC (ending in Z): convert
+  them. The local time when this server started was {local_text(datetime.now(UTC))}.
 - AI services are those with ServiceCategory "{ai_services.AI_SERVICE_CATEGORY}" or a
   ServiceName containing {ai_service_names}.
 - If the data does not contain something, such as per-request token counts, say so rather
@@ -289,12 +297,13 @@ def create_server(settings: Settings) -> MCPServer:
     def provenance_trail() -> dict[str, Any]:
         """Where each loaded file came from: when it was loaded and into which table, the step
         that made the file (a download, transformation or generation), and the step before.
+        Times are local, with their offset from UTC.
 
         Answers "where did this data come from, and when was it retrieved?" Read from
         sunstone.provenance_events, which `sunstone provenance load` brings up to date.
         """
         with connection(settings) as conn:
-            rows = read_provenance_trail(conn)
+            rows = [with_local_times(row) for row in read_provenance_trail(conn)]
         return {"source": "sunstone.provenance_events", "files": rows, "row_count": len(rows)}
 
     @server.tool(
@@ -428,6 +437,15 @@ def read_rows(settings: Settings, sql: str, parameters: tuple = ()) -> list[dict
         return [dict(zip(names, values, strict=True)) for values in cursor.fetchall()]
 
 
+def with_local_times(row: dict[str, Any]) -> dict[str, Any]:
+    """The row with its times as ISO 8601 text in local time, such as
+    2026-12-06T20:39:00-05:00 (to_json_value would send them in UTC)."""
+    return {
+        name: to_local(value).isoformat() if isinstance(value, datetime) else value
+        for name, value in row.items()
+    }
+
+
 def select_charges(
     charges: list[dict[str, Any]], service_name: str | None, ai_services_only: bool
 ) -> list[dict[str, Any]]:
@@ -550,6 +568,7 @@ def describe_connection(database_url: str | None) -> str:
 def serve() -> None:
     """Run the MCP server over standard input and output until the client disconnects."""
     settings = Settings.from_env()
+    configured_zone()  # raises, before serving, for a name that is not a time zone
     log_file = configure_logging_for_mcp_server(settings.log_dir)
     logger.info(
         "Starting the Sunstone MCP server over standard input and output. Metric tools read "

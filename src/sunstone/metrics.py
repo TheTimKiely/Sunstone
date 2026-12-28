@@ -5,7 +5,7 @@ recalculate a metric themselves.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from decimal import Decimal, localcontext
 from typing import Any
 
@@ -332,15 +332,19 @@ def usage_metric_totals_by_model(rows: list[dict]) -> list[dict]:
     ]
 
 
-def daily_usage_metric(rows: list[dict], model_id: str, metric_name: str) -> list[dict]:
-    """One provider-reported usage metric for one model, per UTC day.
+def daily_usage_metric(
+    rows: list[dict], model_id: str, metric_name: str, zone: tzinfo | None = UTC
+) -> list[dict]:
+    """One provider-reported usage metric for one model, per day in zone (None: this
+    computer's zone).
 
-    Formula: the sum of metric_value over each day's hours, oldest day first.
+    Formula: the sum of metric_value over each day's hours, oldest day first. An hour counts
+    in the day it starts.
     """
     days: dict[str, list[Any]] = {}
     for row in rows:
         if row["model_id"] == model_id and row["metric_name"] == metric_name:
-            day = row["period_start"].astimezone(UTC).date().isoformat()
+            day = row["period_start"].astimezone(zone).date().isoformat()
             days.setdefault(day, []).append(row["metric_value"])
     return [
         {"Date": day, "Value": exact_decimal_sum(values)} for day, values in sorted(days.items())

@@ -32,6 +32,8 @@ def isolated_log_and_provenance_files(
     # fake or disposable database fails to connect instead. .env does not override this,
     # because load_dotenv keeps variables that are already set.
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_DATABASE_URL)
+    # The same times on every computer; tests of local time set their own zone.
+    monkeypatch.setenv("SUNSTONE_TIME_ZONE", "UTC")
     monkeypatch.setenv("SUNSTONE_LOG_DIR", str(isolated_dir))
     monkeypatch.setenv("SUNSTONE_PROVENANCE_EVENTS_PATH", str(isolated_dir / "events.jsonl"))
     yield

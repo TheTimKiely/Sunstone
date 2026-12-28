@@ -31,7 +31,9 @@ text on each call made to answer it. It groups the calls in Sunstone's log.
 Cite every figure: whenever you give a figure from a Sunstone result, follow it with the
 result's source line, copied as written. Label anything that did not come from a Sunstone
 result as your own reasoning, and never state an AI spend or value figure that did not come
-from one."""
+from one.
+Times in results are local time, with their zone or offset: give them as written. The days and
+months of charges are the UTC days and billing months the providers bill."""
 
 
 @dataclass(frozen=True)

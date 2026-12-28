@@ -1,9 +1,10 @@
 """Natural periods: "last month", "Q3", "October", "since launch" and the like, as dates.
 
-A period is start-inclusive and end-exclusive, in UTC, like FOCUS charge periods. Quarters are
-calendar quarters. A month or quarter named without a year is the most recent one that has
-started. "Since launch" means since the AI period started, which the caller reads from the
-data.
+A period is start-inclusive and end-exclusive, like FOCUS charge periods, and its days are the
+UTC days charges are billed for. "Today", which "last month" and the like are counted from, is
+the local date (sunstone.local_time). Quarters are calendar quarters. A month or quarter named
+without a year is the most recent one that has started. "Since launch" means since the AI
+period started, which the caller reads from the data.
 """
 
 from __future__ import annotations

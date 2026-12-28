@@ -86,7 +86,7 @@ sequenceDiagram
     C->>T: call_next: FastMCP checks the inputs against<br/>the schema, then a worker thread runs the tool
     T->>S: answered_or_explained(spend.summarize_spend)<br/>(period, group_by, cost_basis, scope, data)
     Note over S: @logged_service_call opens span<br/>"service summarize_spend" with the inputs,<br/>and starts recording source reads.
-    S->>S: Check the words: group_by, cost basis, scope<br/>Resolve the period ("last month" to dates, UTC)
+    S->>S: Check the words: group_by, cost basis, scope<br/>Resolve the period ("last month" to dates, from today's local date)
     S->>D: snapshot()
     D->>P: 2 SELECTs: data loads, provenance totals
     P-->>D: rows
@@ -141,9 +141,9 @@ Every tool returns the same envelope (`SunstoneResult` in `metric_core/results.p
 | Field | What it holds | Where it comes from |
 | --- | --- | --- |
 | `result_id` | `<service>~<inputs>~<data snapshot>~<check>`. The same service, resolved inputs and data always give the same ID. | `services/result_ids.py`: inputs as canonical JSON in base64url; the snapshot version is a hash of the data loads and provenance totals; the check is 12 hex characters of SHA-256. |
-| `source` | One line to copy after every figure: the tool, the result ID, the period, the cost basis or evidence grade, "data as of", and `request <id>`. | `source_line()` in `metric_core/results.py`. The request ID is the only part that differs between two identical calls. |
+| `source` | One line to copy after every figure: the tool, the result ID, the period, the cost basis or evidence grade, "data as of" (local time), and `request <id>`. | `source_line()` in `metric_core/results.py`. The request ID is the only part that differs between two identical calls. |
 | `answer` | The figures or rows. Money is exact decimal text in the billing currency, never a float. | The service's own model, such as `SpendSummary`. |
-| `unit`, `period`, `as_of` | The unit (such as `USD`), the dates covered (UTC), and when the data behind it was last loaded. | `result_of`, from the resolved period and the snapshot. |
+| `unit`, `period`, `as_of` | The unit (such as `USD`), the dates covered (charges count by UTC day), and when the data behind it was last loaded, in local time. | `result_of`, from the resolved period and the snapshot. |
 | `cost_basis`, `evidence_grade`, `value_status` | Spend answers name the FOCUS cost column summed; value answers say how strongly the value is proven, and whether it is realized or projected. | The service. |
 | `assumptions`, `caveats` | What the answer assumes, and what to watch for: provisional months, synthetic data, Untagged spend shown as its own row. | The service. |
 | `next_steps` | Two or three follow-up questions, each naming the tool and inputs that would answer it. | `services/next_steps.py`, from facts about the result (for example, spend rose past the threshold). |

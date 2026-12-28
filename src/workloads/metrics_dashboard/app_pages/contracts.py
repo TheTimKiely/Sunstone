@@ -13,7 +13,6 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -21,6 +20,7 @@ import contracts_in_words as words
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 from streamlit.elements.lib.mutable_popover_container import PopoverContainer
+from viewer_time import viewer_date, viewer_today
 
 from sunstone import db, extraction_models, stored_contracts
 from sunstone.config import Settings, load_contract_reading_server
@@ -190,7 +190,7 @@ def contract_removed(contract_id: UUID) -> None:
 def show_list() -> None:
     with connection() as conn:
         contracts = stored_contracts.list_contracts(conn)
-    st.markdown(f"#### {words.approved_sentence(contracts, date.today())}")
+    st.markdown(f"#### {words.approved_sentence(contracts, viewer_today())}")
     if waiting := words.waiting_sentence(contracts):
         st.markdown(waiting)
     show_notice()
@@ -318,7 +318,7 @@ def show_top(contract: StoredContract, facts: FactsVersion | None) -> None:
             in_force = " It stays in force until the added file is read and approved."
         st.text(
             f"Approved by {approved.approved_by} on "
-            f"{day_in_words(approved.approved_at.astimezone().date())}.{in_force}"
+            f"{day_in_words(viewer_date(approved.approved_at))}.{in_force}"
         )
     if contract.draft:
         st.text(

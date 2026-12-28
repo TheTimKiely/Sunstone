@@ -22,7 +22,8 @@ An MCP server offers three kinds of things, and Sunstone's has each:
 
 The metric tools call `metrics.py` through the same readers as the dashboard, so the
 assistant sees the dashboard's numbers. Amounts are sent as exact decimal text, each with
-its cost type and BillingCurrency; times are UTC.
+its cost type and BillingCurrency. Load times are in local time (`SUNSTONE_TIME_ZONE` in `.env`, or this
+computer's zone); charge days, billing months and the rows of `run_read_only_query` are UTC.
 
 Code: `src/sunstone/mcp_server.py` (the server) and `src/sunstone/read_only_query.py` (the
 guards on model-written SQL).

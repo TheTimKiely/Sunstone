@@ -42,6 +42,7 @@ import sunstone
 from sunstone import tracing
 from sunstone.config import INSTALL_ROOT, title_for_install
 from sunstone.data_access.sunstone_data import SunstoneData
+from sunstone.local_time import configured_zone
 from sunstone.logging_setup import (
     MCP_HTTP_CLEF_FILE_NAME,
     MCP_HTTP_LOG_FILE_NAME,
@@ -87,7 +88,8 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_worl
 SpendGroupBy = Literal["provider", "service", "model", "division", "project", "use_case"]
 
 PERIOD_HELP = (
-    f"Plain words or dates, in UTC. Examples: {PERIOD_EXAMPLES}. Empty means the default."
+    f"Plain words or dates. Examples: {PERIOD_EXAMPLES}. Empty means the default. "
+    "Words count from today's local date; charges belong to the UTC day they are billed for."
 )
 # Every tool takes the user's question. The tools never pass it on: CallLog logs it, so the
 # calls made for one question can be found together, and the answer never depends on it.
@@ -773,11 +775,13 @@ class ServeHttpSettings:
 
 
 def serve_http_settings() -> ServeHttpSettings:
-    """The settings from the environment (SUNSTONE_LOG_DIR) and mcp_server.toml. A setting
-    that is not valid raises ValueError, before anything is served."""
+    """The settings from the environment (SUNSTONE_LOG_DIR, SUNSTONE_TIME_ZONE) and
+    mcp_server.toml. A setting that is not valid raises ValueError, before anything is
+    served."""
     from sunstone.config import Settings
 
     settings = Settings.from_env()
+    configured_zone()  # raises for a name that is not a time zone
     return ServeHttpSettings(
         log_dir=settings.log_dir,
         log_format=mcp_server_log_format(),
