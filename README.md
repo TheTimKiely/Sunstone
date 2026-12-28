@@ -111,6 +111,16 @@ reviews, mainly through Claude Code, Anthropic's coding assistant. In December 2
 section was added, 101 of the main branch's 112 commits credited Claude as co-author. That covers
 code, tests and documentation.
 
+What Tim did:
+
+- **Research.** Studied what the market needs, why capturing value matters in AI initiatives, and
+  how to analyze whether AI caused a change in operations.
+- **Product design.** Designed the end-to-end workflow, from business goal to value capture, value
+  realization and decision making, and designed the user interface.
+- **Direction.** Wrote the requirements and prompts, chose the design, and decided how costs are
+  calculated.
+- **Testing.** Tested the results.
+
 What the repository shows about how the work was directed:
 
 - **Written instructions.** [CLAUDE.md](CLAUDE.md) tells Claude to ask before choosing a cost
@@ -125,9 +135,6 @@ What the repository shows about how the work was directed:
   Claude helped write the tests too, so passing them is not independent proof.
 - **Human-reviewed answers.** To measure how well a model reads contracts, a person must approve
   the correct answers first. So far 1 of the 21 cases has been reviewed.
-
-[Tim to confirm: Tim wrote the requirements and prompts, and made the design and financial
-decisions.]
 
 ## What is included
 
