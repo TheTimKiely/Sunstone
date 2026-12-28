@@ -3,7 +3,8 @@ title = "MagicSchool AI and Thomas Metcalf School: a crowded price table"
 what_it_tests = "A table with list price, sales price, quantity, discount and total columns, in PDF text whose layout and some characters are damaged."
 source = "Real public contract, from https://sdpc.a4l.org/agreements/2025-10-27_11406_14101_signed_agreement_file.pdf (pages 1, 2 of 49)."
 
-# contract.pdf is those pages, unchanged, as a shorter PDF. The rest is left out because it is long.
+# contract.pdf is not in this repository (see ../README.md). It is those pages, unchanged,
+# as a shorter PDF.
 # Downloaded on 2026-12-21; the downloaded file's SHA-256:
 # 24bcf5166f63e5d75225b8675f76057bf6bdf243c3c1d4d9c9d85ea3d8b786ee
 packet_files = ["contract.pdf"]
