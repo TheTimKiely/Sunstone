@@ -44,20 +44,31 @@ These rules constrain requested work. They do not authorize implementing every F
 
 ## 6. Sunstone facts and approved decisions
 
-Entries marked TO FILL come from repository evidence: fill them when I ask, and ask me about anything the repository doesn't show. Unknown entries are not permission to invent defaults; resolve only the gaps relevant to the current task.
+Ask me about anything this section and the repository don't settle. A gap is not permission to invent a default; resolve only the gaps relevant to the current task.
 
 - **Purpose:** Sunstone is an AI value realization platform built on FinOps for AI, and a portfolio demo. It answers three questions: how much are we paying for AI, what do we get for it, and could we spend less for the same results. Features beyond a commercial first version are in scope when I ask for them.
-- **Python version and package manager:** TO FILL.
-- **Commands** (all tests, one test file, lint, format check, type check, run the dashboard, run the MCP server): TO FILL.
-- **Architecture:** billing and usage files land in `data/raw/`, one folder per cloud, and DuckDB queries them. Ingest code writes a provenance event, with date and time, for every API request and every Parquet or CSV download. The dashboard is `dashboard.py` (Streamlit).
-- **MCP server (planned or in progress):** a thin FastMCP adapter over four layers: data access, metric core, services, adapters. The metric core never imports Streamlit, FastMCP, or a web framework. The MCP server calls services in the same process, with no REST API in between. It is read-only and serves Streamable HTTP at `/mcp`.
-- **Authoritative documents:** the MCP build prompt and `HANDOFF.md` (written by `/handoff`). Locations: TO FILL.
-- **Data sources:** billing and usage exports from my personal AWS and Google Cloud accounts, in FOCUS format where available (FOCUS version: TO FILL from the export metadata). Vendor contracts are parsed by an AI API call into facts constrained by Pydantic models; an RDF ontology comes later.
-- **Synthetic mock company** (location, if in this repository: TO FILL): divisions Sales, Marketing, Customer Support, Engineering, and Finance Operations; 2 employees per division; 4 projects built to show strong, medium, weak, and negative AI value; 6 months of data; a pre-AI baseline, then an AI period in which 20% of tasks are a holdout with no AI help. Value-capture data covers labor savings, sales margin, sales volume, and customer retention.
-- **Cost bases:** EffectiveCost by default for trends and unit economics; BilledCost for reconciling to invoices. Currency, reporting time zone, and rounding policy: TO FILL.
+- **Python version and package manager:** Python 3.11 or later (GitHub Actions tests on 3.14). Install with pip into a virtual environment: `pip install -e ".[dev,aws,gcp,dashboard,mcp,tracing,ai,pdf]"`. Dependencies are listed in `pyproject.toml`.
+- **Commands:**
+  - All tests: `pytest`. The PostgreSQL tests also need `SUNSTONE_TEST_DATABASE_URL`; see "Tests" in `README.md`.
+  - One test file: `pytest tests/test_metrics.py`
+  - Lint: `ruff check .`
+  - Format check: `ruff format --check .`
+  - Type check: none is set up.
+  - Dashboard: `python -m streamlit run src/workloads/metrics_dashboard/ai_value_dashboard.py --server.address=127.0.0.1 --server.port=8504`
+  - MCP server: `sunstone mcp serve-http`
+- **Architecture:** billing and usage files land in `data/raw/`, one folder per provider, and are loaded into PostgreSQL, which the dashboard and the MCP server query. Ingest code writes a provenance event, with date and time, for every API request and every Parquet or CSV download. The dashboard is `src/workloads/metrics_dashboard/ai_value_dashboard.py` (Streamlit).
+- **MCP server:** a thin FastMCP adapter over four layers: data access, metric core, services, adapters. The metric core never imports Streamlit, FastMCP, or a web framework. The MCP server calls services in the same process, with no REST API in between. It is read-only and serves Streamable HTTP at `/mcp`.
+- **Authoritative documents:** the MCP build prompt and `HANDOFF.md` (written by `/handoff`). Neither is in this repository: `HANDOFF.md` is a personal file in the root folder that git ignores. The approved plans and decisions that are in the repository are in `docs/`.
+- **Data sources:** billing and usage exports from my personal AWS and Google Cloud accounts, in FOCUS format where available (FOCUS 1.2 for both). Vendor contracts are parsed by an AI API call into facts constrained by Pydantic models; an RDF ontology comes later.
+- **Synthetic mock company** (simulated by `src/sunstone/company_simulation/`; one generated run is in `tests/data/example_company/`): divisions Sales, Marketing, Customer Support, Engineering, and Finance Operations; 2 employees per division; 4 projects built to show strong, medium, weak, and negative AI value; 6 months of data; a pre-AI baseline, then an AI period in which 20% of tasks are a holdout with no AI help. Value-capture data covers labor savings, sales margin, sales volume, and customer retention.
+- **Cost bases:** EffectiveCost by default for trends and unit economics; BilledCost for reconciling to invoices. Each charge keeps its billing currency, and amounts in different currencies are never added together. Reporting times are UTC. Billing costs are calculated with exact decimals; the simulated company's value figures use floating point. Price estimates round each component to 12 decimal places, and the MCP server rounds percentages to 0.1. No other rounding policy is settled: ask me.
 - **Allocation:** custom FOCUS columns `x_Division`, `x_Project`, and `x_UseCase`, placed after the FOCUS columns. Unallocated spend is reported as its own line, never spread silently.
 - **Value evidence:** every value figure carries an evidence grade. Measured means compared against holdout tasks in the same period, with sample sizes. Estimated means compared only against the pre-AI baseline, or modeled from stated inputs. Assumed means a stated assumption with no measurement yet. Realized and projected value are never added together.
 - **Value created versus captured:** value created is the operational gain AI produced, converted to dollars. Value captured is the part that shows up in financial results. Report the gap (created minus captured) and the capture rate (captured divided by created).
 - **Traceability:** every result carries a deterministic result ID that traces back to source files, API calls, queries, and formulas. The metric catalog is the single source of truth for metric definitions.
 - **Data protection:** real personal billing data stays private. The public demo uses synthetic data only.
-- **External services and live-call limits:** TO FILL.
+- **External services and live-call limits:** the limits built into the code are:
+  - AWS email workload: sends nothing without `--execute`, at most 500 emails per run, and stays within `monthly_budget_usd` in `config.toml`.
+  - Google Cloud workload: calls nothing without `--execute`, and accepts 1 to 20 documents per run.
+  - Contract evaluation: makes no calls when the estimated cost is over `maximum_cost_usd` in `config.toml`.
+  - Contract extraction and `finding ask`: up to 3 attempts for each answer, with no spending limit.
