@@ -11,7 +11,7 @@ three tries is refused, never returned.
 and store them. This guide covers the command, the rules behind both, and measuring accuracy.
 
 The ontology is kept small on purpose. "Parts to add when they are needed" below lists what
-the renewal review in `info_extraction/` would add later.
+a renewal review would add later.
 
 ## What it does
 
