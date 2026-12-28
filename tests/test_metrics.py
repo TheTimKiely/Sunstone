@@ -1,4 +1,5 @@
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -247,5 +248,10 @@ def test_daily_usage_metric_adds_the_hours_of_each_day_for_one_model():
 
     assert daily_usage_metric(rows, "haiku", "InputTokenCount") == [
         {"Date": "2026-11-23", "Value": Decimal("100")},
+        {"Date": "2026-11-24", "Value": Decimal("300")},
+    ]
+    # 01:00 UTC on the 23rd is still the evening of the 22nd in New York; nothing is lost.
+    assert daily_usage_metric(rows, "haiku", "InputTokenCount", ZoneInfo("America/New_York")) == [
+        {"Date": "2026-11-22", "Value": Decimal("100")},
         {"Date": "2026-11-24", "Value": Decimal("300")},
     ]

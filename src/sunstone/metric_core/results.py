@@ -7,13 +7,14 @@ to ask next (next_steps). result_id lets trace_result rebuild its lineage on dem
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sunstone.local_time import LocalDatetime, local_text
 from sunstone.logging_setup import current_request_id
 
 # An amount of money as exact decimal text, such as "1234.5678": never rounded and never a
@@ -70,12 +71,13 @@ class ValueStatus(StrEnum):
 
 
 class Period(BaseModel):
-    """The dates an answer covers: start included, end excluded, in UTC."""
+    """The dates an answer covers: start included, end excluded. Charges count by the UTC day
+    they are billed for."""
 
     model_config = ConfigDict(frozen=True)
 
-    start: date = Field(description="The first day covered (UTC).")
-    end: date = Field(description="The first day after the period (UTC): not covered.")
+    start: date = Field(description="The first day covered.")
+    end: date = Field(description="The first day after the period: not covered.")
     label: str = Field(description="The period in words, such as 'November 2026'.")
 
 
@@ -108,7 +110,7 @@ def source_line(
     value_status: ValueStatus | None = None,
 ) -> str:
     """The answer's source in one line: the tool and result ID, then whichever of the period,
-    cost basis, evidence and data time the answer has. as_of is shown in UTC.
+    cost basis, evidence and data time the answer has. as_of is shown in local time.
 
     Inside an MCP call the line ends with the call's request ID, so an answer read in a chat
     leads straight to the call's lines in the server log (`sunstone mcp calls <id>`). The
@@ -124,7 +126,7 @@ def source_line(
             evidence += f", {value_status.value}"
         parts.append(evidence)
     if as_of is not None:
-        parts.append(f"data as of {as_of.astimezone(UTC):%Y-%m-%d %H:%M} UTC")
+        parts.append(f"data as of {local_text(as_of)}")
     request_id = current_request_id()
     if request_id is not None:
         parts.append(f"request {request_id}")
@@ -145,8 +147,8 @@ class SunstoneResult(BaseModel, Generic[AnswerT]):  # noqa: UP046 - Python 3.11 
     answer: AnswerT
     unit: str = Field(description="The unit of the figures, such as USD, hours or percent.")
     period: Period | None = Field(description="The dates covered, or none for reference data.")
-    as_of: datetime | None = Field(
-        description="When the data behind the answer was last loaded (UTC)."
+    as_of: LocalDatetime | None = Field(
+        description="When the data behind the answer was last loaded, in local time."
     )
     cost_basis: CostBasis | None = Field(
         default=None, description="Spend answers only: the FOCUS cost column summed."

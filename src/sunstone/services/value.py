@@ -13,7 +13,7 @@ per-piece figures to 0.01, and percentages to 0.1.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import date
 
 import pandas as pd
 from pydantic import BaseModel, Field
@@ -22,6 +22,7 @@ from sunstone import company_tables
 from sunstone.answer_rules import MINIMUM_RECORDS_FOR_A_COMPARISON
 from sunstone.data_access.in_memory_data import group_names_of
 from sunstone.data_access.sunstone_data import SunstoneData
+from sunstone.local_time import local_today
 from sunstone.metric_core import value_calculations as vc
 from sunstone.metric_core.holdout_comparison import (
     MEASURE_METRIC,
@@ -213,7 +214,7 @@ def compare_to_holdout(
     chosen_measure = choose_option(
         PieceOfWorkMeasure, measure, "measure", "measure='hours_per_piece'"
     )
-    today = today or datetime.now(UTC).date()
+    today = today or local_today()
     snapshot = data.snapshot()
     tables = value_tables(data)
     found = find_use_case_or_team(use_case, tables)
@@ -363,7 +364,7 @@ def quantify_value(
     """What the difference is worth in dollars, per use case: hours saved, staff time saved,
     other savings, value created, the total cost of AI, savings minus that cost, and the
     verdict, as on the dashboard's Use cases page."""
-    today = today or datetime.now(UTC).date()
+    today = today or local_today()
     snapshot = data.snapshot()
     tables = value_tables(data)
     ai_period = _whole_ai_period(period, ai_period_of(tables), today)
@@ -605,7 +606,7 @@ def compare_value_created_to_captured(
     """Did the improvement turn into money: per team, value created against value captured
     (cash saved), the gap and the capture rate, each use case's created value under its team,
     and deal and renewal margin beside them."""
-    today = today or datetime.now(UTC).date()
+    today = today or local_today()
     snapshot = data.snapshot()
     tables = value_tables(data)
     ai_period = _whole_ai_period(period, ai_period_of(tables), today)

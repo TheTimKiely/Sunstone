@@ -11,6 +11,7 @@ import dashboard_data
 import pandas as pd
 import streamlit as st
 from evidence_tab import render_evidence_tab
+from viewer_time import with_viewer_times
 
 from sunstone import company_tables
 from sunstone import metrics as sunstone_metrics
@@ -203,18 +204,20 @@ with st.container(border=True):
         loaded_tables = sorted(trail["loaded_into"].unique())
         chosen_table = st.selectbox("Table", loaded_tables, key="how-provenance-table")
         st.dataframe(
-            trail[trail["loaded_into"] == chosen_table].drop(columns=["loaded_into"]),
+            with_viewer_times(
+                trail[trail["loaded_into"] == chosen_table].drop(columns=["loaded_into"])
+            ),
             hide_index=True,
         )
-    st.markdown("##### Last load of each kind of data (UTC)")
-    st.dataframe(dashboard_data.load_data_as_of(), hide_index=True)
+    st.markdown("##### Last load of each kind of data")
+    st.dataframe(with_viewer_times(dashboard_data.load_data_as_of()), hide_index=True)
 
 # --- The tables and their SQL ------------------------------------------------------------
 with st.container(border=True):
     st.markdown("#### The company's tables, and the SQL that reads them")
     st.caption(
         "Every table the answers are worked out from, as read from PostgreSQL, before any "
-        "limit to the AI period. Run the SQL yourself to see the same rows."
+        "limit to the AI period, with times in UTC as stored. Run the SQL yourself to see the same rows."
     )
     company = dashboard_data.load_company_tables()
     table_name = st.selectbox("Table", list(company_tables.COMPANY_TABLE_QUERIES), key="how-table")

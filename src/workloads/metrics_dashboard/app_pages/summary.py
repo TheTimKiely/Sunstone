@@ -20,6 +20,7 @@ from ai_value_charts import (
     build_total_cost_of_ai_by_month_chart,
 )
 from page_sections import PLOTLY_CHART_CONFIG
+from viewer_time import viewer_text
 
 from sunstone.metric_core import value_calculations as vc
 
@@ -53,7 +54,7 @@ period = five_answers.period_label
 st.markdown(
     f"The whole company and every provider ({five_answers.providers_label}), from {period}, "
     "since AI started. Data as of "
-    + (f"{last_loaded:%Y-%m-%d %H:%M} UTC." if last_loaded is not None else "(nothing loaded).")
+    + (f"{viewer_text(last_loaded)}." if last_loaded is not None else "(nothing loaded).")
 )
 
 with st.container(border=True):

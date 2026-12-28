@@ -19,9 +19,11 @@ from decimal import Decimal
 
 import pandas as pd
 import streamlit as st
+from viewer_time import browser_zone, viewer_text
 
 from sunstone import metrics, reporting
 from sunstone.billing_status import PROVIDER_LABELS, PROVISIONAL_STATUSES
+from sunstone.local_time import configured_zone
 
 PROVIDER_CODES = tuple(PROVIDER_LABELS)  # aws, gcp
 
@@ -77,8 +79,8 @@ def render_data_status(billing_period: str) -> None:
             st.info(f"No provider billing data is loaded for {billing_period}.")
             return
 
-        def utc_text(moment) -> str:
-            return f"{moment:%Y-%m-%d %H:%M} UTC" if moment else "Not available"
+        def time_text(moment) -> str:
+            return viewer_text(moment) if moment else "Not available"
 
         st.dataframe(
             [
@@ -86,8 +88,8 @@ def render_data_status(billing_period: str) -> None:
                     "Provider": PROVIDER_LABELS.get(status.provider, status.provider),
                     "Status": status.status
                     + (" (provisional)" if status.status in PROVISIONAL_STATUSES else ""),
-                    "Data through": utc_text(status.data_through),
-                    "Loaded": utc_text(status.loaded_at),
+                    "Data through": time_text(status.data_through),
+                    "Loaded": time_text(status.loaded_at),
                     "Loaded from": status.loaded_file_name,
                     "Rows": status.row_count,
                     "Needs attention": "Yes" if status.needs_attention else "No",
@@ -212,10 +214,12 @@ def render_bedrock_usage(billing_period: str) -> None:
         model_id = st.selectbox(
             "Model", [row["Model"] for row in models], key="evidence-bedrock-model"
         )
+        # The rows are hourly, so their days can start at the viewer's midnight.
+        zone = configured_zone() or browser_zone()
         daily = {
             label: {
                 day["Date"]: float(day["Value"])
-                for day in metrics.daily_usage_metric(usage_rows, model_id, metric_name)
+                for day in metrics.daily_usage_metric(usage_rows, model_id, metric_name, zone)
             }
             for metric_name, label in (
                 ("InputTokenCount", "Input tokens"),
@@ -226,5 +230,8 @@ def render_bedrock_usage(billing_period: str) -> None:
         if chart_data.empty:
             st.caption(f"{model_id} has no token counts this month; its calls are in the table.")
         else:
-            st.bar_chart(chart_data, x_label="UTC day", y_label="Tokens", stack=False)
-            st.caption(f"Tokens per UTC day for {model_id}.")
+            st.bar_chart(chart_data, x_label="Day (local time)", y_label="Tokens", stack=False)
+            st.caption(
+                f"Tokens per day in local time for {model_id}. The billing month starts and ends "
+                "at midnight UTC, so its first or last day here can be part of a day."
+            )

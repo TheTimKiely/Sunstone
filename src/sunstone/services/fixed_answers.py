@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from sunstone.data_access.sunstone_data import SunstoneData
+from sunstone.local_time import local_text
 from sunstone.metric_core.results import SunstoneResult
 from sunstone.services import data_trust, spend, value
 from sunstone.services.everyday_names import NameChoice
@@ -71,8 +72,8 @@ def percent(share: float | None, *, signed: bool = False) -> str:
     return f"{share:+.1f}%" if signed else f"{share:.1f}%"
 
 
-def utc(moment: datetime | None) -> str:
-    return "never" if moment is None else f"{moment:%Y-%m-%d %H:%M} UTC"
+def local(moment: datetime | None) -> str:
+    return "never" if moment is None else local_text(moment)
 
 
 def figure_name(field: str) -> str:
@@ -276,7 +277,7 @@ def freshness_text(result: SunstoneResult[data_trust.DataFreshness]) -> str:
         _table(
             ["Kind of data", "What it is", "Loads", "Last loaded"],
             (
-                [row.kind, row.what_it_is, row.loads, utc(row.last_loaded_at)]
+                [row.kind, row.what_it_is, row.loads, local(row.last_loaded_at)]
                 for row in freshness.rows
             ),
             numeric_from=2,
@@ -288,7 +289,7 @@ def freshness_text(result: SunstoneResult[data_trust.DataFreshness]) -> str:
             _table(
                 ["Provider", "Billing month", "Status", "Charges", "Data through"],
                 (
-                    [m.provider, m.billing_period, m.status, m.charges, utc(m.data_through)]
+                    [m.provider, m.billing_period, m.status, m.charges, local(m.data_through)]
                     for m in freshness.billing_months
                 ),
                 numeric_from=3,

@@ -187,8 +187,11 @@ Install Sunstone:
 pip install -e ".[dev]"
 ```
 
-Copy `.env.example` to `.env` and adjust `DATABASE_URL` if necessary. The repository is
-Sunstone's first install; [Another company](#another-company-one-install-each) adds more.
+Copy `.env.example` to `.env` and adjust `DATABASE_URL` if necessary. The database keeps times in
+UTC; the dashboard and the MCP servers show them in local time, or in the zone
+`SUNSTONE_TIME_ZONE` names. Charge days and billing months stay UTC, as providers bill them.
+
+The repository is Sunstone's first install; [Another company](#another-company-one-install-each) adds more.
 
 ### 3. Initialize the database
 
@@ -420,7 +423,7 @@ comes in the same envelope: a result ID that `trace_result` follows back to its 
 period, when the data was loaded, the cost basis, the evidence grade, assumptions, caveats,
 and two or three suggested next questions. It also carries a `source` line, such as
 `Source: Sunstone summarize_spend, result …; November 2026; cost basis EffectiveCost; data as of
-2026-12-07 01:39 UTC; request cd66b3c6.` The request ID at the end names the call in the server's
+2026-12-06 20:39 EST; request cd66b3c6.` The request ID at the end names the call in the server's
 log (see below); it differs on every call, while the result ID stays the same for the same
 question and data. The server's instructions tell Claude to copy it after every figure it
 gives, and to label anything else as its own reasoning.

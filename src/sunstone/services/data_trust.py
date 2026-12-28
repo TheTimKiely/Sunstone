@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from sunstone.billing_status import PROVISIONAL_STATUSES, ChargeSummary, billing_month_status
 from sunstone.data_access.sunstone_data import SunstoneData
+from sunstone.local_time import LocalDatetime
 from sunstone.metric_core.metric_catalog import MetricDefinition, metric_catalog
 from sunstone.metric_core.results import SunstoneResult, source_line
 from sunstone.services.everyday_names import KnownName, NameChoice, NameKind, resolve_name
@@ -46,13 +47,13 @@ class KindOfDataFreshness(BaseModel):
     kind: str
     what_it_is: str
     loads: int
-    last_loaded_at: datetime | None
+    last_loaded_at: LocalDatetime | None
 
 
 class ProviderActivity(BaseModel):
     provider: str
     event: str = Field(description="api_request, file_download, file_generation, file_load ...")
-    last_at: datetime
+    last_at: LocalDatetime
     latest_billing_period: str | None
     successes: int
     failures: int
@@ -63,7 +64,7 @@ class BillingMonthFreshness(BaseModel):
     billing_period: str
     status: str = Field(description="Open, Awaiting invoice or Invoiced.")
     charges: int
-    data_through: datetime | None
+    data_through: LocalDatetime | None
 
 
 class DataFreshness(BaseModel):
@@ -164,7 +165,7 @@ def check_data_freshness(
         inputs={},
         snapshot=snapshot,
         answer=answer,
-        unit="dates (UTC)",
+        unit="dates and times (local time)",
         period=None,
         facts=ResultFacts(service="check_data_freshness"),
         caveats=caveats,
@@ -183,7 +184,7 @@ class FileLoad(BaseModel):
     provider: str
     loaded_into: str
     billing_period: str | None
-    loaded_at: datetime
+    loaded_at: LocalDatetime
     file_name: str | None
     rows: int | None
     size_bytes: int | None
@@ -194,7 +195,7 @@ class UpstreamEvent(BaseModel):
     provider: str
     event: str
     billing_period: str | None
-    last_at: datetime
+    last_at: LocalDatetime
     events: int
 
 

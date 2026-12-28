@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from sunstone.billing_status import PROVISIONAL_STATUSES, ChargeSummary, billing_month_status
 from sunstone.data_access.sunstone_data import SunstoneData
+from sunstone.local_time import local_today
 from sunstone.metric_core import spend, value_calculations
 from sunstone.metric_core.results import (
     Assumption,
@@ -103,7 +104,7 @@ def _percent(ratio: float | None) -> float | None:
 
 
 def _today(today: date | None) -> date:
-    return today or datetime.now(UTC).date()
+    return today or local_today()
 
 
 def _ai_period_start_of(data: SunstoneData) -> Callable[[], date]:
@@ -185,7 +186,8 @@ def _assumptions(scope: SpendScope, cost_basis: CostBasis) -> list[Assumption]:
         ),
         Assumption(
             statement="Periods",
-            value="UTC, by ChargePeriodStart; the start day is included, the end day is not",
+            value="The UTC days providers bill, by ChargePeriodStart; the start day is included, "
+            "the end day is not",
         ),
         Assumption(
             statement="Precision",

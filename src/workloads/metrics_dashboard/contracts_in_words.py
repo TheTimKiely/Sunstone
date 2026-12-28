@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date
 
+from viewer_time import viewer_date
+
 from sunstone.contract_prices import day_in_words
 from sunstone.stored_contracts import ContractStatus, ContractSummary
 
@@ -61,7 +63,7 @@ def ends_in_words(contract: ContractSummary) -> str:
 def checked_in_words(contract: ContractSummary) -> str:
     if contract.approved_at is None:
         return ""
-    return f"By {contract.approved_by} on {day_in_words(contract.approved_at.astimezone().date())}"
+    return f"By {contract.approved_by} on {day_in_words(viewer_date(contract.approved_at))}"
 
 
 def _counted(count: int, what: str) -> str:
